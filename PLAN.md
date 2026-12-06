@@ -47,7 +47,16 @@
 - **Phase 2 Boss Transformation**: Mid-fight arena lighting shift (crimson moon/storm intensification), new aerial/ink-wave attack patterns, and heightened aggression.
 - **Intro Cinematics & Audio Integration**: Optional client-side Google Flow-generated intro video/audio playback seamlessly transitioning into the live 3D arena with skip support.
 
-### M5: Gamepad Support, Polish & GitHub Pages/Vercel Deployment
-- **Gamepad API Support**: Full dual-stick controller mapping (Xbox/PlayStation layouts), lock-on/dodge/parry bindings, and dynamic keyboard/gamepad prompt switching.
-- **Visual & Performance Polish**: Screen-space ink vignette on low health, camera shake tuning, particle pooling, and 60fps optimization pass.
-- **Deployment**: Static production build configuration for GitHub Pages and Vercel (`vite.config.js` base path support, clean asset bundling, and deployment docs).
+### M5: Lighting & Readability Overhaul, Title Screen, Gamepad, Pause/Settings, PWA & Deployment ✅ Complete
+- **Lighting & Readability Overhaul**: Brightened ACES Filmic exposure (`1.42`), silver-blue moonlit `HemisphereLight` + strong moonlight `DirectionalLight`, lighter mist `FogExp2`, warm lantern ground bounce pools, brighter engraved rune rings, and custom Fresnel rim-light highlights on both fighters.
+- **Title Screen & Pause/Settings**: Live ambient-orbit 3D courtyard title screen (`ENTER DUEL` + dual Keyboard/Gamepad `CONTROLS` modal), frosted-ink `Esc`/`Start` Pause Menu with `localStorage`-persisted Master/SFX/Music sliders and `HIGH` / `PERFORMANCE` quality toggle.
+- **HTML5 Gamepad API**: Full controller polling (`Left Stick`, `X/RB`, `Y/RT`, `LB`, `B/A`, `LT/D-Pad`, `Start`), `GAMEPAD CONNECTED` toast, and dynamic control-hint switching.
+- **PWA & Deployment**: Standalone `manifest.json`, offline-ready `sw.js`, SVG icons, relative `./` Vite base config, GitHub Pages workflow (`.github/workflows/deploy.yml`), and portfolio `README.md`.
+
+### M6: GLSL Ink-Outline Shader & Mixamo `.glb` Asset Pipeline (Planned)
+- Custom inverted-hull / screen-space sumi-e ink-outline post-pass shader.
+- Modular `GLTFLoader` pipeline for swapping procedural rigs with Mixamo `.glb` animated wuxia characters while preserving blade anchors and combat state timing.
+
+### M7: Second Boss, Arena Selector & Sparring Dojo (Planned)
+- Second unique boss encounter with distinct weapon archetype and Flash cadence.
+- Arena selector (Moonlit Rain Courtyard, Bamboo Mist Bridge, Crimson Pagoda Roof) and a dedicated Sparring Dojo mode for practicing Deflects, Ghoststeps, and Switch-Strikes.

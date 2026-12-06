@@ -12,6 +12,7 @@ export class FlowMediaManager {
     this.themeEl = null;
     this.muted = false;
     this.phase = 1;
+    this.musicMix = 0.55;
 
     // Intro state
     this.isIntroActive = false;
@@ -195,6 +196,14 @@ export class FlowMediaManager {
       this.themeEl.playbackRate = this.phase >= 2 ? 1.05 : 1.0;
     } else if (this.audioEngine) {
       this.audioEngine.setMusicPhase(this.phase);
+    }
+  }
+
+  setMusicMix(level) {
+    this.musicMix = Math.max(0, Math.min(1, level));
+    if (this.themeEl) {
+      const phaseBoost = this.phase >= 2 ? 1.15 : 0.85;
+      this.themeEl.volume = Math.min(1, this.musicMix * phaseBoost);
     }
   }
 

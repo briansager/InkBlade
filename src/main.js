@@ -9,6 +9,8 @@ import { ImpactVFX } from './vfx/ImpactVFX.js';
 import { CombatSystem } from './combat/CombatSystem.js';
 import { HUD } from './ui/HUD.js';
 import { EndScreen } from './ui/EndScreen.js';
+import { TitleScreen } from './ui/TitleScreen.js';
+import { PauseMenu } from './ui/PauseMenu.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
 
 const FIXED_DT = 1 / 60;
@@ -21,8 +23,11 @@ const statFps = document.getElementById('stat-fps');
 const statMs = document.getElementById('stat-ms');
 const statCalls = document.getElementById('stat-calls');
 const statTris = document.getElementById('stat-tris');
+const controlsHint = document.getElementById('controls-hint');
+const weaponKeyEl = document.getElementById('weapon-key');
+const toastBanner = document.getElementById('toast-banner');
 
-// Renderer setup
+// Renderer setup (brightened ACES Filmic exposure for crisp moonlit readability)
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -33,7 +38,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.42;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 // Scene, Arena & Entities
@@ -63,6 +68,7 @@ const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
 const hud = new HUD();
 const flowMedia = new FlowMediaManager({ audioEngine: audio });
+flowMedia.init();
 
 const playerTrail = new SwordTrail(scene, {
   edgeColor: 0xe63238,
@@ -77,6 +83,41 @@ const bossTrail = new SwordTrail(scene, {
   lifetime: 0.26,
 });
 
+// App mode: 'title' | 'intro' | 'playing'
+let appMode = 'title';
+let qualityMode = 'high';
+let toastTimer = 0;
+
+function showToast(text) {
+  toastBanner.textContent = text;
+  toastBanner.classList.add('visible');
+  toastTimer = 2.4;
+}
+
+function updateControlHints(mode) {
+  if (mode === 'gamepad') {
+    if (weaponKeyEl) weaponKeyEl.textContent = 'LT';
+    controlsHint.innerHTML =
+      '<span>L-Stick</span> Move &middot; ' +
+      '<span>X / RB</span> Light &middot; ' +
+      '<span>Y / RT</span> Heavy &middot; ' +
+      '<span>LB</span> Guard / Ghoststep &middot; ' +
+      '<span>B / A</span> Dodge &middot; ' +
+      '<span>LT</span> Switch &middot; ' +
+      '<span>Start</span> Pause';
+  } else {
+    if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
+    controlsHint.innerHTML =
+      '<span>WASD</span> Move &middot; ' +
+      '<span>J / LMB</span> Light &middot; ' +
+      '<span>K / RMB</span> Heavy &middot; ' +
+      '<span>L / F</span> Guard / Ghoststep &middot; ' +
+      '<span>Space</span> Dodge &middot; ' +
+      '<span>Q</span> Switch &middot; ' +
+      '<span>Esc</span> Pause';
+  }
+}
+
 function updateWeaponVisuals(weaponType) {
   hud.updateWeapon(weaponType);
   const isOdachi = weaponType === 'odachi';
@@ -87,9 +128,54 @@ function updateWeaponVisuals(weaponType) {
 }
 updateWeaponVisuals(player.weaponType);
 
-// End Screen & Rematch Handler
+function applyQuality(mode) {
+  qualityMode = mode;
+  const isPerf = mode === 'performance';
+  renderer.setPixelRatio(isPerf ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = !isPerf;
+  arena.setQuality(mode);
+}
+
+// Title Screen
+const titleScreen = new TitleScreen({
+  onEnterDuel: () => {
+    audio.unlock();
+    input.clearBuffers();
+    appMode = 'intro';
+    hud.setVisible(false);
+    flowMedia.startIntro(() => {
+      appMode = 'playing';
+      lockOnCamera.initialized = false;
+      lockOnCamera.update(FIXED_DT, player.position, boss.position);
+      hud.setVisible(true);
+    });
+  },
+});
+
+// End Screen
 const endScreen = new EndScreen({
   onRematch: () => resetFight(),
+});
+
+// Pause & Settings Menu
+const pauseMenu = new PauseMenu({
+  onResume: () => {
+    pauseMenu.close();
+    input.clearBuffers();
+  },
+  onRestart: () => {
+    pauseMenu.close();
+    resetFight();
+  },
+  onReturnTitle: () => {
+    pauseMenu.close();
+    returnToTitle();
+  },
+  onSettingsChange: (s) => {
+    audio.setVolumes({ master: s.master, sfx: s.sfx, music: s.music });
+    flowMedia.setMusicMix(s.master * s.music);
+    applyQuality(s.quality);
+  },
 });
 
 // Combat System
@@ -112,7 +198,7 @@ const combat = new CombatSystem({
   },
 });
 
-// Stats, Mute & Reset toggles
+// Stats, Mute, Pause & Reset
 let showStats = false;
 function toggleStats() {
   showStats = !showStats;
@@ -123,13 +209,24 @@ function toggleMute() {
   audio.unlock();
   const muted = audio.toggleMute();
   flowMedia.setMuted(muted);
-  hud.showCallout(muted ? 'AUDIO MUTED' : 'AUDIO ON', 'neutral');
+  if (appMode === 'playing') {
+    hud.showCallout(muted ? 'AUDIO MUTED' : 'AUDIO ON', 'neutral');
+  } else {
+    showToast(muted ? 'AUDIO MUTED' : 'AUDIO UNMUTED');
+  }
+}
+
+function togglePause() {
+  if (appMode !== 'playing' || combat.duelEnded) return;
+  pauseMenu.toggle();
 }
 
 function resetFight() {
+  if (appMode === 'title') return;
   if (flowMedia.isIntroActive) {
     flowMedia.skipIntro();
   }
+  pauseMenu.close();
   endScreen.hide();
   player.reset();
   boss.reset();
@@ -141,36 +238,71 @@ function resetFight() {
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
+  appMode = 'playing';
   lockOnCamera.initialized = false;
   lockOnCamera.update(FIXED_DT, player.position, boss.position);
   hud.showCallout('DUEL RESET', 'neutral');
 }
 
-// Input
+function returnToTitle() {
+  if (flowMedia.isIntroActive) {
+    flowMedia.skipIntro();
+  }
+  pauseMenu.close();
+  endScreen.hide();
+  player.reset();
+  boss.reset();
+  combat.reset();
+  arena.reset();
+  audio.stopProceduralMusic();
+  flowMedia.setPhase(1);
+  hud.reset();
+  hud.setVisible(false);
+  playerTrail.clear();
+  playerOffhandTrail.clear();
+  bossTrail.clear();
+  appMode = 'title';
+  titleScreen.show();
+}
+
+// Input Manager (Keyboard + Mouse + HTML5 Gamepad API)
 const input = new InputManager({
   canvas,
   onToggleStats: toggleStats,
   onToggleMute: toggleMute,
-  onReset: resetFight,
+  onReset: () => {
+    if (appMode === 'playing' && !pauseMenu.isPaused) {
+      resetFight();
+    }
+  },
+  onTogglePause: togglePause,
+  onConfirm: () => {
+    if (appMode === 'title') {
+      titleScreen.triggerEnter();
+    }
+  },
+  onGamepadConnected: () => showToast('GAMEPAD CONNECTED'),
+  onInputModeChange: updateControlHints,
 });
 
 // Resize handling
 function onResize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(
+    qualityMode === 'performance' ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+  );
   renderer.setSize(width, height);
   lockOnCamera.resize(width / height);
 }
 window.addEventListener('resize', onResize);
 
-// Launch optional Google Flow intro (or seamless procedural 3D sweep fallback)
-hud.setVisible(false);
-flowMedia.init().then(() => {
-  flowMedia.startIntro(() => {
-    hud.setVisible(true);
+// Register lightweight PWA service worker cleanly (production & localhost)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
-});
+}
 
 // Reusable vectors
 const moveWorldDir = new THREE.Vector3();
@@ -187,8 +319,28 @@ let fpsAccum = 0;
 let smoothedFrameMs = 16.67;
 
 function fixedUpdate(dt) {
-  // During Intro Cutscene / Procedural 3D Sweep
-  if (flowMedia.isIntroActive) {
+  // Always poll gamepad & toast timer even on Title/Pause screens
+  input.update(dt);
+
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) {
+      toastBanner.classList.remove('visible');
+    }
+  }
+
+  // 1. Atmospheric Title Screen (live rain-soaked courtyard + ambient orbit)
+  if (appMode === 'title') {
+    elapsedTime += dt;
+    player.update(dt, { lockTarget: boss.position });
+    boss.update(dt, { lockTarget: player.position });
+    arena.update(elapsedTime, dt);
+    titleScreen.updateAmbientCamera(dt, lockOnCamera.camera);
+    return;
+  }
+
+  // 2. Intro Cutscene / Procedural 3D Sweep
+  if (appMode === 'intro' || flowMedia.isIntroActive) {
     elapsedTime += dt;
     player.update(dt, { lockTarget: boss.position });
     boss.update(dt, { lockTarget: player.position });
@@ -197,7 +349,12 @@ function fixedUpdate(dt) {
     return;
   }
 
-  // Hitstop freeze-frames: freeze simulation while keeping camera shake active
+  // 3. Paused state (freeze combat & timers cleanly)
+  if (pauseMenu.isPaused) {
+    return;
+  }
+
+  // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
     combat.hitstopTimer = Math.max(0, combat.hitstopTimer - dt);
     lockOnCamera.updateShakeOnly(dt);
@@ -205,12 +362,10 @@ function fixedUpdate(dt) {
     return;
   }
 
-  // Time dilation for Ghoststep (0.22x), Perfect Dodge (0.30x), and Victory Final Blow (0.18x)
+  // 5. Active Duel Simulation (with Ghoststep / Perfect Dodge / Victory time-dilation)
   const timeScale = combat.tickTimeScale(dt);
   const simDt = dt * timeScale;
-
   elapsedTime += simDt;
-  input.update(dt);
 
   const axes = input.getMoveAxes();
   const { forward, right } = lockOnCamera.getPlanarBasis();
@@ -233,7 +388,6 @@ function fixedUpdate(dt) {
 
   const bossMoveDir = combat.duelEnded ? null : combat.updateBossAI(simDt);
 
-  // Update Fighters
   player.update(simDt, {
     moveWorldDir: combat.duelEnded ? null : moveWorldDir,
     sprint: !combat.duelEnded && input.isSprinting(),
@@ -277,7 +431,6 @@ function fixedUpdate(dt) {
     intensity: 0.92,
   });
 
-  // Boss Sword Trail (electric blue on Blue Flash, blazing crimson on Red Flash, gold-crimson in Phase 2)
   const bossEmitting = Boolean(boss.attack && boss.attack.phase === 'active');
   if (boss.attack && boss.attack.flashType === 'blue') {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0x38b6ff);

@@ -1,5 +1,16 @@
+const STICK_DEADZONE = 0.18;
+
 export class InputManager {
-  constructor({ canvas = null, onToggleStats = null, onToggleMute = null, onReset = null } = {}) {
+  constructor({
+    canvas = null,
+    onToggleStats = null,
+    onToggleMute = null,
+    onReset = null,
+    onTogglePause = null,
+    onConfirm = null,
+    onGamepadConnected = null,
+    onInputModeChange = null,
+  } = {}) {
     this.canvas = canvas;
     this.keys = new Set();
 
@@ -14,9 +25,20 @@ export class InputManager {
     this.guardHeld = false;
     this.guardHoldTime = 0;
 
+    // Gamepad state
+    this.inputMode = 'keyboard'; // 'keyboard' | 'gamepad'
+    this.gamepadAxes = { x: 0, y: 0 };
+    this.gamepadSprinting = false;
+    this.gamepadGuarding = false;
+    this._prevGpButtons = {};
+
     this.onToggleStats = onToggleStats;
     this.onToggleMute = onToggleMute;
     this.onReset = onReset;
+    this.onTogglePause = onTogglePause;
+    this.onConfirm = onConfirm;
+    this.onGamepadConnected = onGamepadConnected;
+    this.onInputModeChange = onInputModeChange;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
@@ -24,10 +46,12 @@ export class InputManager {
     this._onWheel = this._onWheel.bind(this);
     this._onContextMenu = this._onContextMenu.bind(this);
     this._onBlur = this._onBlur.bind(this);
+    this._onGamepadConnected = this._onGamepadConnected.bind(this);
 
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
+    window.addEventListener('gamepadconnected', this._onGamepadConnected);
 
     const pointerTarget = this.canvas || window;
     pointerTarget.addEventListener('mousedown', this._onMouseDown);
@@ -35,12 +59,37 @@ export class InputManager {
     pointerTarget.addEventListener('contextmenu', this._onContextMenu);
   }
 
+  _setInputMode(mode) {
+    if (this.inputMode === mode) return;
+    this.inputMode = mode;
+    if (this.onInputModeChange) {
+      this.onInputModeChange(mode);
+    }
+  }
+
+  _onGamepadConnected() {
+    this._setInputMode('gamepad');
+    if (this.onGamepadConnected) {
+      this.onGamepadConnected();
+    }
+  }
+
   _onKeyDown(event) {
+    this._setInputMode('keyboard');
     const code = event.code;
+
+    if (code === 'Escape' && !event.repeat && this.onTogglePause) {
+      this.onTogglePause();
+    }
+
+    if (code === 'Enter' && !event.repeat && this.onConfirm) {
+      this.onConfirm();
+    }
 
     if (code === 'Space' && !event.repeat) {
       event.preventDefault();
       this.dodgeBuffer = 0.16;
+      if (this.onConfirm) this.onConfirm();
     }
 
     if (code === 'KeyJ' && !event.repeat) {
@@ -83,12 +132,15 @@ export class InputManager {
     if (code === 'KeyL' || code === 'KeyF') {
       if (!this.keys.has('KeyL') && !this.keys.has('KeyF')) {
         this.guardHeld = false;
-        this.guardHoldTime = 0;
+        if (!this.gamepadGuarding) {
+          this.guardHoldTime = 0;
+        }
       }
     }
   }
 
   _onMouseDown(event) {
+    this._setInputMode('keyboard');
     if (event.button === 0) {
       this.lightBuffer = 0.22;
     } else if (event.button === 2) {
@@ -97,6 +149,7 @@ export class InputManager {
   }
 
   _onWheel(event) {
+    this._setInputMode('keyboard');
     if (Math.abs(event.deltaY) > 4 && this._wheelCooldown <= 0) {
       this.weaponSwitchBuffer = 0.22;
       this._wheelCooldown = 0.22;
@@ -114,12 +167,105 @@ export class InputManager {
     this.heavyBuffer = 0;
     this.weaponSwitchBuffer = 0;
     this.guardHeld = false;
+    this.gamepadGuarding = false;
     this.guardHoldTime = 0;
   }
 
+  _pollGamepad() {
+    if (!navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    let gp = null;
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) {
+        gp = pads[i];
+        break;
+      }
+    }
+
+    if (!gp) {
+      this.gamepadAxes.x = 0;
+      this.gamepadAxes.y = 0;
+      this.gamepadSprinting = false;
+      this.gamepadGuarding = false;
+      return;
+    }
+
+    const btn = (idx) => {
+      const b = gp.buttons[idx];
+      return Boolean(b && (b.pressed || b.value > 0.45));
+    };
+
+    const justPressed = (idx) => {
+      const curr = btn(idx);
+      const prev = Boolean(this._prevGpButtons[idx]);
+      this._prevGpButtons[idx] = curr;
+      if (curr && !prev) {
+        this._setInputMode('gamepad');
+        return true;
+      }
+      return false;
+    };
+
+    // Left stick with 0.18 deadzone
+    let lx = gp.axes[0] || 0;
+    let ly = -(gp.axes[1] || 0); // Invert Y so up = +1 forward
+    const mag = Math.hypot(lx, ly);
+    if (mag < STICK_DEADZONE) {
+      lx = 0;
+      ly = 0;
+    } else {
+      const scaled = (mag - STICK_DEADZONE) / (1 - STICK_DEADZONE);
+      lx = (lx / mag) * Math.min(1, scaled);
+      ly = (ly / mag) * Math.min(1, scaled);
+      this._setInputMode('gamepad');
+    }
+
+    this.gamepadAxes.x = lx;
+    this.gamepadAxes.y = ly;
+    this.gamepadSprinting = btn(10); // L3 click to sprint
+
+    // Light Attack: X (2) or RB (5)
+    if (justPressed(2) || justPressed(5)) {
+      this.lightBuffer = 0.22;
+    }
+
+    // Heavy Attack: Y (3) or RT (7)
+    if (justPressed(3) || justPressed(7)) {
+      this.heavyBuffer = 0.22;
+    }
+
+    // Dodge Roll: B (1) or A (0); A also confirms Title Screen
+    const pressedA = justPressed(0);
+    const pressedB = justPressed(1);
+    if (pressedA && this.onConfirm) {
+      this.onConfirm();
+    }
+    if (pressedA || pressedB) {
+      this.dodgeBuffer = 0.16;
+    }
+
+    // Guard / Deflect & Ghoststep: LB (4)
+    const lbNow = btn(4);
+    if (lbNow && !this.gamepadGuarding) {
+      this._setInputMode('gamepad');
+      this.guardHoldTime = 0;
+    }
+    this.gamepadGuarding = lbNow;
+
+    // Weapon Switch: LT (6) or D-Pad Left (14) / Right (15)
+    if (justPressed(6) || justPressed(14) || justPressed(15)) {
+      this.weaponSwitchBuffer = 0.22;
+    }
+
+    // Pause Menu: Start (9)
+    if (justPressed(9) && this.onTogglePause) {
+      this.onTogglePause();
+    }
+  }
+
   getMoveAxes() {
-    let x = 0;
-    let y = 0;
+    let x = this.gamepadAxes.x;
+    let y = this.gamepadAxes.y;
 
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y -= 1;
@@ -136,11 +282,15 @@ export class InputManager {
   }
 
   isSprinting() {
-    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    return (
+      this.keys.has('ShiftLeft') ||
+      this.keys.has('ShiftRight') ||
+      this.gamepadSprinting
+    );
   }
 
   isGuarding() {
-    return this.guardHeld;
+    return this.guardHeld || this.gamepadGuarding;
   }
 
   consumeDodge() {
@@ -175,7 +325,16 @@ export class InputManager {
     return false;
   }
 
+  clearBuffers() {
+    this.dodgeBuffer = 0;
+    this.lightBuffer = 0;
+    this.heavyBuffer = 0;
+    this.weaponSwitchBuffer = 0;
+  }
+
   update(dt) {
+    this._pollGamepad();
+
     if (this.dodgeBuffer > 0) this.dodgeBuffer = Math.max(0, this.dodgeBuffer - dt);
     if (this.lightBuffer > 0) this.lightBuffer = Math.max(0, this.lightBuffer - dt);
     if (this.heavyBuffer > 0) this.heavyBuffer = Math.max(0, this.heavyBuffer - dt);
@@ -186,8 +345,10 @@ export class InputManager {
       this._wheelCooldown = Math.max(0, this._wheelCooldown - dt);
     }
 
-    if (this.guardHeld) {
+    if (this.isGuarding()) {
       this.guardHoldTime += dt;
+    } else {
+      this.guardHoldTime = 0;
     }
   }
 
@@ -195,6 +356,7 @@ export class InputManager {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+    window.removeEventListener('gamepadconnected', this._onGamepadConnected);
     const pointerTarget = this.canvas || window;
     pointerTarget.removeEventListener('mousedown', this._onMouseDown);
     pointerTarget.removeEventListener('wheel', this._onWheel);

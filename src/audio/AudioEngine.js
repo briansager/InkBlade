@@ -2,10 +2,18 @@ export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.sfxGain = null;
+    this.musicGain = null;
     this.rainGain = null;
     this.noiseBuffer = null;
     this.muted = false;
     this.unlocked = false;
+
+    this.volumes = {
+      master: 0.78,
+      sfx: 0.85,
+      music: 0.7,
+    };
 
     // Procedural taiko percussion fallback state
     this._musicTimer = null;
@@ -35,8 +43,16 @@ export class AudioEngine {
 
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.72;
+    this.masterGain.gain.value = this.muted ? 0 : this.volumes.master;
     this.masterGain.connect(this.ctx.destination);
+
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = this.volumes.sfx;
+    this.sfxGain.connect(this.masterGain);
+
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = this.volumes.music;
+    this.musicGain.connect(this.masterGain);
 
     this.noiseBuffer = this._createNoiseBuffer(2.0);
     this._startAmbientRain();
@@ -78,14 +94,31 @@ export class AudioEngine {
     src.connect(bandpass);
     bandpass.connect(lowpass);
     lowpass.connect(this.rainGain);
-    this.rainGain.connect(this.masterGain);
+    this.rainGain.connect(this.musicGain);
     src.start();
+  }
+
+  setVolumes({ master, sfx, music } = {}) {
+    if (typeof master === 'number') this.volumes.master = master;
+    if (typeof sfx === 'number') this.volumes.sfx = sfx;
+    if (typeof music === 'number') this.volumes.music = music;
+
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, now, 0.02);
+      if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
+      if (this.musicGain) this.musicGain.gain.setTargetAtTime(this.volumes.music, now, 0.02);
+    }
   }
 
   toggleMute() {
     this.muted = !this.muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volumes.master,
+        this.ctx.currentTime,
+        0.02
+      );
     }
     return this.muted;
   }
@@ -112,7 +145,7 @@ export class AudioEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
 
     src.start(now, Math.random() * 0.8, duration);
   }
@@ -131,7 +164,7 @@ export class AudioEngine {
     punchGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.21 : 0.13));
 
     osc.connect(punchGain);
-    punchGain.connect(this.masterGain);
+    punchGain.connect(this.sfxGain);
     osc.start(now);
     osc.stop(now + (heavy ? 0.22 : 0.14));
 
@@ -149,7 +182,7 @@ export class AudioEngine {
 
     noise.connect(hp);
     hp.connect(nGain);
-    nGain.connect(this.masterGain);
+    nGain.connect(this.sfxGain);
     noise.start(now, Math.random() * 0.8, 0.16);
   }
 
@@ -175,7 +208,7 @@ export class AudioEngine {
 
       osc.connect(bp);
       bp.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.13);
     });
@@ -203,7 +236,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + p.decay);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + p.decay + 0.02);
     });
@@ -222,7 +255,7 @@ export class AudioEngine {
 
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(this.masterGain);
+    nGain.connect(this.sfxGain);
     noise.start(now, Math.random() * 0.8, 0.08);
   }
 
@@ -249,7 +282,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + g.decay);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + g.decay + 0.04);
     });
@@ -267,7 +300,7 @@ export class AudioEngine {
 
     noise.connect(hp);
     hp.connect(nGain);
-    nGain.connect(this.masterGain);
+    nGain.connect(this.sfxGain);
     noise.start(now, Math.random() * 0.5, 0.28);
   }
 
@@ -303,7 +336,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + c.decay);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + c.decay + 0.02);
     });
@@ -337,7 +370,7 @@ export class AudioEngine {
 
       osc.connect(lp);
       lp.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.64);
     });
@@ -361,7 +394,7 @@ export class AudioEngine {
     subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
 
     sub.connect(subGain);
-    subGain.connect(this.masterGain);
+    subGain.connect(this.sfxGain);
     sub.start(now);
     sub.stop(now + 0.44);
 
@@ -381,7 +414,7 @@ export class AudioEngine {
 
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(this.masterGain);
+    nGain.connect(this.sfxGain);
     noise.start(now, Math.random() * 0.5, 0.38);
 
     // Electric shimmer ring
@@ -393,7 +426,7 @@ export class AudioEngine {
     sGain.gain.setValueAtTime(0.16, now);
     sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
     shimmer.connect(sGain);
-    sGain.connect(this.masterGain);
+    sGain.connect(this.sfxGain);
     shimmer.start(now);
     shimmer.stop(now + 0.36);
   }
@@ -421,7 +454,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0008, now + n.delay + n.decay);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(now + n.delay);
       osc.stop(now + n.delay + n.decay + 0.02);
     });
@@ -451,7 +484,7 @@ export class AudioEngine {
 
     noise.connect(bp);
     bp.connect(nGain);
-    nGain.connect(this.masterGain);
+    nGain.connect(this.sfxGain);
     noise.start(now, Math.random() * 0.5, 0.2);
 
     // Bright steel ring overtone
@@ -463,7 +496,7 @@ export class AudioEngine {
     rGain.gain.setValueAtTime(0.16, now + 0.02);
     rGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
     ring.connect(rGain);
-    rGain.connect(this.masterGain);
+    rGain.connect(this.sfxGain);
     ring.start(now + 0.02);
     ring.stop(now + 0.28);
   }
@@ -495,7 +528,7 @@ export class AudioEngine {
 
     swell.connect(lp);
     lp.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
     swell.start(now);
     swell.stop(now + 1.5);
   }
@@ -550,7 +583,7 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.musicGain);
       osc.start(now);
       osc.stop(now + 0.3);
     }
@@ -564,7 +597,7 @@ export class AudioEngine {
       wGain.gain.setValueAtTime(0.035, now);
       wGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
       wood.connect(wGain);
-      wGain.connect(this.masterGain);
+      wGain.connect(this.musicGain);
       wood.start(now);
       wood.stop(now + 0.05);
     }

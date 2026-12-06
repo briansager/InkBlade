@@ -2,39 +2,60 @@ import * as THREE from 'three';
 
 const PALETTES = {
   player: {
-    robe: 0x161820,
-    robeDark: 0x0d0f14,
-    accent: 0xb8242a,
-    accentEmissive: 0x3b090c,
-    trim: 0xc9b99b,
-    hat: 0x2a2621,
-    blade: 0xd6dde6,
-    guard: 0x8e2428,
-    odachiGuard: 0xc99c42,
-    iframeGlow: 0xd9383f,
-    staggerColor: 0xe6353d,
+    robe: 0x222733,
+    robeDark: 0x161a24,
+    rimColor: 0x8ec2ff,
+    accent: 0xc92a32,
+    accentEmissive: 0x4a0c10,
+    trim: 0xd6c7aa,
+    hat: 0x3b352e,
+    blade: 0xe6edf5,
+    guard: 0xa62a30,
+    odachiGuard: 0xdba84c,
+    iframeGlow: 0xe8424a,
+    staggerColor: 0xff424a,
     scale: 1.0,
     bladeLength: 1.18,
     maxHp: 100,
     maxPosture: 100,
   },
   boss: {
-    robe: 0x111319,
-    robeDark: 0x090a0e,
-    accent: 0xcfa349,
-    accentEmissive: 0x3d2c0b,
-    trim: 0x8c7340,
-    hat: 0x1c1a17,
-    blade: 0xcfd6de,
-    guard: 0xcfa349,
-    iframeGlow: 0xe6b85c,
-    staggerColor: 0xffb845,
+    robe: 0x1c202b,
+    robeDark: 0x12151e,
+    rimColor: 0xf0c26c,
+    accent: 0xdfb152,
+    accentEmissive: 0x4d370e,
+    trim: 0xa3874c,
+    hat: 0x26231f,
+    blade: 0xe2e8f0,
+    guard: 0xdfb152,
+    iframeGlow: 0xf2c568,
+    staggerColor: 0xffc04f,
     scale: 1.14,
     bladeLength: 1.5,
     maxHp: 280,
     maxPosture: 130,
   },
 };
+
+function applyFresnelRim(material, rimHex, strength = 0.55) {
+  const rimColor = new THREE.Color(rimHex);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRimColor = { value: rimColor };
+    shader.uniforms.uRimStrength = { value: strength };
+    shader.fragmentShader =
+      `uniform vec3 uRimColor;\nuniform float uRimStrength;\n` +
+      shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `
+        vec3 rimViewDir = normalize(vViewPosition);
+        float rimFactor = pow(1.0 - clamp(abs(dot(normalize(normal), rimViewDir)), 0.0, 1.0), 2.4);
+        gl_FragColor.rgb += uRimColor * rimFactor * uRimStrength;
+        #include <dithering_fragment>
+        `
+      );
+  };
+}
 
 function shortestAngleDiff(current, target) {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -177,19 +198,21 @@ export class Fighter {
 
     const robeMat = new THREE.MeshStandardMaterial({
       color: p.robe,
+      roughness: 0.65,
+      metalness: 0.16,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    });
+    applyFresnelRim(robeMat, p.rimColor, 0.58);
+
+    const robeDarkMat = new THREE.MeshStandardMaterial({
+      color: p.robeDark,
       roughness: 0.72,
       metalness: 0.14,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-
-    const robeDarkMat = new THREE.MeshStandardMaterial({
-      color: p.robeDark,
-      roughness: 0.8,
-      metalness: 0.12,
-      emissive: 0x000000,
-      emissiveIntensity: 0,
-    });
+    applyFresnelRim(robeDarkMat, p.rimColor, 0.48);
 
     const accentMat = new THREE.MeshStandardMaterial({
       color: p.accent,

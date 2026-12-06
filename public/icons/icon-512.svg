@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="76" fill="#0d131c"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#c92c34" stroke-width="12" opacity="0.9"/>
+  <circle cx="256" cy="256" r="174" fill="none" stroke="#e6b85c" stroke-width="3" opacity="0.5"/>
+  <path d="M116 392 L386 122 L412 148 L146 414 Z" fill="#eef3fa"/>
+  <path d="M132 374 L172 414" stroke="#c92c34" stroke-width="20" stroke-linecap="round"/>
+  <rect x="172" y="172" width="168" height="168" rx="14" fill="#0d131c" fill-opacity="0.78" stroke="#d4353c" stroke-width="9"/>
+  <text x="256" y="292" text-anchor="middle" font-family="serif" font-size="104" font-weight="700" fill="#f4ead6">墨</text>
+</svg>
