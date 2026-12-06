@@ -9,24 +9,65 @@
   <body>
     <canvas id="game-canvas" aria-label="InkBlade 3D Arena"></canvas>
 
-    <!-- Boss HUD (Top Center) -->
+    <!-- Google Flow Optional Intro Video Cutscene -->
+    <div id="intro-video-overlay" class="intro-overlay hidden">
+      <video id="intro-video" playsinline preload="auto"></video>
+    </div>
+
+    <!-- Procedural 3D Intro Title Slam Overlay -->
+    <div id="intro-title-overlay" class="intro-title-overlay hidden">
+      <div class="intro-seal">墨刃</div>
+      <h1 class="intro-logo">INKBLADE</h1>
+      <div class="intro-sub">KUROGANE, THE RAIN-FORGED</div>
+    </div>
+
+    <button id="intro-skip-btn" class="intro-skip-btn hidden" type="button">
+      SKIP [SPACE / ESC]
+    </button>
+
+    <!-- Sumi-e Boss HUD (Top Center) -->
     <div id="boss-hud" class="hud-panel boss-hud">
       <div class="hud-header">
-        <span class="hud-title">LORD OF THE RAIN COURTYARD</span>
-        <span id="boss-status" class="hud-status"></span>
+        <div class="boss-title-wrap">
+          <span class="seal-stamp" aria-hidden="true">黒鉄</span>
+          <span class="hud-title boss-name">KUROGANE, THE RAIN-FORGED</span>
+          <div class="phase-pips" aria-label="Boss Phase">
+            <span id="boss-pip-1" class="phase-pip active"></span>
+            <span id="boss-pip-2" class="phase-pip"></span>
+          </div>
+        </div>
+        <span id="boss-status" class="hud-status">PHASE I</span>
       </div>
-      <div class="bar-track hp-track">
+      <div class="bar-track hp-track brush-track">
+        <div id="boss-hp-trail" class="bar-trail hp-trail"></div>
         <div id="boss-hp-fill" class="bar-fill boss-hp-fill"></div>
       </div>
-      <div class="bar-track posture-track">
+      <div class="bar-track posture-track brush-track">
+        <div id="boss-posture-trail" class="bar-trail posture-trail"></div>
         <div id="boss-posture-fill" class="bar-fill boss-posture-fill"></div>
       </div>
+    </div>
+
+    <!-- Minimalist Duel Timer & Style Tracker (Top Right) -->
+    <div id="style-tracker" class="style-tracker">
+      <div id="duel-timer" class="duel-timer">00:00.0</div>
+      <div class="style-row"><span>DEFLECTS</span><span id="counter-deflects">0</span></div>
+      <div class="style-row"><span>GHOSTSTEPS</span><span id="counter-ghoststeps">0</span></div>
+      <div class="style-row"><span>P. DODGES</span><span id="counter-pdodges">0</span></div>
+    </div>
+
+    <!-- Phase 2 Calligraphy Banner -->
+    <div id="phase-banner" class="phase-banner" aria-live="polite">
+      <div class="phase-banner-line"></div>
+      <div class="phase-banner-title">PHASE II &middot; ASHEN BLADE</div>
+      <div class="phase-banner-sub">CRIMSON INK AWAKENING</div>
+      <div class="phase-banner-line"></div>
     </div>
 
     <!-- Transient Combat Callout -->
     <div id="combat-callout" class="combat-callout" aria-live="polite"></div>
 
-    <!-- Player HUD (Bottom Center) -->
+    <!-- Sumi-e Player HUD (Bottom Center) -->
     <div id="player-hud" class="hud-panel player-hud">
       <div class="hud-header">
         <span class="hud-title">INKBLADE</span>
@@ -36,11 +77,48 @@
         </div>
         <span id="player-status" class="hud-status">SHA-CHI</span>
       </div>
-      <div class="bar-track hp-track">
+      <div class="bar-track hp-track brush-track">
+        <div id="player-hp-trail" class="bar-trail hp-trail"></div>
         <div id="player-hp-fill" class="bar-fill player-hp-fill"></div>
       </div>
-      <div class="bar-track posture-track">
+      <div class="bar-track posture-track brush-track">
+        <div id="player-posture-trail" class="bar-trail posture-trail"></div>
         <div id="player-posture-fill" class="bar-fill player-posture-fill"></div>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat End Screen Overlay -->
+    <div id="end-screen-overlay" class="end-screen-overlay hidden">
+      <div class="end-content">
+        <div id="end-title" class="end-title">VICTORY</div>
+        <div id="end-subtitle" class="end-subtitle">KUROGANE, THE RAIN-FORGED &middot; FELLED</div>
+
+        <div id="end-summary-card" class="end-summary-card hidden">
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span class="summary-label">CLEAR TIME</span>
+              <span id="summary-time" class="summary-val">00:00.0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">DEFLECTS</span>
+              <span id="summary-deflects" class="summary-val">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">GHOSTSTEPS</span>
+              <span id="summary-ghoststeps" class="summary-val">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">PERFECT DODGES</span>
+              <span id="summary-pdodges" class="summary-val">0</span>
+            </div>
+          </div>
+          <div class="summary-rank-wrap">
+            <span class="summary-label">RANK</span>
+            <span id="summary-rank" class="summary-rank rank-s">S</span>
+          </div>
+        </div>
+
+        <button id="end-action-btn" class="end-action-btn" type="button">REMATCH [R]</button>
       </div>
     </div>
 

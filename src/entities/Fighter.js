@@ -64,6 +64,10 @@ export class Fighter {
     this.postureRegenRate = role === 'player' ? 14 : 11;
 
     // Combat state machine properties
+    this.phase = 1;
+    this.isTransitioning = false;
+    this.transitionTimer = 0;
+    this.transitionDuration = 1.6;
     this.isStaggered = false;
     this.staggerTimer = 0;
     this.staggerDuration = 2.5;
@@ -107,6 +111,9 @@ export class Fighter {
     this.hp = this.maxHp;
     this.posture = this.maxPosture;
     this.postureRegenDelay = 0;
+    this.phase = 1;
+    this.isTransitioning = false;
+    this.transitionTimer = 0;
     this.isStaggered = false;
     this.staggerTimer = 0;
     this.isGuarding = false;
@@ -518,6 +525,7 @@ export class Fighter {
 
   get isInvulnerable() {
     return (
+      this.isTransitioning ||
       (this.isDodging && this.dodgeTimer < this.iframeDuration) ||
       (this.attack && this.attack.isExecution)
     );
@@ -612,7 +620,7 @@ export class Fighter {
       }
     }
 
-    if (this.isDead || this.isStaggered) {
+    if (this.isDead || this.isStaggered || this.isTransitioning) {
       this.velocity.lerp(new THREE.Vector3(), 1 - Math.exp(-12 * dt));
       this.root.position.addScaledVector(this.velocity, dt);
     } else if (this.hitstunTimer > 0) {
@@ -681,10 +689,37 @@ export class Fighter {
     const breathSlow = Math.sin(this.animTime * 1.2);
     const lerpT = 1 - Math.exp(-16 * dt);
 
-    // Reset blade glint & offhand rotation
-    this.bladeMat.emissive.setHex(0x1a222d);
-    this.bladeMat.emissiveIntensity = 0.18;
+    // Reset blade glint & offhand rotation (Phase 2 Boss keeps smoldering gold-crimson blade aura)
+    if (this.role === 'boss' && this.phase >= 2) {
+      const auraPulse = 0.55 + 0.35 * Math.sin(this.animTime * 6.5);
+      this.bladeMat.emissive.setHex(0xff5e24);
+      this.bladeMat.emissiveIntensity = auraPulse;
+    } else {
+      this.bladeMat.emissive.setHex(0x1a222d);
+      this.bladeMat.emissiveIntensity = 0.18;
+    }
     this.offhandWeapon.rotation.set(Math.PI * 0.44, 0, 0);
+
+    if (this.isTransitioning) {
+      const p = 1 - this.transitionTimer / Math.max(0.01, this.transitionDuration);
+      if (p < 0.48) {
+        // Kneel and gather crimson-gold ink energy
+        this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.36, lerpT);
+        this.torso.rotation.set(0.45, 0, 0);
+        this.rightArm.shoulder.rotation.set(-0.6, 0, -0.35);
+        this.leftArm.shoulder.rotation.set(-0.6, 0, 0.35);
+      } else {
+        // Erupt skyward in Phase 2 awakening!
+        this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, 0.06, lerpT);
+        this.torso.rotation.set(-0.22, 0, 0);
+        this.rightArm.shoulder.rotation.set(-2.65, 0, -0.35);
+        this.rightArm.forearm.rotation.set(-0.2, 0, 0);
+        this.leftArm.shoulder.rotation.set(-1.9, 0, 0.55);
+        this.bladeMat.emissive.setHex(0xff5a24);
+        this.bladeMat.emissiveIntensity = 2.0;
+      }
+      return;
+    }
 
     if (this.isDead) {
       this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.78, lerpT);

@@ -7,6 +7,9 @@ import { AudioEngine } from './audio/AudioEngine.js';
 import { SwordTrail } from './vfx/SwordTrail.js';
 import { ImpactVFX } from './vfx/ImpactVFX.js';
 import { CombatSystem } from './combat/CombatSystem.js';
+import { HUD } from './ui/HUD.js';
+import { EndScreen } from './ui/EndScreen.js';
+import { FlowMediaManager } from './media/FlowMediaManager.js';
 
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
@@ -18,20 +21,6 @@ const statFps = document.getElementById('stat-fps');
 const statMs = document.getElementById('stat-ms');
 const statCalls = document.getElementById('stat-calls');
 const statTris = document.getElementById('stat-tris');
-
-const bossHud = document.getElementById('boss-hud');
-const bossHpFill = document.getElementById('boss-hp-fill');
-const bossPostureFill = document.getElementById('boss-posture-fill');
-const bossStatus = document.getElementById('boss-status');
-
-const playerHud = document.getElementById('player-hud');
-const playerHpFill = document.getElementById('player-hp-fill');
-const playerPostureFill = document.getElementById('player-posture-fill');
-const playerStatus = document.getElementById('player-status');
-
-const weaponBadge = document.getElementById('weapon-badge');
-const weaponNameEl = document.getElementById('weapon-name');
-const combatCallout = document.getElementById('combat-callout');
 
 // Renderer setup
 const renderer = new THREE.WebGLRenderer({
@@ -66,14 +55,15 @@ scene.add(boss.root);
 player.facingYaw = Math.PI;
 boss.facingYaw = 0;
 
-// Camera, Audio & VFX
+// Camera, Audio, VFX & UI
 const lockOnCamera = new LockOnCamera(window.innerWidth / window.innerHeight);
 lockOnCamera.update(FIXED_DT, player.position, boss.position);
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
+const hud = new HUD();
+const flowMedia = new FlowMediaManager({ audioEngine: audio });
 
-// Sword Trails (Player main + Twin Blades offhand, plus Boss blade)
 const playerTrail = new SwordTrail(scene, {
   edgeColor: 0xe63238,
   lifetime: 0.22,
@@ -87,26 +77,20 @@ const bossTrail = new SwordTrail(scene, {
   lifetime: 0.26,
 });
 
-// Transient HUD Callout helper
-let calloutTimer = 0;
-function showCallout(text, tone = 'neutral') {
-  combatCallout.textContent = text;
-  combatCallout.className = `combat-callout visible ${tone}`;
-  calloutTimer = 1.2;
-}
-
-// Weapon HUD & Trail palette sync
-function updateWeaponUI(weaponType) {
+function updateWeaponVisuals(weaponType) {
+  hud.updateWeapon(weaponType);
   const isOdachi = weaponType === 'odachi';
-  weaponNameEl.textContent = isOdachi ? 'ODACHI' : 'TWIN BLADES';
-  weaponBadge.classList.toggle('odachi', isOdachi);
-  // Crimson for Twin Blades, deeper crimson-gold for Heavy Odachi
   playerTrail.material.uniforms.uEdgeColor.value.setHex(isOdachi ? 0xeb7a34 : 0xe63238);
   if (isOdachi) {
     playerOffhandTrail.clear();
   }
 }
-updateWeaponUI(player.weaponType);
+updateWeaponVisuals(player.weaponType);
+
+// End Screen & Rematch Handler
+const endScreen = new EndScreen({
+  onRematch: () => resetFight(),
+});
 
 // Combat System
 const combat = new CombatSystem({
@@ -115,11 +99,20 @@ const combat = new CombatSystem({
   audio,
   impactVfx,
   camera: lockOnCamera,
-  onCallout: showCallout,
-  onWeaponChange: updateWeaponUI,
+  onCallout: (text, tone) => hud.showCallout(text, tone),
+  onWeaponChange: updateWeaponVisuals,
+  onSwitchStrike: () => hud.flashSwitchStrike(),
+  onPhase2: () => {
+    arena.setPhase(2);
+    flowMedia.setPhase(2);
+    hud.showPhase2Banner();
+  },
+  onDuelEnd: (outcome, stats) => {
+    endScreen.show(outcome, stats);
+  },
 });
 
-// Stats & Utility toggles
+// Stats, Mute & Reset toggles
 let showStats = false;
 function toggleStats() {
   showStats = !showStats;
@@ -129,17 +122,28 @@ function toggleStats() {
 function toggleMute() {
   audio.unlock();
   const muted = audio.toggleMute();
-  showCallout(muted ? 'AUDIO MUTED' : 'AUDIO ON', 'neutral');
+  flowMedia.setMuted(muted);
+  hud.showCallout(muted ? 'AUDIO MUTED' : 'AUDIO ON', 'neutral');
 }
 
 function resetFight() {
+  if (flowMedia.isIntroActive) {
+    flowMedia.skipIntro();
+  }
+  endScreen.hide();
   player.reset();
   boss.reset();
   combat.reset();
+  arena.reset();
+  flowMedia.setPhase(1);
+  hud.reset();
+  hud.setVisible(true);
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
-  showCallout('DUEL RESET', 'neutral');
+  lockOnCamera.initialized = false;
+  lockOnCamera.update(FIXED_DT, player.position, boss.position);
+  hud.showCallout('DUEL RESET', 'neutral');
 }
 
 // Input
@@ -160,6 +164,14 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
+// Launch optional Google Flow intro (or seamless procedural 3D sweep fallback)
+hud.setVisible(false);
+flowMedia.init().then(() => {
+  flowMedia.startIntro(() => {
+    hud.setVisible(true);
+  });
+});
+
 // Reusable vectors
 const moveWorldDir = new THREE.Vector3();
 const bladeBase = new THREE.Vector3();
@@ -174,51 +186,26 @@ let fpsFrames = 0;
 let fpsAccum = 0;
 let smoothedFrameMs = 16.67;
 
-function updateCombatHUD() {
-  const pHpPct = (player.hp / player.maxHp) * 100;
-  const pPosPct = (player.posture / player.maxPosture) * 100;
-  playerHpFill.style.width = `${pHpPct}%`;
-  playerPostureFill.style.width = `${pPosPct}%`;
-  playerHud.classList.toggle('staggered', player.isStaggered);
-  playerStatus.textContent = player.isStaggered
-    ? 'STAGGERED'
-    : player.isGuarding
-      ? 'GUARDING'
-      : 'SHA-CHI';
-
-  const bHpPct = (boss.hp / boss.maxHp) * 100;
-  const bPosPct = (boss.posture / boss.maxPosture) * 100;
-  bossHpFill.style.width = `${bHpPct}%`;
-  bossPostureFill.style.width = `${bPosPct}%`;
-  bossHud.classList.toggle('staggered', boss.isStaggered);
-  bossStatus.textContent = boss.isDead
-    ? 'VANQUISHED'
-    : boss.isStaggered
-      ? 'STAGGERED — EXECUTE'
-      : boss.attack && boss.attack.flashType === 'blue'
-        ? 'BRUTAL MOVE'
-        : boss.attack && boss.attack.flashType === 'red'
-          ? 'KILLER MOVE'
-          : '';
-}
-
 function fixedUpdate(dt) {
-  if (calloutTimer > 0) {
-    calloutTimer -= dt;
-    if (calloutTimer <= 0) {
-      combatCallout.classList.remove('visible');
-    }
-  }
-
-  // Hitstop freeze-frames: freeze combat simulation while keeping camera shake active
-  if (combat.hitstopTimer > 0) {
-    combat.hitstopTimer = Math.max(0, combat.hitstopTimer - dt);
-    lockOnCamera.updateShakeOnly(dt);
-    updateCombatHUD();
+  // During Intro Cutscene / Procedural 3D Sweep
+  if (flowMedia.isIntroActive) {
+    elapsedTime += dt;
+    player.update(dt, { lockTarget: boss.position });
+    boss.update(dt, { lockTarget: player.position });
+    arena.update(elapsedTime, dt);
+    flowMedia.updateProceduralIntro(dt, lockOnCamera.camera, player.position, boss.position);
     return;
   }
 
-  // Time dilation for Ghoststep (0.22x) and Perfect Dodge (0.30x)
+  // Hitstop freeze-frames: freeze simulation while keeping camera shake active
+  if (combat.hitstopTimer > 0) {
+    combat.hitstopTimer = Math.max(0, combat.hitstopTimer - dt);
+    lockOnCamera.updateShakeOnly(dt);
+    hud.update(dt, { player, boss, stats: combat.stats });
+    return;
+  }
+
+  // Time dilation for Ghoststep (0.22x), Perfect Dodge (0.30x), and Victory Final Blow (0.18x)
   const timeScale = combat.tickTimeScale(dt);
   const simDt = dt * timeScale;
 
@@ -237,18 +224,19 @@ function fixedUpdate(dt) {
     moveWorldDir.normalize();
   }
 
-  if (input.consumeDodge()) {
-    player.startDodge(moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null);
+  if (!combat.duelEnded) {
+    if (input.consumeDodge()) {
+      player.startDodge(moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null);
+    }
+    combat.handlePlayerInput(input, simDt);
   }
 
-  // Player Combat Input & Reactive Boss AI
-  combat.handlePlayerInput(input, simDt);
-  const bossMoveDir = combat.updateBossAI(simDt);
+  const bossMoveDir = combat.duelEnded ? null : combat.updateBossAI(simDt);
 
   // Update Fighters
   player.update(simDt, {
-    moveWorldDir,
-    sprint: input.isSprinting(),
+    moveWorldDir: combat.duelEnded ? null : moveWorldDir,
+    sprint: !combat.duelEnded && input.isSprinting(),
     lockTarget: boss.position,
   });
 
@@ -264,7 +252,7 @@ function fixedUpdate(dt) {
   player.clampToArena(ARENA_RADIUS);
   boss.clampToArena(ARENA_RADIUS);
 
-  // Update 3D Sword Ribbon Trails (Player Main + Offhand Twin Blade)
+  // Update 3D Sword Ribbon Trails
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
   if (playerEmitting) {
     player.getBladeBaseWorld(bladeBase);
@@ -289,12 +277,14 @@ function fixedUpdate(dt) {
     intensity: 0.92,
   });
 
-  // Boss Sword Trail (tints electric blue or blazing crimson on flash moves!)
+  // Boss Sword Trail (electric blue on Blue Flash, blazing crimson on Red Flash, gold-crimson in Phase 2)
   const bossEmitting = Boolean(boss.attack && boss.attack.phase === 'active');
   if (boss.attack && boss.attack.flashType === 'blue') {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0x38b6ff);
   } else if (boss.attack && boss.attack.flashType === 'red') {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff2832);
+  } else if (boss.phase >= 2) {
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff6a2e);
   } else {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0xf0be59);
   }
@@ -310,12 +300,11 @@ function fixedUpdate(dt) {
     intensity: boss.attack && (boss.attack.isHeavy || boss.attack.flashType) ? 1.25 : 0.95,
   });
 
-  // Impact Particles & Afterimages (run slightly faster than slow-mo for crisp readability)
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
   lockOnCamera.update(dt, player.position, boss.position);
-  arena.update(elapsedTime);
-  updateCombatHUD();
+  arena.update(elapsedTime, dt);
+  hud.update(dt, { player, boss, stats: combat.stats });
 }
 
 function updateStatsUI(rawDt) {

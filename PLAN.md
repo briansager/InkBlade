@@ -42,7 +42,7 @@
 - **Ghoststep Parry & Perfect Dodge**: Time-dilation micro-slowmo, ink-burst afterimage, and instant counter-slash behind the boss.
 - **Weapon Switching (Phantom Edges)**: Instant mid-combo swap between dual fast ink-blades and heavy crescent broadsword with distinct movesets and trail shaders.
 
-### M4: Calligraphy HUD, Phase 2 Boss & Google Flow Intro Video/Audio Integration
+### M4: Calligraphy HUD, Phase 2 Boss & Google Flow Intro Video/Audio Integration ✅ Complete
 - **Calligraphy HUD**: Sumi-e ink-brush health & Sha-Chi bars, boss title calligraphy banner, subtle phase/stance indicators, and damage/parry feedback.
 - **Phase 2 Boss Transformation**: Mid-fight arena lighting shift (crimson moon/storm intensification), new aerial/ink-wave attack patterns, and heightened aggression.
 - **Intro Cinematics & Audio Integration**: Optional client-side Google Flow-generated intro video/audio playback seamlessly transitioning into the live 3D arena with skip support.

@@ -7,6 +7,12 @@ export class AudioEngine {
     this.muted = false;
     this.unlocked = false;
 
+    // Procedural taiko percussion fallback state
+    this._musicTimer = null;
+    this._musicStep = 0;
+    this._musicPhase = 1;
+    this._musicActive = false;
+
     this._onFirstGesture = this._onFirstGesture.bind(this);
     window.addEventListener('pointerdown', this._onFirstGesture, { passive: true });
     window.addEventListener('keydown', this._onFirstGesture, { passive: true });
@@ -460,5 +466,107 @@ export class AudioEngine {
     rGain.connect(this.masterGain);
     ring.start(now + 0.02);
     ring.stop(now + 0.28);
+  }
+
+  /**
+   * M4: Boss Phase 2 Awakening eruption (temple gong + rising crimson storm swell).
+   */
+  playPhaseTransition() {
+    if (!this.unlocked || this.muted || !this.ctx) return;
+    this.playPostureBreak();
+    const now = this.ctx.currentTime;
+
+    const swell = this.ctx.createOscillator();
+    swell.type = 'sawtooth';
+    swell.frequency.setValueAtTime(55, now);
+    swell.frequency.exponentialRampToValueAtTime(110, now + 0.75);
+    swell.frequency.exponentialRampToValueAtTime(48, now + 1.4);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(180, now);
+    lp.frequency.exponentialRampToValueAtTime(720, now + 0.75);
+    lp.frequency.exponentialRampToValueAtTime(140, now + 1.4);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+
+    swell.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.masterGain);
+    swell.start(now);
+    swell.stop(now + 1.5);
+  }
+
+  /**
+   * M4: Subtle procedural taiko/percussion pulse fallback when boss-theme.mp3 is absent.
+   */
+  startProceduralMusic() {
+    this._musicActive = true;
+    if (this._musicTimer) return;
+
+    const tick = () => {
+      if (!this._musicActive) return;
+      if (this.unlocked && !this.muted && this.ctx && this.ctx.state === 'running') {
+        this._playTaikoStep(this._musicStep);
+      }
+      this._musicStep = (this._musicStep + 1) % 8;
+      const stepMs = this._musicPhase >= 2 ? 320 : 410;
+      this._musicTimer = window.setTimeout(tick, stepMs);
+    };
+
+    tick();
+  }
+
+  stopProceduralMusic() {
+    this._musicActive = false;
+    if (this._musicTimer) {
+      window.clearTimeout(this._musicTimer);
+      this._musicTimer = null;
+    }
+  }
+
+  setMusicPhase(phase) {
+    this._musicPhase = phase >= 2 ? 2 : 1;
+  }
+
+  _playTaikoStep(step) {
+    const now = this.ctx.currentTime;
+    const isAccent = step === 0 || (this._musicPhase >= 2 && step === 4);
+    const isSubHit = step === 3 || step === 6;
+
+    if (isAccent || isSubHit) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      const baseFreq = isAccent ? 76 : 62;
+      osc.frequency.setValueAtTime(baseFreq * 1.45, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.62, now + 0.22);
+
+      const gain = this.ctx.createGain();
+      const vol = isAccent ? (this._musicPhase >= 2 ? 0.18 : 0.13) : 0.08;
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+
+    // Subtle wooden hyoshigi rim pulse on off-beats in Phase 2
+    if (this._musicPhase >= 2 && (step === 2 || step === 7)) {
+      const wood = this.ctx.createOscillator();
+      wood.type = 'triangle';
+      wood.frequency.setValueAtTime(1180, now);
+      const wGain = this.ctx.createGain();
+      wGain.gain.setValueAtTime(0.035, now);
+      wGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+      wood.connect(wGain);
+      wGain.connect(this.masterGain);
+      wood.start(now);
+      wood.stop(now + 0.05);
+    }
   }
 }

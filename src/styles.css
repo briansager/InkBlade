@@ -21,25 +21,139 @@ body {
   width: 100vw;
   height: 100vh;
   cursor: crosshair;
+  transition: filter 900ms ease;
 }
 
-/* Minimalist Combat HUD */
+body.defeated-fade #game-canvas {
+  filter: saturate(0.12) contrast(1.15) brightness(0.55);
+}
+
+body.victory-vignette::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 42%, rgba(4, 5, 8, 0.82) 100%);
+  z-index: 18;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.hud-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* === Intro Video & Procedural Title Slam === */
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  background: #040507;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.intro-overlay video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.intro-title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(6, 8, 12, 0.15) 0%, rgba(4, 5, 8, 0.72) 100%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+.intro-title-overlay.visible {
+  opacity: 1;
+}
+
+.intro-seal {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #c92c34;
+  color: #e6454b;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-bottom: 14px;
+  box-shadow: 0 0 22px rgba(201, 44, 52, 0.45);
+}
+
+.intro-logo {
+  font-size: clamp(38px, 6.5vw, 72px);
+  font-weight: 800;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  color: #f4ece0;
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.92), 0 0 36px rgba(201, 44, 52, 0.25);
+}
+
+.intro-sub {
+  margin-top: 12px;
+  font-size: 13px;
+  letter-spacing: 0.34em;
+  color: #dfb96d;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+
+.intro-skip-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 22px;
+  z-index: 45;
+  padding: 7px 14px;
+  border: 1px solid rgba(226, 214, 192, 0.35);
+  border-radius: 3px;
+  background: rgba(8, 10, 14, 0.72);
+  color: #e8dcc6;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.intro-skip-btn:hover {
+  border-color: #e6b85c;
+  background: rgba(20, 22, 28, 0.88);
+}
+
+/* === Sumi-e Calligraphy Combat HUD === */
 .hud-panel {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 12;
+  transition: opacity 320ms ease;
 }
 
 .boss-hud {
-  top: 22px;
-  width: min(520px, 78vw);
+  top: 20px;
+  width: min(560px, 80vw);
 }
 
 .player-hud {
   bottom: 58px;
-  width: min(360px, 68vw);
+  width: min(370px, 68vw);
 }
 
 .hud-header {
@@ -50,12 +164,59 @@ body {
   gap: 10px;
 }
 
+.boss-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border: 1.5px solid #c92c34;
+  color: #e8454b;
+  background: rgba(138, 22, 28, 0.18);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 10px rgba(201, 44, 52, 0.3);
+}
+
 .hud-title {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.22em;
-  color: rgba(235, 228, 212, 0.88);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  color: rgba(238, 231, 215, 0.92);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.phase-pips {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 2px;
+}
+
+.phase-pip {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(226, 206, 172, 0.45);
+  background: rgba(14, 16, 20, 0.65);
+  transition: background 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
+}
+
+.phase-pip.active {
+  background: #e6b85c;
+  border-color: #fff0c2;
+  box-shadow: 0 0 8px rgba(230, 184, 92, 0.7);
+}
+
+.boss-hud.phase-2 .phase-pip.active {
+  background: #ff4a38;
+  border-color: #ffbe98;
+  box-shadow: 0 0 10px rgba(255, 74, 56, 0.85);
 }
 
 .hud-status {
@@ -63,35 +224,45 @@ body {
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #e6b85c;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
 }
 
+.boss-hud.phase-2 .hud-status {
+  color: #ff7754;
+}
+
+/* Weapon Crest */
 .weapon-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px 2px 5px;
-  border-radius: 3px;
-  background: rgba(14, 16, 22, 0.78);
-  border: 1px solid rgba(208, 64, 70, 0.45);
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  padding: 2px 9px 2px 5px;
+  border-radius: 2px;
+  background: rgba(12, 14, 19, 0.82);
+  border: 1px solid rgba(208, 64, 70, 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .weapon-badge.odachi {
-  border-color: rgba(224, 174, 82, 0.6);
-  box-shadow: 0 0 10px rgba(224, 174, 82, 0.22);
+  border-color: rgba(230, 176, 80, 0.68);
+  box-shadow: 0 0 12px rgba(230, 176, 80, 0.25);
+}
+
+.weapon-badge.switch-flash {
+  border-color: #fff2cc;
+  box-shadow: 0 0 20px rgba(255, 214, 118, 0.9);
+  transform: scale(1.08);
 }
 
 .weapon-key {
   display: inline-block;
   padding: 1px 4px;
   border-radius: 2px;
-  background: rgba(235, 226, 206, 0.14);
+  background: rgba(235, 226, 206, 0.16);
   font-size: 9.5px;
   font-weight: 700;
   color: #f0e3c8;
-  letter-spacing: 0.04em;
 }
 
 .weapon-name {
@@ -101,32 +272,57 @@ body {
   color: #f4e8d4;
 }
 
+/* Tapered Brush-Stroke Gauges with Delayed Damage Trail */
 .bar-track {
+  position: relative;
   width: 100%;
-  background: rgba(10, 12, 16, 0.76);
-  border: 1px solid rgba(215, 206, 186, 0.18);
-  border-radius: 2px;
+  background: rgba(9, 11, 15, 0.82);
+  border: 1px solid rgba(215, 206, 186, 0.2);
   overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.62);
+}
+
+.brush-track {
+  clip-path: polygon(0 0, 100% 0, 99.1% 100%, 0.9% 100%);
 }
 
 .hp-track {
-  height: 10px;
+  height: 11px;
   margin-bottom: 5px;
 }
 
 .posture-track {
-  height: 5px;
+  height: 6px;
+}
+
+.bar-trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hp-trail {
+  background: rgba(245, 232, 204, 0.78);
+}
+
+.posture-trail {
+  background: rgba(255, 226, 156, 0.65);
 }
 
 .bar-fill {
+  position: relative;
   height: 100%;
   width: 100%;
-  transition: width 90ms ease-out;
+  transition: width 75ms ease-out;
 }
 
 .boss-hp-fill {
-  background: linear-gradient(90deg, #7d191e 0%, #c92c34 65%, #e84e4e 100%);
+  background: linear-gradient(90deg, #6d151a 0%, #c92c34 65%, #eb5450 100%);
+}
+
+.boss-hud.phase-2 .boss-hp-fill {
+  background: linear-gradient(90deg, #7c1816 0%, #d93b26 60%, #ff8a3d 100%);
 }
 
 .boss-posture-fill {
@@ -138,15 +334,112 @@ body {
 }
 
 .player-posture-fill {
-  background: linear-gradient(90deg, #8a7c66 0%, #e0cfa8 100%);
+  background: linear-gradient(90deg, #8a7c66 0%, #e4d4b0 100%);
 }
 
+@keyframes posturePulse {
+  0%, 100% {
+    box-shadow: 0 0 6px rgba(255, 166, 66, 0.45);
+    border-color: rgba(255, 184, 69, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 88, 66, 0.95);
+    border-color: rgba(255, 110, 88, 0.95);
+  }
+}
+
+.hud-panel.near-break .posture-track,
 .hud-panel.staggered .posture-track {
-  border-color: rgba(255, 184, 69, 0.85);
-  box-shadow: 0 0 12px rgba(255, 184, 69, 0.55);
+  animation: posturePulse 0.7s ease-in-out infinite;
 }
 
-/* Transient Combat Callout */
+/* === Top-Right Duel Timer & Style Tracker === */
+.style-tracker {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  min-width: 146px;
+  padding: 9px 12px;
+  background: rgba(8, 10, 14, 0.64);
+  border: 1px solid rgba(215, 206, 186, 0.16);
+  border-right: 2px solid rgba(201, 44, 52, 0.6);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 320ms ease;
+}
+
+.duel-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f4ead6;
+  text-align: right;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(215, 206, 186, 0.14);
+}
+
+.style-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  line-height: 1.65;
+  color: rgba(226, 218, 202, 0.65);
+}
+
+.style-row span:last-child {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: #ebd6ab;
+}
+
+/* === Phase 2 Calligraphy Banner === */
+.phase-banner {
+  position: fixed;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.95);
+  width: min(560px, 86vw);
+  padding: 18px 24px;
+  text-align: center;
+  background: linear-gradient(90deg, transparent 0%, rgba(12, 8, 10, 0.86) 22%, rgba(12, 8, 10, 0.86) 78%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 22;
+  transition: opacity 360ms ease, transform 360ms ease;
+}
+
+.phase-banner.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.phase-banner-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #d94632 50%, transparent 100%);
+}
+
+.phase-banner-title {
+  margin: 12px 0 4px;
+  font-size: clamp(22px, 3.2vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #f7ead6;
+  text-shadow: 0 0 24px rgba(235, 76, 46, 0.72), 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.phase-banner-sub {
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: #ff9c5a;
+}
+
+/* === Transient Combat Callout === */
 .combat-callout {
   position: fixed;
   top: 22%;
@@ -183,7 +476,143 @@ body {
   text-shadow: 0 0 22px rgba(56, 182, 255, 0.85), 0 2px 12px rgba(0, 0, 0, 0.95);
 }
 
-/* Controls Hint */
+/* === Victory / Defeat End Screen === */
+.end-screen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(6, 7, 10, 0.45) 0%, rgba(4, 5, 8, 0.88) 100%);
+  opacity: 0;
+  transition: opacity 550ms ease;
+}
+
+.end-screen-overlay.visible {
+  opacity: 1;
+}
+
+.end-content {
+  text-align: center;
+  padding: 28px 34px;
+  max-width: 460px;
+  width: 90vw;
+}
+
+.end-title {
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  margin-bottom: 8px;
+}
+
+.end-screen-overlay.victory .end-title {
+  color: #f6e7c8;
+  text-shadow: 0 0 32px rgba(235, 186, 86, 0.6), 0 4px 18px rgba(0, 0, 0, 0.95);
+}
+
+.end-screen-overlay.defeat .end-title {
+  color: #d93a40;
+  text-shadow: 0 0 32px rgba(201, 44, 52, 0.6), 0 4px 18px rgba(0, 0, 0, 0.95);
+}
+
+.end-subtitle {
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: rgba(232, 224, 208, 0.72);
+  margin-bottom: 24px;
+}
+
+.end-summary-card {
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  background: rgba(10, 12, 17, 0.84);
+  border: 1px solid rgba(226, 206, 172, 0.22);
+  border-top: 2px solid #d9a84e;
+  backdrop-filter: blur(8px);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+  margin-bottom: 16px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.summary-label {
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  color: rgba(224, 214, 196, 0.58);
+}
+
+.summary-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f4ead6;
+}
+
+.summary-rank-wrap {
+  padding-top: 12px;
+  border-top: 1px solid rgba(226, 206, 172, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.summary-rank {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.rank-s {
+  color: #ffd875;
+  text-shadow: 0 0 18px rgba(255, 204, 78, 0.75);
+}
+
+.rank-a {
+  color: #ff695e;
+  text-shadow: 0 0 14px rgba(255, 92, 82, 0.6);
+}
+
+.rank-b {
+  color: #6cc9ff;
+}
+
+.rank-c {
+  color: #d6cfc0;
+}
+
+.end-action-btn {
+  padding: 10px 26px;
+  border: 1px solid rgba(232, 214, 182, 0.48);
+  border-radius: 2px;
+  background: rgba(14, 16, 22, 0.86);
+  color: #f4ead6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.end-action-btn:hover {
+  border-color: #f0c46c;
+  background: rgba(28, 30, 38, 0.94);
+  transform: translateY(-1px);
+}
+
+/* === Controls Hint & Debug Stats === */
 .controls-hint {
   position: fixed;
   left: 20px;
@@ -198,6 +627,7 @@ body {
   color: rgba(232, 226, 214, 0.78);
   pointer-events: none;
   z-index: 10;
+  transition: opacity 320ms ease;
 }
 
 .controls-hint span {
@@ -205,7 +635,6 @@ body {
   font-weight: 600;
 }
 
-/* Debug Stats Overlay */
 .stats-overlay {
   position: fixed;
   top: 16px;
@@ -222,10 +651,6 @@ body {
   color: #dcd6c8;
   pointer-events: none;
   z-index: 20;
-}
-
-.stats-overlay.hidden {
-  display: none;
 }
 
 .stats-row {

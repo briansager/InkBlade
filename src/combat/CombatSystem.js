@@ -189,13 +189,13 @@ const ATTACKS = {
     flashType: null,
   },
 
-  // === BOSS: GAP-CLOSER & NORMAL STEEL COMBOS ===
+  // === BOSS: PHASE 1 & SHARED MOVES ===
   bossDashSlash: {
     name: 'bossDashSlash',
     style: 'slashRightToLeft',
     windup: 0.42,
     activeEnd: 0.58,
-    duration: 0.96,
+    duration: 0.94,
     hpDamage: 18,
     postureDamage: 24,
     range: 3.5,
@@ -212,7 +212,7 @@ const ATTACKS = {
     style: 'slashRightToLeft',
     windup: 0.42,
     activeEnd: 0.54,
-    duration: 0.72,
+    duration: 0.7,
     hpDamage: 14,
     postureDamage: 20,
     range: 3.15,
@@ -229,7 +229,7 @@ const ATTACKS = {
     style: 'slashLeftToRight',
     windup: 0.32,
     activeEnd: 0.45,
-    duration: 0.88,
+    duration: 0.86,
     hpDamage: 18,
     postureDamage: 26,
     range: 3.25,
@@ -244,9 +244,9 @@ const ATTACKS = {
   bossNormal3_1: {
     name: 'bossNormal3_1',
     style: 'slashRightToLeft',
-    windup: 0.4,
-    activeEnd: 0.52,
-    duration: 0.68,
+    windup: 0.38,
+    activeEnd: 0.5,
+    duration: 0.64,
     hpDamage: 12,
     postureDamage: 18,
     range: 3.1,
@@ -261,9 +261,9 @@ const ATTACKS = {
   bossNormal3_2: {
     name: 'bossNormal3_2',
     style: 'slashLeftToRight',
-    windup: 0.28,
-    activeEnd: 0.4,
-    duration: 0.56,
+    windup: 0.26,
+    activeEnd: 0.38,
+    duration: 0.54,
     hpDamage: 14,
     postureDamage: 20,
     range: 3.15,
@@ -278,9 +278,9 @@ const ATTACKS = {
   bossNormal3_3: {
     name: 'bossNormal3_3',
     style: 'heavyCleave',
-    windup: 0.38,
-    activeEnd: 0.52,
-    duration: 0.96,
+    windup: 0.36,
+    activeEnd: 0.5,
+    duration: 0.92,
     hpDamage: 22,
     postureDamage: 32,
     range: 3.35,
@@ -293,13 +293,13 @@ const ATTACKS = {
     nextAttack: null,
   },
 
-  // === BOSS: BLUE FLASH — BRUTAL MOVE (Ghoststep Counterable!) ===
+  // === BOSS: BLUE FLASH & RED FLASH ===
   bossBlueBrutal1: {
     name: 'bossBlueBrutal1',
     style: 'blueBrutal',
-    windup: 0.56,
-    activeEnd: 0.72,
-    duration: 0.86,
+    windup: 0.54,
+    activeEnd: 0.7,
+    duration: 0.84,
     hpDamage: 20,
     postureDamage: 34,
     range: 3.55,
@@ -316,7 +316,7 @@ const ATTACKS = {
     style: 'blueBrutal',
     windup: 0.22,
     activeEnd: 0.36,
-    duration: 0.88,
+    duration: 0.84,
     hpDamage: 22,
     postureDamage: 36,
     range: 3.55,
@@ -328,18 +328,16 @@ const ATTACKS = {
     flashType: 'blue',
     nextAttack: null,
   },
-
-  // === BOSS: RED FLASH — KILLER MOVE (Unblockable, Perfect Dodge Counterable!) ===
   bossRedKiller: {
     name: 'bossRedKiller',
     style: 'redKiller',
-    windup: 0.64,
-    activeEnd: 0.8,
-    duration: 1.24,
+    windup: 0.62,
+    activeEnd: 0.78,
+    duration: 1.18,
     hpDamage: 36,
     postureDamage: 65,
     range: 3.75,
-    lungeSpeed: 8.4,
+    lungeSpeed: 8.6,
     hitstop: 0.1,
     trauma: 0.62,
     isHeavy: true,
@@ -347,10 +345,110 @@ const ATTACKS = {
     flashType: 'red',
     nextAttack: null,
   },
+
+  // === BOSS PHASE 2: 4-HIT RELENTLESS COMBO ENDING IN BLUE FLASH ===
+  bossP2Relentless1: {
+    name: 'bossP2Relentless1',
+    style: 'slashRightToLeft',
+    windup: 0.32,
+    activeEnd: 0.42,
+    duration: 0.52,
+    hpDamage: 12,
+    postureDamage: 18,
+    range: 3.15,
+    lungeSpeed: 6.4,
+    hitstop: 0.035,
+    trauma: 0.22,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'bossP2Relentless2',
+  },
+  bossP2Relentless2: {
+    name: 'bossP2Relentless2',
+    style: 'slashLeftToRight',
+    windup: 0.22,
+    activeEnd: 0.32,
+    duration: 0.42,
+    hpDamage: 13,
+    postureDamage: 20,
+    range: 3.2,
+    lungeSpeed: 6.8,
+    hitstop: 0.035,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'bossP2Relentless3',
+  },
+  bossP2Relentless3: {
+    name: 'bossP2Relentless3',
+    style: 'slashRightToLeft',
+    windup: 0.22,
+    activeEnd: 0.33,
+    duration: 0.46,
+    hpDamage: 15,
+    postureDamage: 22,
+    range: 3.25,
+    lungeSpeed: 7.2,
+    hitstop: 0.04,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'bossP2BlueFinisher',
+  },
+  bossP2BlueFinisher: {
+    name: 'bossP2BlueFinisher',
+    style: 'blueBrutal',
+    windup: 0.48,
+    activeEnd: 0.64,
+    duration: 0.92,
+    hpDamage: 24,
+    postureDamage: 40,
+    range: 3.65,
+    lungeSpeed: 10.8,
+    hitstop: 0.08,
+    trauma: 0.48,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: null,
+  },
+
+  // === BOSS PHASE 2: FEINT-INTO-RED-FLASH KILLER STRIKE ===
+  bossP2Feint: {
+    name: 'bossP2Feint',
+    style: 'slashLeftToRight',
+    windup: 0.26,
+    activeEnd: 0.28, // Non-damaging feint flick
+    duration: 0.32,
+    hpDamage: 0,
+    postureDamage: 0,
+    range: 0,
+    lungeSpeed: 4.5,
+    hitstop: 0,
+    trauma: 0,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'bossRedKiller',
+  },
 };
 
 export class CombatSystem {
-  constructor({ player, boss, audio, impactVfx, camera, onCallout = null, onWeaponChange = null }) {
+  constructor({
+    player,
+    boss,
+    audio,
+    impactVfx,
+    camera,
+    onCallout = null,
+    onWeaponChange = null,
+    onSwitchStrike = null,
+    onPhase2 = null,
+    onDuelEnd = null,
+  }) {
     this.player = player;
     this.boss = boss;
     this.audio = audio;
@@ -358,17 +456,21 @@ export class CombatSystem {
     this.camera = camera;
     this.onCallout = onCallout;
     this.onWeaponChange = onWeaponChange;
+    this.onSwitchStrike = onSwitchStrike;
+    this.onPhase2 = onPhase2;
+    this.onDuelEnd = onDuelEnd;
 
-    // Hitstop freeze-frame timer & Slow-Motion time dilation
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
     this.slowMoScale = 1.0;
 
-    // Player combo state
     this.playerComboStep = 0;
     this.comboResetTimer = 0;
+    this.duelEnded = false;
+    this._phase2BurstDone = false;
 
-    // Reactive Boss AI
+    this.stats = this._createEmptyStats();
+
     this.bossAI = new BossAI({
       boss: this.boss,
       player: this.player,
@@ -379,12 +481,27 @@ export class CombatSystem {
     this._tempHitPos = new THREE.Vector3();
   }
 
+  _createEmptyStats() {
+    return {
+      duelTime: 0,
+      deflects: 0,
+      ghoststeps: 0,
+      perfectDodges: 0,
+      switchStrikes: 0,
+      executions: 0,
+      damageTaken: 0,
+    };
+  }
+
   reset() {
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
     this.slowMoScale = 1.0;
     this.playerComboStep = 0;
     this.comboResetTimer = 0;
+    this.duelEnded = false;
+    this._phase2BurstDone = false;
+    this.stats = this._createEmptyStats();
     this.bossAI.reset();
     if (this.onWeaponChange) {
       this.onWeaponChange(this.player.weaponType);
@@ -400,9 +517,6 @@ export class CombatSystem {
     this.slowMoTimer = Math.max(this.slowMoTimer, realSeconds);
   }
 
-  /**
-   * Advances real-time slow-motion timer and returns current simulation time scale.
-   */
   tickTimeScale(realDt) {
     if (this.slowMoTimer > 0) {
       this.slowMoTimer = Math.max(0, this.slowMoTimer - realDt);
@@ -420,6 +534,60 @@ export class CombatSystem {
     }
   }
 
+  _checkPhase2Trigger() {
+    const b = this.boss;
+    if (b.phase >= 2 || b.isDead || b.isTransitioning) return;
+
+    if (b.hp <= b.maxHp * 0.5 || this.stats.executions >= 1) {
+      b.phase = 2;
+      b.isTransitioning = true;
+      b.transitionTimer = b.transitionDuration;
+      b.isStaggered = false;
+      b.staggerTimer = 0;
+      b.attack = null;
+      b.hitstunTimer = 0;
+      b.posture = b.maxPosture;
+      this._phase2BurstDone = false;
+    }
+  }
+
+  /**
+   * Advances Boss Phase 2 transition animation and erupts with safe knockback shockwave.
+   */
+  updatePhaseTransition(dt) {
+    const b = this.boss;
+    if (!b.isTransitioning) return;
+
+    b.transitionTimer -= dt;
+    const elapsed = b.transitionDuration - b.transitionTimer;
+
+    if (!this._phase2BurstDone && elapsed >= 0.72) {
+      this._phase2BurstDone = true;
+
+      // Safe pushback shockwave (zero damage to player)
+      const diff = new THREE.Vector3().subVectors(this.player.position, b.position).setY(0);
+      const dist = diff.length();
+      if (dist < 5.0) {
+        const pushDir = dist > 0.01 ? diff.divideScalar(dist) : new THREE.Vector3(0, 0, 1);
+        this.player.velocity.addScaledVector(pushDir, 13.5);
+        this.player.position.addScaledVector(pushDir, Math.max(0, 4.4 - dist) * 0.65);
+      }
+
+      this.impactVfx.spawnPostureBreak(b.getCenterWorld(new THREE.Vector3()), 0xff5a24);
+      this.audio.playPhaseTransition();
+      this.camera.addTrauma(0.75);
+
+      if (this.onPhase2) {
+        this.onPhase2();
+      }
+    }
+
+    if (b.transitionTimer <= 0) {
+      b.isTransitioning = false;
+      b.transitionTimer = 0;
+    }
+  }
+
   _startAttack(fighter, attackKey) {
     const def = ATTACKS[attackKey];
     if (!def) return false;
@@ -434,7 +602,6 @@ export class CombatSystem {
       tellTriggered: false,
     };
 
-    // Fire Blue/Red Flash audio & visual tells right at windup start
     if (def.flashType === 'blue' && !fighter.attack.tellTriggered) {
       fighter.attack.tellTriggered = true;
       const bladePos = fighter.getBladeTipWorld(new THREE.Vector3());
@@ -449,15 +616,13 @@ export class CombatSystem {
     return true;
   }
 
-  /**
-   * Processes Player combat inputs:
-   * - Twin Ink Blades (4-hit) / Heavy Odachi (3-hit) Light & Heavy combos
-   * - Mid-combo Weapon Switching & Switch-Strike (+25% Sha-Chi restore)
-   * - Guard / Deflect / Execution Strike
-   */
   handlePlayerInput(input, dt) {
     const p = this.player;
     const b = this.boss;
+
+    if (!this.duelEnded) {
+      this.stats.duelTime += dt;
+    }
 
     if (p.isDead || p.isStaggered || p.hitstunTimer > 0) {
       p.isGuarding = false;
@@ -486,17 +651,17 @@ export class CombatSystem {
       }
 
       if (midCombo) {
-        // Switch-Strike: instant weapon swap + fluid slash + 25% Sha-Chi posture restore
         p.posture = Math.min(p.maxPosture, p.posture + p.maxPosture * 0.25);
+        this.stats.switchStrikes += 1;
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
         this._startAttack(p, 'switchStrike');
+        if (this.onSwitchStrike) this.onSwitchStrike();
         this._emitCallout('SWITCH-STRIKE', 'gold');
         return;
       }
     }
 
-    // Guard / Deflect state
     if (!p.isDodging && !p.attack) {
       p.isGuarding = input.isGuarding();
       p.guardHoldTime = input.guardHoldTime;
@@ -518,9 +683,8 @@ export class CombatSystem {
 
     if (!wantsLight && !wantsHeavy) return;
 
-    // Execution Strike on staggered Boss
     const distToBoss = p.position.distanceTo(b.position);
-    if (b.isStaggered && !b.isDead && distToBoss <= 3.6) {
+    if (b.isStaggered && !b.isDead && !b.isTransitioning && distToBoss <= 3.6) {
       p.faceTarget(b.position, 1, 100);
       this._startAttack(p, 'execution');
       this.playerComboStep = 0;
@@ -550,6 +714,7 @@ export class CombatSystem {
   }
 
   updateAttacks(dt) {
+    this.updatePhaseTransition(dt);
     this._tickFighterAttack(this.player, this.boss, dt);
     this._tickFighterAttack(this.boss, this.player, dt);
   }
@@ -568,7 +733,7 @@ export class CombatSystem {
         atk.whooshPlayed = true;
         this.audio.playWhoosh(atk.isHeavy);
       }
-      if (!atk.hasHit) {
+      if (!atk.hasHit && atk.range > 0) {
         this._checkHit(attacker, defender, atk);
       }
     } else if (atk.timer < atk.duration) {
@@ -576,7 +741,7 @@ export class CombatSystem {
     } else {
       const next = atk.nextAttack;
       attacker.attack = null;
-      if (next && !attacker.isStaggered && !attacker.isDead && !defender.isDead) {
+      if (next && !attacker.isStaggered && !attacker.isDead && !attacker.isTransitioning && !defender.isDead) {
         this._startAttack(attacker, next);
       }
     }
@@ -584,11 +749,9 @@ export class CombatSystem {
 
   _triggerGhoststep(attacker, defender, atk) {
     atk.hasHit = true;
-    attacker.attack = null; // Interrupt brutal multi-strike!
+    attacker.attack = null;
 
     const startPos = defender.position.clone();
-
-    // Dash directly behind the Boss
     const bossFwdX = Math.sin(attacker.facingYaw);
     const bossFwdZ = Math.cos(attacker.facingYaw);
     const behindPos = new THREE.Vector3(
@@ -597,7 +760,6 @@ export class CombatSystem {
       attacker.position.z - bossFwdZ * 2.15
     );
 
-    // Clamp destination inside arena ring
     const maxR = ARENA_RADIUS - defender.radius - 0.2;
     const len = Math.hypot(behindPos.x, behindPos.z);
     if (len > maxR) {
@@ -605,10 +767,8 @@ export class CombatSystem {
       behindPos.z = (behindPos.z / len) * maxR;
     }
 
-    // Spawn 4 fading ink-silhouette afterimages along dash path
     this.impactVfx.spawnAfterimages(startPos, behindPos, defender.facingYaw, 4);
 
-    // Teleport player behind boss and snap facing toward boss's back
     defender.position.copy(behindPos);
     defender.facingYaw = Math.atan2(
       attacker.position.x - defender.position.x,
@@ -616,12 +776,11 @@ export class CombatSystem {
     );
     defender.posture = Math.min(defender.maxPosture, defender.posture + 18);
 
-    // Heavy posture damage + expose Boss for counter-combo
     attacker.posture = Math.max(0, attacker.posture - 48);
     attacker.postureRegenDelay = 2.6;
     attacker.hitstunTimer = 0.95;
 
-    // Slow-motion time dilation (0.22x for ~0.45s) + Audio + Camera punch
+    this.stats.ghoststeps += 1;
     this.triggerSlowMo(0.22, 0.45);
     this.audio.playGhoststep();
     this.camera.addTrauma(0.55);
@@ -633,7 +792,7 @@ export class CombatSystem {
   }
 
   _checkHit(attacker, defender, atk) {
-    if (defender.isDead) return;
+    if (defender.isDead || defender.isTransitioning) return;
 
     this._tempDiff.subVectors(defender.position, attacker.position).setY(0);
     const dist = this._tempDiff.length();
@@ -658,11 +817,11 @@ export class CombatSystem {
     // 1. Dodge Invulnerability & Red Flash Perfect Dodge
     if (defender.isInvulnerable && !atk.isExecution) {
       if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= PERFECT_DODGE_WINDOW) {
-        // Perfect Dodge against Red Flash Killer Move!
         defender.posture = Math.min(
           defender.maxPosture,
           defender.posture + defender.maxPosture * 0.35
         );
+        this.stats.perfectDodges += 1;
         this.triggerSlowMo(0.3, 0.35);
         this.impactVfx.spawnPerfectDodgeBurst(defender.position);
         this.audio.playPerfectDodge();
@@ -676,10 +835,10 @@ export class CombatSystem {
 
     // 2. Guard / Deflect / Ghoststep / Red Flash Guard Shatter
     if (defender.isGuarding && !atk.isExecution) {
-      // Red Flash Killer Move is UNBLOCKABLE -> shatters guard!
       if (atk.flashType === 'red') {
         const heavyDmg = Math.round(atk.hpDamage * 0.85);
         defender.hp = Math.max(0, defender.hp - heavyDmg);
+        if (defender.role === 'player') this.stats.damageTaken += heavyDmg;
         defender.hitFlashTimer = 0.18;
         defender.velocity.addScaledVector(strikeDir, 6.2);
 
@@ -693,7 +852,6 @@ export class CombatSystem {
         return;
       }
 
-      // Blue Flash Brutal Move + timely Deflect -> GHOSTSTEP!
       if (
         defender.role === 'player' &&
         atk.flashType === 'blue' &&
@@ -703,9 +861,9 @@ export class CombatSystem {
         return;
       }
 
-      // Standard Deflect vs Guard
       const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW;
       if (isDeflect) {
+        if (defender.role === 'player') this.stats.deflects += 1;
         defender.posture = Math.min(defender.maxPosture, defender.posture + 10);
         attacker.posture = Math.max(0, attacker.posture - (atk.isHeavy ? 42 : 30));
         attacker.postureRegenDelay = 2.2;
@@ -722,9 +880,9 @@ export class CombatSystem {
         return;
       }
 
-      // Holding Guard
       const chipHp = Math.max(1, Math.round(atk.hpDamage * 0.15));
       defender.hp = Math.max(0, defender.hp - chipHp);
+      if (defender.role === 'player') this.stats.damageTaken += chipHp;
       defender.posture = Math.max(0, defender.posture - atk.postureDamage * 0.85);
       defender.postureRegenDelay = 1.8;
 
@@ -743,10 +901,12 @@ export class CombatSystem {
 
     // 3. Clean Flesh Hit / Execution Strike
     defender.hp = Math.max(0, defender.hp - atk.hpDamage);
+    if (defender.role === 'player') this.stats.damageTaken += atk.hpDamage;
     defender.hitFlashTimer = 0.12;
     defender.postureRegenDelay = 2.1;
 
     if (atk.isExecution) {
+      this.stats.executions += 1;
       defender.isStaggered = false;
       defender.staggerTimer = 0;
       defender.posture = defender.maxPosture;
@@ -779,13 +939,15 @@ export class CombatSystem {
       this.triggerHitstop(atk.hitstop);
       this.camera.addTrauma(atk.trauma);
 
-      if (defender.posture <= 0 && !defender.isStaggered) {
+      if (defender.posture <= 0 && !defender.isStaggered && defender.hp > 0) {
         this._triggerPostureBreak(defender);
       }
     }
 
     if (defender.hp <= 0) {
       this._triggerDeath(defender);
+    } else if (defender.role === 'boss') {
+      this._checkPhase2Trigger();
     }
   }
 
@@ -813,15 +975,25 @@ export class CombatSystem {
   }
 
   _triggerDeath(fighter) {
+    if (this.duelEnded) return;
+    this.duelEnded = true;
+
     fighter.hp = 0;
     fighter.isDead = true;
     fighter.isStaggered = false;
     fighter.attack = null;
     fighter.isGuarding = false;
 
-    this._emitCallout(
-      fighter.role === 'boss' ? 'BOSS VANQUISHED · PRESS R' : 'DEFEATED · PRESS R',
-      fighter.role === 'boss' ? 'gold' : 'crimson'
-    );
+    const isVictory = fighter.role === 'boss';
+    if (isVictory) {
+      // Dramatic slow-mo final blow (0.18x for 1.2s)
+      this.triggerSlowMo(0.18, 1.2);
+      this.audio.playExecution();
+      this.camera.addTrauma(0.85);
+    }
+
+    if (this.onDuelEnd) {
+      this.onDuelEnd(isVictory ? 'victory' : 'defeat', { ...this.stats });
+    }
   }
 }
