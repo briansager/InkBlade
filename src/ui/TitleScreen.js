@@ -1,7 +1,8 @@
 export class TitleScreen {
-  constructor({ onEnterDuel, onOpenCreator }) {
+  constructor({ onEnterDuel, onEnterSparring, onOpenCreator }) {
     this.overlay = document.getElementById('title-screen-overlay');
     this.enterBtn = document.getElementById('title-enter-btn');
+    this.sparringBtn = document.getElementById('title-sparring-btn');
     this.customizeBtn = document.getElementById('title-customize-btn');
     this.controlsBtn = document.getElementById('title-controls-btn');
     this.controlsPanel = document.getElementById('title-controls-panel');
@@ -12,6 +13,13 @@ export class TitleScreen {
 
     if (this.enterBtn) {
       this.enterBtn.addEventListener('click', () => this.triggerEnter());
+    }
+
+    if (this.sparringBtn && onEnterSparring) {
+      this.sparringBtn.addEventListener('click', () => {
+        this.hide();
+        onEnterSparring();
+      });
     }
 
     if (this.customizeBtn && onOpenCreator) {

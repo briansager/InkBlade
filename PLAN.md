@@ -64,14 +64,15 @@
 - **Free Exploration ↔ Lock-On Camera**: Mouse-drag / `E`-`C` / Right-Stick orbit + `Tab` / Middle-Click / `R3` lock-on toggle with automatic engagement in Kurogane's Courtyard.
 - **Character Class & 3D Stickman Creator (`CharacterCreator.js`)**: Live 3D rotating stickman preview from Title Screen with 3 classes (*Shadow Ronin*, *Iron Juggernaut*, *Wind Dancer*), 4 headgear options, 3 scarf/mantle styles, and 5 ink accent/eye glow colors persisted in `localStorage`.
 
-### M8: Multi-Boss Open World & Roaming Wandering Duelists (Planned)
-- Populate the West Mountain Overlook and East Bamboo Crossing with unique regional bosses (*Jade Spear Sentinel*, *Crimson Fan Assassin*) and roaming ink-ronin skirmishers.
-- Wayfarer Shrine resting/healing & fast-travel lantern network.
+### M8: PBZ / Elden Ring Control Overhaul, Open-World Refinement & Shrine Interaction ✅ Complete
+- **PBZ / Elden Ring Controls (`InputManager.js`)**: Canvas right-click `contextmenu` suppressed; **Right-Click Tap (`<200ms`)** = Light Combo, **Right-Click Hold (`>=200ms`)** = automatic Heavy Attack with blade charge glint, **Left-Click** = Deflect / Ghoststep / Guard, **`Space` Tap (`<220ms`)** = Dodge / Perfect Dodge, **`Space` Hold / `Shift`** = Sprint, **`Wheel`/`Q`** = Weapon Switch / Switch-Strike, **`MMB`/`Tab`** = Lock-On toggle, **`E`** = Interact (Wayfarer Shrine heal & ready for chests/NPCs), plus full matching Gamepad layout (`RB`/`X` Tap, `RT`/Hold `RB`, `LB`, `B`/`A` Tap, Hold `B`, `D-Pad`/`Y`, `R3`, `Start`).
+- **Title Screen Sparring Dojo Quick-Launch**: Jump straight into Kurogane's Courtyard or explore the full 260×260 Sumi-e Open World from the Central Wayfarer Shrine.
 
-### M9: Skill Tree, Phantom Techniques & Boss Rush Gauntlet (Planned)
-- Unlockable Sha-Chi secret arts (Ink Wave Slash, Shadow Clone Parry, Aerial Plunge) earned from defeating regional bosses.
-- Dedicated Boss Rush Gauntlet mode with persistent `localStorage` best times & `S`-Rank medals.
+### M9: 4 Unique Open-World Bosses & Encounter Leashes (Planned)
+- Populate the 260×260 open world with 4 distinct regional bosses (Misty Courtyard Ruins, Shan Shui Mountain Overlook, Autumn Bamboo Crossing, Ink-Span Gorge) with independent encounter leashes, unique weapon silhouettes, and custom Blue/Red Flash patterns.
 
-### M10: Procedural Calligraphy Cutscenes, Photo Mode & Polish (Planned)
-- Freeze-frame Sumi-e Photo Mode with ink-wash filter presets, camera orbit, and PNG snapshot export.
-- Final performance profiling, mobile touch-control option, and itch.io / Vercel / GitHub Pages release polish.
+### M10: Treasure Chests, Weapon Arsenal & Blacksmith Upgrades (Planned)
+- Interactive open-world Treasure Chests (`E` prompt), expanded weapon arsenal (Twin Blades, Heavy Odachi, Ink Naginata, Crescent Dao), and a Wayfarer Blacksmith upgrade system.
+
+### M11: Level-Up Stats, 3-Branch Skill Tree & Save Persistence (Planned)
+- Ink Essence progression from defeated bosses, level-up attributes, a 3-branch martial Skill Tree (Blade / Deflect / Ghoststep), and full `localStorage` save persistence.

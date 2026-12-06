@@ -140,6 +140,7 @@ export class Fighter {
     this.guardHoldTime = 0;
     this.hitstunTimer = 0;
     this.hitFlashTimer = 0;
+    this.heavyChargeProgress = 0;
     this.isDead = false;
 
     // Active attack state (populated by CombatSystem)
@@ -208,6 +209,7 @@ export class Fighter {
     this.guardHoldTime = 0;
     this.hitstunTimer = 0;
     this.hitFlashTimer = 0;
+    this.heavyChargeProgress = 0;
     this.isDead = false;
     this.attack = null;
     this.isDodging = false;
@@ -994,6 +996,10 @@ export class Fighter {
       const auraPulse = 0.65 + 0.35 * Math.sin(this.animTime * 6.5);
       this.bladeMat.emissive.setHex(0xe8421e);
       this.bladeMat.emissiveIntensity = auraPulse;
+    } else if (this.role === 'player' && this.heavyChargeProgress > 0.2) {
+      // Crisp blade charge glint while holding Right-Click / RB toward 200ms Heavy threshold
+      this.bladeMat.emissive.setHex(0xffc247);
+      this.bladeMat.emissiveIntensity = 0.65 + this.heavyChargeProgress * 1.45;
     } else {
       this.bladeMat.emissive.setHex(0x0c0e14);
       this.bladeMat.emissiveIntensity = 0.12;

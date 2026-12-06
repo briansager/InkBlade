@@ -24,6 +24,9 @@
           <button id="title-enter-btn" class="primary-btn" type="button">
             ENTER WORLD
           </button>
+          <button id="title-sparring-btn" class="secondary-btn" type="button">
+            SPARRING DOJO
+          </button>
           <button id="title-customize-btn" class="secondary-btn" type="button">
             CUSTOMIZE
           </button>
@@ -34,21 +37,21 @@
 
         <div id="title-controls-panel" class="controls-modal hidden">
           <div class="controls-col">
-            <div class="controls-col-title">KEYBOARD &amp; MOUSE</div>
-            <div class="bind-row"><span>Move / Sprint</span><span>WASD / Shift</span></div>
-            <div class="bind-row"><span>Light / Heavy</span><span>J / K or LMB / RMB</span></div>
-            <div class="bind-row"><span>Guard / Deflect / Ghoststep</span><span>L or F</span></div>
-            <div class="bind-row"><span>Dodge / Perfect Dodge</span><span>Space</span></div>
-            <div class="bind-row"><span>Switch Weapon / Strike</span><span>Q / Tab / Wheel</span></div>
-            <div class="bind-row"><span>Pause / Mute / Stats</span><span>Esc / M / P</span></div>
+            <div class="controls-col-title">KEYBOARD &amp; MOUSE (PBZ / ELDEN RING)</div>
+            <div class="bind-row"><span>Light / Heavy Attack</span><span>RMB Tap / Hold</span></div>
+            <div class="bind-row"><span>Deflect / Ghoststep / Guard</span><span>LMB Tap / Hold</span></div>
+            <div class="bind-row"><span>Dodge / Sprint</span><span>Space Tap / Hold (or Shift)</span></div>
+            <div class="bind-row"><span>Weapon Switch / Strike</span><span>Wheel or Q</span></div>
+            <div class="bind-row"><span>Lock-On / Free Camera</span><span>MMB or Tab</span></div>
+            <div class="bind-row"><span>Interact / Pause / Mute</span><span>E / Esc / M</span></div>
           </div>
           <div class="controls-col">
             <div class="controls-col-title">GAMEPAD (XBOX / PS)</div>
-            <div class="bind-row"><span>Move / Sprint</span><span>Left Stick / L3</span></div>
-            <div class="bind-row"><span>Light / Heavy</span><span>X / RB &middot; Y / RT</span></div>
-            <div class="bind-row"><span>Guard / Deflect / Ghoststep</span><span>LB</span></div>
-            <div class="bind-row"><span>Dodge / Perfect Dodge</span><span>B or A</span></div>
-            <div class="bind-row"><span>Switch Weapon / Strike</span><span>LT / D-Pad L-R</span></div>
+            <div class="bind-row"><span>Light / Heavy Attack</span><span>RB / X Tap &middot; RT / Hold RB</span></div>
+            <div class="bind-row"><span>Deflect / Ghoststep / Guard</span><span>LB</span></div>
+            <div class="bind-row"><span>Dodge / Sprint</span><span>B / A Tap &middot; Hold B</span></div>
+            <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad L-R or Y</span></div>
+            <div class="bind-row"><span>Camera / Lock-On</span><span>R-Stick / R3</span></div>
             <div class="bind-row"><span>Pause Menu</span><span>Start</span></div>
           </div>
         </div>
@@ -285,14 +288,21 @@
       <div class="stats-row"><span>TRIS</span><span id="stat-tris">--</span></div>
     </div>
 
+    <!-- Subtle Pointer-Lock Prompt Pill (only visible in active gameplay when unlocked) -->
+    <div id="pointer-lock-pill" class="pointer-lock-pill hidden">CLICK TO LOCK MOUSE</div>
+
+    <!-- Contextual Interact Prompt -->
+    <div id="interact-prompt" class="interact-prompt hidden">[E] REST AT WAYFARER SHRINE</div>
+
     <!-- Bottom-Left Dynamic Control Hint (Swaps between Keyboard/Mouse & Gamepad) -->
     <div id="controls-hint" class="controls-hint hud-hidden">
       <span>WASD</span> Move &middot;
-      <span>J / LMB</span> Light &middot;
-      <span>K / RMB</span> Heavy &middot;
-      <span>L / F</span> Guard / Ghoststep &middot;
-      <span>Space</span> Dodge &middot;
-      <span>Q</span> Switch &middot;
+      <span>RMB Tap/Hold</span> Light/Heavy &middot;
+      <span>LMB</span> Deflect/Guard &middot;
+      <span>Space Tap/Hold</span> Dodge/Sprint &middot;
+      <span>Wheel/Q</span> Switch &middot;
+      <span>MMB/Tab</span> Lock-On &middot;
+      <span>E</span> Interact &middot;
       <span>Esc</span> Pause
     </div>
 

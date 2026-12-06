@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { getTerrainHeight } from '../world/OpenWorld.js';
+
+const MIN_PITCH = THREE.MathUtils.degToRad(-12);
+const MAX_PITCH = THREE.MathUtils.degToRad(58);
 
 export class LockOnCamera {
   constructor(aspect) {
@@ -6,8 +10,16 @@ export class LockOnCamera {
     this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 240);
 
     this.isLockedOn = false;
-    this.freeYaw = Math.PI; // Facing North (-Z) toward the river & boss ruins
-    this.freePitch = 0.28;
+
+    // Damped target & current Free Exploration angles (weighty Elden Ring / Sekiro feel)
+    this.targetFreeYaw = Math.PI;
+    this.targetFreePitch = 0.26;
+    this.freeYaw = Math.PI;
+    this.freePitch = 0.26;
+
+    // Subtle mouse framing nudge while locked on (springs smoothly back to 0)
+    this.lockNudgeX = 0;
+    this.lockNudgeY = 0;
 
     this._orbitDir = new THREE.Vector3(0, 0, -1);
     this._currentPos = new THREE.Vector3(0, 4.0, 28);
@@ -38,15 +50,29 @@ export class LockOnCamera {
   setLockedOn(locked) {
     if (this.isLockedOn === locked) return;
     this.isLockedOn = locked;
+    this.lockNudgeX = 0;
+    this.lockNudgeY = 0;
     if (!locked) {
-      // Sync freeYaw smoothly with current lock-on orbit direction
-      this.freeYaw = Math.atan2(this._orbitDir.x, this._orbitDir.z);
+      const currentYaw = Math.atan2(this._orbitDir.x, this._orbitDir.z);
+      this.targetFreeYaw = currentYaw;
+      this.freeYaw = currentYaw;
     }
   }
 
   addOrbitDelta(deltaYaw, deltaPitch = 0) {
-    this.freeYaw -= deltaYaw;
-    this.freePitch = THREE.MathUtils.clamp(this.freePitch + deltaPitch, 0.08, 0.72);
+    if (this.isLockedOn) {
+      // Subtle framing nudge during Lock-On without breaking target lock
+      this.lockNudgeX = THREE.MathUtils.clamp(this.lockNudgeX + deltaYaw * 1.4, -0.75, 0.75);
+      this.lockNudgeY = THREE.MathUtils.clamp(this.lockNudgeY - deltaPitch * 1.1, -0.45, 0.55);
+      return;
+    }
+
+    this.targetFreeYaw -= deltaYaw;
+    this.targetFreePitch = THREE.MathUtils.clamp(
+      this.targetFreePitch + deltaPitch,
+      MIN_PITCH,
+      MAX_PITCH
+    );
   }
 
   addTrauma(amount) {
@@ -111,9 +137,6 @@ export class LockOnCamera {
     this._applyCameraTransform(dt);
   }
 
-  /**
-   * Close-up rotating 3D showcase camera for the Character Creator panel.
-   */
   updateCreatorPreview(dt, playerPos) {
     this.creatorAngle += dt * 0.55;
     const radius = 3.6;
@@ -122,7 +145,6 @@ export class LockOnCamera {
       playerPos.y + 1.55,
       playerPos.z + Math.cos(this.creatorAngle) * radius
     );
-    // Offset lookAt slightly right so the stickman sits cleanly to the left of the Creator UI panel
     const right = new THREE.Vector3(
       Math.cos(this.creatorAngle),
       0,
@@ -142,6 +164,11 @@ export class LockOnCamera {
 
   update(dt, playerPos, bossPos = null) {
     if (this.isLockedOn && bossPos) {
+      // Gently decay lock-on mouse framing nudge back to center
+      const nudgeDecay = 1 - Math.exp(-4.5 * dt);
+      this.lockNudgeX = THREE.MathUtils.lerp(this.lockNudgeX, 0, nudgeDecay);
+      this.lockNudgeY = THREE.MathUtils.lerp(this.lockNudgeY, 0, nudgeDecay);
+
       this._tempToBoss.subVectors(bossPos, playerPos);
       this._tempToBoss.y = 0;
       const dist = this._tempToBoss.length();
@@ -164,22 +191,26 @@ export class LockOnCamera {
       const zoomPull = this.execZoomTimer > 0 ? 1.15 : 0;
       const pullback = THREE.MathUtils.clamp(5.4 + dist * 0.16 - zoomPull, 4.1, 7.6);
       const height = THREE.MathUtils.clamp(2.55 + dist * 0.07 - zoomPull * 0.3, 2.1, 3.65);
-      const shoulderOffset = 1.1;
+      const shoulderOffset = 1.1 + this.lockNudgeX;
 
       this._tempDesiredPos
         .copy(playerPos)
         .addScaledVector(this._orbitDir, -pullback)
         .addScaledVector(this._tempRight, shoulderOffset);
-      this._tempDesiredPos.y = playerPos.y + height;
+      this._tempDesiredPos.y = playerPos.y + height + this.lockNudgeY;
 
       const bossWeight = THREE.MathUtils.clamp(0.58 - dist * 0.012, 0.42, 0.6);
       this._tempDesiredLook.lerpVectors(playerPos, bossPos, bossWeight);
       this._tempDesiredLook.y = Math.max(playerPos.y, bossPos.y) + 1.38;
     } else {
-      // Free Exploration Third-Person Camera
-      const dist = 6.8;
+      // Exponential angular damping for buttery 360-degree Free Exploration camera
+      const angleBlend = 1 - Math.exp(-16 * dt);
+      this.freeYaw += (this.targetFreeYaw - this.freeYaw) * angleBlend;
+      this.freePitch += (this.targetFreePitch - this.freePitch) * angleBlend;
+
+      const dist = 6.6;
       const horiz = Math.cos(this.freePitch) * dist;
-      const vert = Math.sin(this.freePitch) * dist + 1.85;
+      const vert = Math.sin(this.freePitch) * dist + 1.65;
 
       const fwdX = Math.sin(this.freeYaw);
       const fwdZ = Math.cos(this.freeYaw);
@@ -192,9 +223,15 @@ export class LockOnCamera {
       );
       this._tempDesiredLook.set(
         playerPos.x + fwdX * 1.4,
-        playerPos.y + 1.55,
+        playerPos.y + 1.5,
         playerPos.z + fwdZ * 1.4
       );
+    }
+
+    // Ground-collision height clamp so camera never clips underground on slopes or bridges
+    const minCamY = getTerrainHeight(this._tempDesiredPos.x, this._tempDesiredPos.z) + 1.2;
+    if (this._tempDesiredPos.y < minCamY) {
+      this._tempDesiredPos.y = minCamY;
     }
 
     if (!this.initialized) {
@@ -202,8 +239,8 @@ export class LockOnCamera {
       this._currentLookAt.copy(this._tempDesiredLook);
       this.initialized = true;
     } else {
-      const posBlend = 1 - Math.exp(-7.2 * dt);
-      const lookBlend = 1 - Math.exp(-9.0 * dt);
+      const posBlend = 1 - Math.exp(-8.5 * dt);
+      const lookBlend = 1 - Math.exp(-10.5 * dt);
       this._currentPos.lerp(this._tempDesiredPos, posBlend);
       this._currentLookAt.lerp(this._tempDesiredLook, lookBlend);
     }

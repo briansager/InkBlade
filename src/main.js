@@ -36,6 +36,8 @@ const statTris = document.getElementById('stat-tris');
 const controlsHint = document.getElementById('controls-hint');
 const weaponKeyEl = document.getElementById('weapon-key');
 const toastBanner = document.getElementById('toast-banner');
+const interactPrompt = document.getElementById('interact-prompt');
+const pointerLockPill = document.getElementById('pointer-lock-pill');
 
 // Renderer setup
 const renderer = new THREE.WebGLRenderer({
@@ -104,27 +106,26 @@ function showToast(text) {
 
 function updateControlHints(mode) {
   if (mode === 'gamepad') {
-    if (weaponKeyEl) weaponKeyEl.textContent = 'LT';
+    if (weaponKeyEl) weaponKeyEl.textContent = 'Y';
     controlsHint.innerHTML =
       '<span>L-Stick</span> Move &middot; ' +
-      '<span>R-Stick</span> Camera &middot; ' +
-      '<span>R3</span> Lock-On &middot; ' +
-      '<span>X / RB</span> Light &middot; ' +
-      '<span>Y / RT</span> Heavy &middot; ' +
-      '<span>LB</span> Guard / Ghoststep &middot; ' +
-      '<span>B / A</span> Dodge &middot; ' +
-      '<span>LT</span> Switch';
+      '<span>RB/X</span> Light &middot; ' +
+      '<span>RT/Hold RB</span> Heavy &middot; ' +
+      '<span>LB</span> Deflect/Guard &middot; ' +
+      '<span>B/A</span> Dodge &middot; ' +
+      '<span>Hold B</span> Sprint &middot; ' +
+      '<span>D-Pad/Y</span> Switch &middot; ' +
+      '<span>R3</span> Lock-On';
   } else {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
     controlsHint.innerHTML =
       '<span>WASD</span> Move &middot; ' +
-      '<span>RMB Drag / E-C</span> Camera &middot; ' +
-      '<span>Tab / MMB</span> Lock-On &middot; ' +
-      '<span>J / LMB</span> Light &middot; ' +
-      '<span>K / RMB</span> Heavy &middot; ' +
-      '<span>L / F</span> Guard / Ghoststep &middot; ' +
-      '<span>Space</span> Dodge &middot; ' +
-      '<span>Q</span> Switch &middot; ' +
+      '<span>RMB Tap/Hold</span> Light/Heavy &middot; ' +
+      '<span>LMB</span> Deflect/Guard &middot; ' +
+      '<span>Space Tap/Hold</span> Dodge/Sprint &middot; ' +
+      '<span>Wheel/Q</span> Switch &middot; ' +
+      '<span>MMB/Tab</span> Lock-On &middot; ' +
+      '<span>E</span> Interact &middot; ' +
       '<span>Esc</span> Pause';
   }
 }
@@ -166,6 +167,7 @@ const titleScreen = new TitleScreen({
   onEnterDuel: () => {
     audio.unlock();
     input.clearBuffers();
+    input.lockPointer();
     appMode = 'intro';
     hud.setVisible(false);
     minimap.setVisible(false);
@@ -177,11 +179,35 @@ const titleScreen = new TitleScreen({
       hud.setVisible(true);
       minimap.setVisible(true);
       if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+      updatePointerLockPill();
     });
   },
+  onEnterSparring: () => {
+    audio.unlock();
+    input.clearBuffers();
+    input.lockPointer();
+    appMode = 'playing';
+    player.position.set(
+      WORLD_LANDMARKS.bossArena.x,
+      getTerrainHeight(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z + 7),
+      WORLD_LANDMARKS.bossArena.z + 7
+    );
+    bossEngaged = true;
+    lockOnCamera.setLockedOn(true);
+    lockOnCamera.initialized = false;
+    lockOnCamera.update(FIXED_DT, player.position, boss.position);
+    flowMedia.startTheme();
+    hud.setVisible(true);
+    minimap.setVisible(true);
+    if (hud.bossHud) hud.bossHud.classList.remove('hud-hidden');
+    hud.showCallout('SPARRING DOJO · KUROGANE', 'gold');
+    updatePointerLockPill();
+  },
   onOpenCreator: () => {
+    input.unlockPointer();
     appMode = 'creator';
     characterCreator.open();
+    updatePointerLockPill();
   },
 });
 
@@ -195,6 +221,8 @@ const pauseMenu = new PauseMenu({
   onResume: () => {
     pauseMenu.close();
     input.clearBuffers();
+    input.lockPointer();
+    updatePointerLockPill();
   },
   onRestart: () => {
     pauseMenu.close();
@@ -228,9 +256,21 @@ const combat = new CombatSystem({
     hud.showPhase2Banner();
   },
   onDuelEnd: (outcome, stats) => {
+    input.unlockPointer();
     endScreen.show(outcome, stats);
+    updatePointerLockPill();
   },
 });
+
+function updatePointerLockPill() {
+  if (!pointerLockPill) return;
+  const shouldShow =
+    appMode === 'playing' &&
+    !pauseMenu.isPaused &&
+    !combat.duelEnded &&
+    !input.isPointerLocked();
+  pointerLockPill.classList.toggle('hidden', !shouldShow);
+}
 
 // Stats, Mute, Pause, Lock-On & Reset
 let showStats = false;
@@ -256,7 +296,13 @@ function togglePause() {
     return;
   }
   if (appMode !== 'playing' || combat.duelEnded) return;
-  pauseMenu.toggle();
+  const nowPaused = pauseMenu.toggle();
+  if (nowPaused) {
+    input.unlockPointer();
+  } else {
+    input.lockPointer();
+  }
+  updatePointerLockPill();
 }
 
 function toggleLockOn() {
@@ -295,12 +341,15 @@ function resetFight() {
   appMode = 'playing';
   lockOnCamera.update(FIXED_DT, player.position, boss.position);
   hud.showCallout('RETURNED TO SHRINE', 'neutral');
+  input.lockPointer();
+  updatePointerLockPill();
 }
 
 function returnToTitle() {
   if (flowMedia.isIntroActive) flowMedia.skipIntro();
   pauseMenu.close();
   endScreen.hide();
+  input.unlockPointer();
   player.reset();
   player.applyCustomization(characterCreator.config);
   boss.reset();
@@ -318,6 +367,22 @@ function returnToTitle() {
   lockOnCamera.setLockedOn(false);
   appMode = 'title';
   titleScreen.show();
+  updatePointerLockPill();
+}
+
+function handleInteract() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  const distShrine = Math.hypot(
+    player.position.x - WORLD_LANDMARKS.shrine.x,
+    player.position.z - WORLD_LANDMARKS.shrine.z
+  );
+  if (distShrine < 10.5) {
+    player.hp = player.maxHp;
+    player.posture = player.maxPosture;
+    audio.playPerfectDodge();
+    impactVfx.spawnPerfectDodgeBurst(player.position);
+    hud.showCallout('WAYFARER SHRINE · RESTORED', 'gold');
+  }
 }
 
 // Input Manager
@@ -332,6 +397,19 @@ const input = new InputManager({
   },
   onTogglePause: togglePause,
   onToggleLockOn: toggleLockOn,
+  onInteract: handleInteract,
+  onPointerLockChange: (locked) => {
+    // If browser intercepts Esc and exits Pointer Lock during active gameplay, open Pause immediately
+    if (!locked && appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
+      pauseMenu.open();
+    }
+    updatePointerLockPill();
+  },
+  onCanvasClick: () => {
+    if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded && !input.isPointerLocked()) {
+      input.lockPointer();
+    }
+  },
   onConfirm: () => {
     if (appMode === 'title') {
       titleScreen.triggerEnter();
@@ -452,9 +530,21 @@ function fixedUpdate(dt) {
     hud.bossHud.classList.toggle('hud-hidden', !bossEngaged && !combat.duelEnded);
   }
 
-  // Free Exploration Camera Orbit
+  // Contextual [E] Shrine Interact prompt
+  if (interactPrompt) {
+    const distShrine = Math.hypot(
+      player.position.x - WORLD_LANDMARKS.shrine.x,
+      player.position.z - WORLD_LANDMARKS.shrine.z
+    );
+    interactPrompt.classList.toggle('hidden', distShrine >= 10.5 || combat.duelEnded);
+  }
+
+  // Blade charge glint while holding Right-Click / RB toward Heavy Attack threshold
+  player.heavyChargeProgress = input.getHeavyChargeProgress();
+
+  // Camera Orbit (360-degree raw mouse in Free Exploration + subtle framing nudge in Lock-On)
   const orbit = input.consumeCameraOrbit(dt);
-  if (!lockOnCamera.isLockedOn && (orbit.x !== 0 || orbit.y !== 0)) {
+  if (orbit.x !== 0 || orbit.y !== 0) {
     lockOnCamera.addOrbitDelta(orbit.x, orbit.y);
   }
 
