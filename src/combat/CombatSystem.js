@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BossAI } from './BossAI.js';
-import { ARENA_RADIUS } from '../scene/Arena.js';
+import { resolveWorldCollision } from '../world/OpenWorld.js';
 
 const DEFLECT_WINDOW = 0.21;
 const GHOSTSTEP_WINDOW = 0.26;
@@ -534,6 +534,17 @@ export class CombatSystem {
     }
   }
 
+  _pushPlayerBackSafely(radius = 5.4, impulse = 14.5) {
+    const diff = new THREE.Vector3().subVectors(this.player.position, this.boss.position).setY(0);
+    const dist = diff.length();
+    if (dist < radius) {
+      const pushDir = dist > 0.01 ? diff.divideScalar(dist) : new THREE.Vector3(0, 0, 1);
+      this.player.attack = null;
+      this.player.velocity.addScaledVector(pushDir, impulse);
+      this.player.position.addScaledVector(pushDir, Math.max(0, radius - dist) * 0.72);
+    }
+  }
+
   _checkPhase2Trigger() {
     const b = this.boss;
     if (b.phase >= 2 || b.isDead || b.isTransitioning) return;
@@ -548,11 +559,17 @@ export class CombatSystem {
       b.hitstunTimer = 0;
       b.posture = b.maxPosture;
       this._phase2BurstDone = false;
+
+      // Immediate radial ink-and-gold knockback pulse so player cannot spam inside boss
+      this._pushPlayerBackSafely(5.2, 13.0);
+      this.impactVfx.spawnPostureBreak(b.getCenterWorld(new THREE.Vector3()), 0xdba33b);
+      this.audio.playPostureBreak();
+      this.camera.addTrauma(0.55);
     }
   }
 
   /**
-   * Advances Boss Phase 2 transition animation and erupts with safe knockback shockwave.
+   * Advances Boss Phase 2 transition animation and erupts with a second safe shockwave.
    */
   updatePhaseTransition(dt) {
     const b = this.boss;
@@ -564,18 +581,11 @@ export class CombatSystem {
     if (!this._phase2BurstDone && elapsed >= 0.72) {
       this._phase2BurstDone = true;
 
-      // Safe pushback shockwave (zero damage to player)
-      const diff = new THREE.Vector3().subVectors(this.player.position, b.position).setY(0);
-      const dist = diff.length();
-      if (dist < 5.0) {
-        const pushDir = dist > 0.01 ? diff.divideScalar(dist) : new THREE.Vector3(0, 0, 1);
-        this.player.velocity.addScaledVector(pushDir, 13.5);
-        this.player.position.addScaledVector(pushDir, Math.max(0, 4.4 - dist) * 0.65);
-      }
-
-      this.impactVfx.spawnPostureBreak(b.getCenterWorld(new THREE.Vector3()), 0xff5a24);
+      // Second eruption shockwave (safe knockback, zero damage)
+      this._pushPlayerBackSafely(5.6, 15.0);
+      this.impactVfx.spawnPostureBreak(b.getCenterWorld(new THREE.Vector3()), 0xff4a24);
       this.audio.playPhaseTransition();
-      this.camera.addTrauma(0.75);
+      this.camera.addTrauma(0.78);
 
       if (this.onPhase2) {
         this.onPhase2();
@@ -585,6 +595,8 @@ export class CombatSystem {
     if (b.transitionTimer <= 0) {
       b.isTransitioning = false;
       b.transitionTimer = 0;
+      // Immediately enter active counter/defensive pressure the frame transition ends
+      this.bossAI.attackCooldown = 0.22;
     }
   }
 
@@ -651,7 +663,8 @@ export class CombatSystem {
       }
 
       if (midCombo) {
-        p.posture = Math.min(p.maxPosture, p.posture + p.maxPosture * 0.25);
+        const recoverMult = p.classModifiers ? p.classModifiers.recoveryMult : 1.0;
+        p.posture = Math.min(p.maxPosture, p.posture + p.maxPosture * 0.25 * recoverMult);
         this.stats.switchStrikes += 1;
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
@@ -760,12 +773,7 @@ export class CombatSystem {
       attacker.position.z - bossFwdZ * 2.15
     );
 
-    const maxR = ARENA_RADIUS - defender.radius - 0.2;
-    const len = Math.hypot(behindPos.x, behindPos.z);
-    if (len > maxR) {
-      behindPos.x = (behindPos.x / len) * maxR;
-      behindPos.z = (behindPos.z / len) * maxR;
-    }
+    resolveWorldCollision(behindPos, defender.radius);
 
     this.impactVfx.spawnAfterimages(startPos, behindPos, defender.facingYaw, 4);
 
@@ -776,7 +784,9 @@ export class CombatSystem {
     );
     defender.posture = Math.min(defender.maxPosture, defender.posture + 18);
 
-    attacker.posture = Math.max(0, attacker.posture - 48);
+    // Heavy posture damage + expose Boss for counter-combo (scaled by Shadow Ronin passive)
+    const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
+    attacker.posture = Math.max(0, attacker.posture - Math.round(48 * deflectMult));
     attacker.postureRegenDelay = 2.6;
     attacker.hitstunTimer = 0.95;
 
@@ -792,6 +802,7 @@ export class CombatSystem {
   }
 
   _checkHit(attacker, defender, atk) {
+    // 100% immune during death or Boss Phase 2 Awakening transition
     if (defender.isDead || defender.isTransitioning) return;
 
     this._tempDiff.subVectors(defender.position, attacker.position).setY(0);
@@ -817,9 +828,10 @@ export class CombatSystem {
     // 1. Dodge Invulnerability & Red Flash Perfect Dodge
     if (defender.isInvulnerable && !atk.isExecution) {
       if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= PERFECT_DODGE_WINDOW) {
+        const recoverMult = defender.classModifiers ? defender.classModifiers.recoveryMult : 1.0;
         defender.posture = Math.min(
           defender.maxPosture,
-          defender.posture + defender.maxPosture * 0.35
+          defender.posture + defender.maxPosture * 0.35 * recoverMult
         );
         this.stats.perfectDodges += 1;
         this.triggerSlowMo(0.3, 0.35);
@@ -864,8 +876,12 @@ export class CombatSystem {
       const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW;
       if (isDeflect) {
         if (defender.role === 'player') this.stats.deflects += 1;
+        const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
         defender.posture = Math.min(defender.maxPosture, defender.posture + 10);
-        attacker.posture = Math.max(0, attacker.posture - (atk.isHeavy ? 42 : 30));
+        attacker.posture = Math.max(
+          0,
+          attacker.posture - Math.round((atk.isHeavy ? 42 : 30) * deflectMult)
+        );
         attacker.postureRegenDelay = 2.2;
 
         this.impactVfx.spawnSparks(this._tempHitPos, strikeDir.clone().negate(), true);
@@ -918,7 +934,13 @@ export class CombatSystem {
       this.triggerHitstop(0.13);
       this.camera.addTrauma(0.8);
     } else {
-      defender.posture = Math.max(0, defender.posture - atk.postureDamage);
+      const heavyMult =
+        attacker.role === 'player' &&
+        (atk.isHeavy || attacker.weaponType === 'odachi') &&
+        attacker.classModifiers
+          ? attacker.classModifiers.heavyStaggerMult
+          : 1.0;
+      defender.posture = Math.max(0, defender.posture - Math.round(atk.postureDamage * heavyMult));
 
       const hasHyperArmor =
         defender.role === 'boss' &&

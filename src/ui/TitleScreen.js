@@ -1,7 +1,8 @@
 export class TitleScreen {
-  constructor({ onEnterDuel }) {
+  constructor({ onEnterDuel, onOpenCreator }) {
     this.overlay = document.getElementById('title-screen-overlay');
     this.enterBtn = document.getElementById('title-enter-btn');
+    this.customizeBtn = document.getElementById('title-customize-btn');
     this.controlsBtn = document.getElementById('title-controls-btn');
     this.controlsPanel = document.getElementById('title-controls-panel');
 
@@ -11,6 +12,13 @@ export class TitleScreen {
 
     if (this.enterBtn) {
       this.enterBtn.addEventListener('click', () => this.triggerEnter());
+    }
+
+    if (this.customizeBtn && onOpenCreator) {
+      this.customizeBtn.addEventListener('click', () => {
+        this.hide();
+        onOpenCreator();
+      });
     }
 
     if (this.controlsBtn && this.controlsPanel) {
@@ -47,16 +55,16 @@ export class TitleScreen {
   /**
    * Slow ambient camera orbit around the moonlit rain courtyard while on Title Screen.
    */
-  updateAmbientCamera(dt, camera) {
+  updateAmbientCamera(dt, camera, focusPos = { x: 0, y: 0, z: 22 }) {
     if (!this.isVisible) return;
     this.orbitAngle += dt * 0.14;
-    const radius = 12.2;
-    const height = 4.2 + Math.sin(this.orbitAngle * 1.4) * 0.35;
+    const radius = 12.5;
+    const height = focusPos.y + 4.4 + Math.sin(this.orbitAngle * 1.4) * 0.35;
     camera.position.set(
-      Math.sin(this.orbitAngle) * radius,
+      focusPos.x + Math.sin(this.orbitAngle) * radius,
       height,
-      Math.cos(this.orbitAngle) * radius
+      focusPos.z + Math.cos(this.orbitAngle) * radius
     );
-    camera.lookAt(0, 1.55, 0);
+    camera.lookAt(focusPos.x, focusPos.y + 1.55, focusPos.z);
   }
 }

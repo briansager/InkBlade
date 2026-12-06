@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { Arena, ARENA_RADIUS } from './scene/Arena.js';
+import {
+  OpenWorld,
+  WORLD_LANDMARKS,
+  resolveWorldCollision,
+  getTerrainHeight,
+} from './world/OpenWorld.js';
 import { Fighter } from './entities/Fighter.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
@@ -11,11 +16,15 @@ import { HUD } from './ui/HUD.js';
 import { EndScreen } from './ui/EndScreen.js';
 import { TitleScreen } from './ui/TitleScreen.js';
 import { PauseMenu } from './ui/PauseMenu.js';
+import { CharacterCreator } from './ui/CharacterCreator.js';
+import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
 import { setInkOutlinesEnabled } from './vfx/InkStyle.js';
 
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
+const BOSS_ENGAGE_RADIUS = 22;
+const BOSS_DISENGAGE_RADIUS = 30;
 
 // DOM references
 const canvas = document.getElementById('game-canvas');
@@ -28,7 +37,7 @@ const controlsHint = document.getElementById('controls-hint');
 const weaponKeyEl = document.getElementById('weapon-key');
 const toastBanner = document.getElementById('toast-banner');
 
-// Renderer setup (brightened ACES Filmic exposure for crisp moonlit readability)
+// Renderer setup
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -42,23 +51,28 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-// Scene, Arena & Entities
+// Scene, OpenWorld & Entities
 const scene = new THREE.Scene();
-const arena = new Arena(scene);
+const world = new OpenWorld(scene);
 
-const player = new Fighter({
-  role: 'player',
-  position: new THREE.Vector3(0, 0, 5.2),
-});
-const boss = new Fighter({
-  role: 'boss',
-  position: new THREE.Vector3(0, 0, -4.8),
-});
+const playerSpawn = new THREE.Vector3(
+  WORLD_LANDMARKS.shrine.x,
+  getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
+  WORLD_LANDMARKS.shrine.z
+);
+const bossSpawn = new THREE.Vector3(
+  WORLD_LANDMARKS.bossArena.x,
+  getTerrainHeight(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z - 5),
+  WORLD_LANDMARKS.bossArena.z - 5
+);
+
+const player = new Fighter({ role: 'player', position: playerSpawn });
+const boss = new Fighter({ role: 'boss', position: bossSpawn });
 
 scene.add(player.root);
 scene.add(boss.root);
 
-player.facingYaw = Math.PI;
+player.facingYaw = Math.PI; // Facing North toward Ink-Span Bridge & Misty Courtyard Ruins
 boss.facingYaw = 0;
 
 // Camera, Audio, VFX & UI
@@ -68,24 +82,17 @@ lockOnCamera.update(FIXED_DT, player.position, boss.position);
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
 const hud = new HUD();
+const minimap = new Minimap();
 const flowMedia = new FlowMediaManager({ audioEngine: audio });
 flowMedia.init();
 
-const playerTrail = new SwordTrail(scene, {
-  edgeColor: 0xe63238,
-  lifetime: 0.22,
-});
-const playerOffhandTrail = new SwordTrail(scene, {
-  edgeColor: 0xe63238,
-  lifetime: 0.2,
-});
-const bossTrail = new SwordTrail(scene, {
-  edgeColor: 0xf0be59,
-  lifetime: 0.26,
-});
+const playerTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.22 });
+const playerOffhandTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.2 });
+const bossTrail = new SwordTrail(scene, { edgeColor: 0xdba33b, lifetime: 0.26 });
 
-// App mode: 'title' | 'intro' | 'playing'
+// App mode: 'title' | 'creator' | 'intro' | 'playing'
 let appMode = 'title';
+let bossEngaged = false;
 let qualityMode = 'high';
 let toastTimer = 0;
 
@@ -100,16 +107,19 @@ function updateControlHints(mode) {
     if (weaponKeyEl) weaponKeyEl.textContent = 'LT';
     controlsHint.innerHTML =
       '<span>L-Stick</span> Move &middot; ' +
+      '<span>R-Stick</span> Camera &middot; ' +
+      '<span>R3</span> Lock-On &middot; ' +
       '<span>X / RB</span> Light &middot; ' +
       '<span>Y / RT</span> Heavy &middot; ' +
       '<span>LB</span> Guard / Ghoststep &middot; ' +
       '<span>B / A</span> Dodge &middot; ' +
-      '<span>LT</span> Switch &middot; ' +
-      '<span>Start</span> Pause';
+      '<span>LT</span> Switch';
   } else {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
     controlsHint.innerHTML =
       '<span>WASD</span> Move &middot; ' +
+      '<span>RMB Drag / E-C</span> Camera &middot; ' +
+      '<span>Tab / MMB</span> Lock-On &middot; ' +
       '<span>J / LMB</span> Light &middot; ' +
       '<span>K / RMB</span> Heavy &middot; ' +
       '<span>L / F</span> Guard / Ghoststep &middot; ' +
@@ -122,20 +132,34 @@ function updateControlHints(mode) {
 function updateWeaponVisuals(weaponType) {
   hud.updateWeapon(weaponType);
   const isOdachi = weaponType === 'odachi';
-  playerTrail.material.uniforms.uEdgeColor.value.setHex(isOdachi ? 0xeb7a34 : 0xe63238);
+  playerTrail.material.uniforms.uEdgeColor.value.setHex(
+    isOdachi ? 0xdba33b : player.accentColorHex
+  );
+  playerOffhandTrail.material.uniforms.uEdgeColor.value.setHex(player.accentColorHex);
   if (isOdachi) {
     playerOffhandTrail.clear();
   }
 }
-updateWeaponVisuals(player.weaponType);
 
 function applyQuality(mode) {
   qualityMode = mode;
   const isPerf = mode === 'performance';
   renderer.setPixelRatio(isPerf ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !isPerf;
-  arena.setQuality(mode);
+  world.setQuality(mode);
 }
+
+// Character Creator (Live 3D Stickman Preview + Class Stats)
+const characterCreator = new CharacterCreator({
+  onChange: (cfg) => {
+    player.applyCustomization(cfg);
+    updateWeaponVisuals(player.weaponType);
+  },
+  onClose: () => {
+    appMode = 'title';
+    titleScreen.show();
+  },
+});
 
 // Title Screen
 const titleScreen = new TitleScreen({
@@ -144,12 +168,20 @@ const titleScreen = new TitleScreen({
     input.clearBuffers();
     appMode = 'intro';
     hud.setVisible(false);
+    minimap.setVisible(false);
     flowMedia.startIntro(() => {
       appMode = 'playing';
+      lockOnCamera.setLockedOn(false);
       lockOnCamera.initialized = false;
       lockOnCamera.update(FIXED_DT, player.position, boss.position);
       hud.setVisible(true);
+      minimap.setVisible(true);
+      if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
     });
+  },
+  onOpenCreator: () => {
+    appMode = 'creator';
+    characterCreator.open();
   },
 });
 
@@ -191,7 +223,7 @@ const combat = new CombatSystem({
   onWeaponChange: updateWeaponVisuals,
   onSwitchStrike: () => hud.flashSwitchStrike(),
   onPhase2: () => {
-    arena.setPhase(2);
+    world.setPhase(2);
     flowMedia.setPhase(2);
     hud.showPhase2Banner();
   },
@@ -200,7 +232,7 @@ const combat = new CombatSystem({
   },
 });
 
-// Stats, Mute, Pause & Reset
+// Stats, Mute, Pause, Lock-On & Reset
 let showStats = false;
 function toggleStats() {
   showStats = !showStats;
@@ -219,55 +251,76 @@ function toggleMute() {
 }
 
 function togglePause() {
+  if (appMode === 'creator') {
+    characterCreator.close();
+    return;
+  }
   if (appMode !== 'playing' || combat.duelEnded) return;
   pauseMenu.toggle();
 }
 
-function resetFight() {
-  if (appMode === 'title') return;
-  if (flowMedia.isIntroActive) {
-    flowMedia.skipIntro();
+function toggleLockOn() {
+  if (appMode !== 'playing' || pauseMenu.isPaused) return;
+  const distToBoss = player.position.distanceTo(boss.position);
+  if (!lockOnCamera.isLockedOn && distToBoss <= BOSS_DISENGAGE_RADIUS && !boss.isDead) {
+    lockOnCamera.setLockedOn(true);
+    bossEngaged = true;
+    showToast('LOCK-ON ENGAGED');
+  } else {
+    lockOnCamera.setLockedOn(false);
+    showToast('FREE EXPLORATION CAMERA');
   }
+}
+
+function resetFight() {
+  if (appMode === 'title' || appMode === 'creator') return;
+  if (flowMedia.isIntroActive) flowMedia.skipIntro();
   pauseMenu.close();
   endScreen.hide();
   player.reset();
+  player.applyCustomization(characterCreator.config);
   boss.reset();
   combat.reset();
-  arena.reset();
+  world.reset();
   flowMedia.setPhase(1);
   hud.reset();
   hud.setVisible(true);
+  minimap.setVisible(true);
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
-  appMode = 'playing';
+  bossEngaged = false;
+  lockOnCamera.setLockedOn(false);
   lockOnCamera.initialized = false;
+  appMode = 'playing';
   lockOnCamera.update(FIXED_DT, player.position, boss.position);
-  hud.showCallout('DUEL RESET', 'neutral');
+  hud.showCallout('RETURNED TO SHRINE', 'neutral');
 }
 
 function returnToTitle() {
-  if (flowMedia.isIntroActive) {
-    flowMedia.skipIntro();
-  }
+  if (flowMedia.isIntroActive) flowMedia.skipIntro();
   pauseMenu.close();
   endScreen.hide();
   player.reset();
+  player.applyCustomization(characterCreator.config);
   boss.reset();
   combat.reset();
-  arena.reset();
+  world.reset();
   audio.stopProceduralMusic();
   flowMedia.setPhase(1);
   hud.reset();
   hud.setVisible(false);
+  minimap.setVisible(false);
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
+  bossEngaged = false;
+  lockOnCamera.setLockedOn(false);
   appMode = 'title';
   titleScreen.show();
 }
 
-// Input Manager (Keyboard + Mouse + HTML5 Gamepad API)
+// Input Manager
 const input = new InputManager({
   canvas,
   onToggleStats: toggleStats,
@@ -278,6 +331,7 @@ const input = new InputManager({
     }
   },
   onTogglePause: togglePause,
+  onToggleLockOn: toggleLockOn,
   onConfirm: () => {
     if (appMode === 'title') {
       titleScreen.triggerEnter();
@@ -287,7 +341,6 @@ const input = new InputManager({
   onInputModeChange: updateControlHints,
 });
 
-// Resize handling
 function onResize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -299,7 +352,6 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
-// Register lightweight PWA service worker cleanly (production & localhost)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -314,47 +366,63 @@ const bladeTip = new THREE.Vector3();
 let elapsedTime = 0;
 let accumulator = 0;
 let lastTime = performance.now();
-
-// FPS tracking
 let fpsFrames = 0;
 let fpsAccum = 0;
 let smoothedFrameMs = 16.67;
 
+function keepBossInCourtyard() {
+  const cx = WORLD_LANDMARKS.bossArena.x;
+  const cz = WORLD_LANDMARKS.bossArena.z;
+  const maxR = WORLD_LANDMARKS.bossArena.radius - boss.radius;
+  const dx = boss.position.x - cx;
+  const dz = boss.position.z - cz;
+  const distSq = dx * dx + dz * dz;
+  if (distSq > maxR * maxR) {
+    const dist = Math.sqrt(distSq);
+    boss.position.x = cx + (dx / dist) * maxR;
+    boss.position.z = cz + (dz / dist) * maxR;
+  }
+  boss.position.y = getTerrainHeight(boss.position.x, boss.position.z);
+}
+
 function fixedUpdate(dt) {
-  // Always poll gamepad & toast timer even on Title/Pause screens
   input.update(dt);
 
   if (toastTimer > 0) {
     toastTimer -= dt;
-    if (toastTimer <= 0) {
-      toastBanner.classList.remove('visible');
-    }
+    if (toastTimer <= 0) toastBanner.classList.remove('visible');
   }
 
-  // 1. Atmospheric Title Screen (live rain-soaked courtyard + ambient orbit)
+  // 1. Title Screen
   if (appMode === 'title') {
     elapsedTime += dt;
-    player.update(dt, { lockTarget: boss.position });
+    player.update(dt, { lockTarget: null });
     boss.update(dt, { lockTarget: player.position });
-    arena.update(elapsedTime, dt);
-    titleScreen.updateAmbientCamera(dt, lockOnCamera.camera);
+    world.update(elapsedTime, dt, player.position);
+    titleScreen.updateAmbientCamera(dt, lockOnCamera.camera, player.position);
     return;
   }
 
-  // 2. Intro Cutscene / Procedural 3D Sweep
+  // 2. Live 3D Character Creator Preview
+  if (appMode === 'creator') {
+    elapsedTime += dt;
+    player.update(dt, { lockTarget: null });
+    world.update(elapsedTime, dt, player.position);
+    lockOnCamera.updateCreatorPreview(dt, player.position);
+    return;
+  }
+
+  // 3. Intro Cutscene / Procedural 3D Sweep
   if (appMode === 'intro' || flowMedia.isIntroActive) {
     elapsedTime += dt;
-    player.update(dt, { lockTarget: boss.position });
+    player.update(dt, { lockTarget: null });
     boss.update(dt, { lockTarget: player.position });
-    arena.update(elapsedTime, dt);
+    world.update(elapsedTime, dt, player.position);
     flowMedia.updateProceduralIntro(dt, lockOnCamera.camera, player.position, boss.position);
     return;
   }
 
-  // 3. Paused state (freeze combat & timers cleanly)
-  if (pauseMenu.isPaused) {
-    return;
-  }
+  if (pauseMenu.isPaused) return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -364,10 +432,31 @@ function fixedUpdate(dt) {
     return;
   }
 
-  // 5. Active Duel Simulation (with Ghoststep / Perfect Dodge / Victory time-dilation)
+  // 5. Active Open-World Exploration & Boss Combat
   const timeScale = combat.tickTimeScale(dt);
   const simDt = dt * timeScale;
   elapsedTime += simDt;
+
+  // Auto-engage Boss Duel when crossing into Misty Courtyard Ruins
+  const distToBoss = player.position.distanceTo(boss.position);
+  if (!bossEngaged && !boss.isDead && distToBoss <= BOSS_ENGAGE_RADIUS) {
+    bossEngaged = true;
+    lockOnCamera.setLockedOn(true);
+    hud.showCallout('KUROGANE, THE RAIN-FORGED', 'crimson');
+  } else if (bossEngaged && !combat.duelEnded && distToBoss > BOSS_DISENGAGE_RADIUS) {
+    bossEngaged = false;
+    lockOnCamera.setLockedOn(false);
+  }
+
+  if (hud.bossHud) {
+    hud.bossHud.classList.toggle('hud-hidden', !bossEngaged && !combat.duelEnded);
+  }
+
+  // Free Exploration Camera Orbit
+  const orbit = input.consumeCameraOrbit(dt);
+  if (!lockOnCamera.isLockedOn && (orbit.x !== 0 || orbit.y !== 0)) {
+    lockOnCamera.addOrbitDelta(orbit.x, orbit.y);
+  }
 
   const axes = input.getMoveAxes();
   const { forward, right } = lockOnCamera.getPlanarBasis();
@@ -388,27 +477,28 @@ function fixedUpdate(dt) {
     combat.handlePlayerInput(input, simDt);
   }
 
-  const bossMoveDir = combat.duelEnded ? null : combat.updateBossAI(simDt);
+  const bossMoveDir =
+    bossEngaged && !combat.duelEnded ? combat.updateBossAI(simDt) : null;
 
   player.update(simDt, {
     moveWorldDir: combat.duelEnded ? null : moveWorldDir,
     sprint: !combat.duelEnded && input.isSprinting(),
-    lockTarget: boss.position,
+    lockTarget: lockOnCamera.isLockedOn ? boss.position : null,
   });
 
   boss.update(simDt, {
     moveWorldDir: bossMoveDir,
     sprint: false,
-    lockTarget: player.position,
+    lockTarget: bossEngaged ? player.position : null,
   });
 
   combat.updateAttacks(simDt);
 
   player.resolveSeparation(boss);
-  player.clampToArena(ARENA_RADIUS);
-  boss.clampToArena(ARENA_RADIUS);
+  resolveWorldCollision(player.position, player.radius);
+  keepBossInCourtyard();
 
-  // Update 3D Sword Ribbon Trails
+  // Sword Ribbon Trails
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
   if (playerEmitting) {
     player.getBladeBaseWorld(bladeBase);
@@ -435,13 +525,13 @@ function fixedUpdate(dt) {
 
   const bossEmitting = Boolean(boss.attack && boss.attack.phase === 'active');
   if (boss.attack && boss.attack.flashType === 'blue') {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0x38b6ff);
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(0x0099ff);
   } else if (boss.attack && boss.attack.flashType === 'red') {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff2832);
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff1a24);
   } else if (boss.phase >= 2) {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff6a2e);
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff5226);
   } else {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xf0be59);
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xdba33b);
   }
 
   if (bossEmitting) {
@@ -458,8 +548,9 @@ function fixedUpdate(dt) {
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
   lockOnCamera.update(dt, player.position, boss.position);
-  arena.update(elapsedTime, dt);
+  world.update(elapsedTime, dt, player.position);
   hud.update(dt, { player, boss, stats: combat.stats });
+  minimap.update(player.position, player.facingYaw, boss.position, boss.isDead);
 }
 
 function updateStatsUI(rawDt) {

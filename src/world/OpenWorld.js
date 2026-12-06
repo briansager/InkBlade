@@ -1,0 +1,978 @@
+import * as THREE from 'three';
+import rainVert from '../shaders/rain.vert.glsl?raw';
+import rainFrag from '../shaders/rain.frag.glsl?raw';
+import waterVert from '../shaders/water.vert.glsl?raw';
+import waterFrag from '../shaders/water.frag.glsl?raw';
+import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
+
+export const WORLD_SIZE = 260;
+export const WORLD_BOUND = 108;
+export const RIVER_HALF_WIDTH = 7.2;
+
+export function getRiverCenterZ(x) {
+  return -12 + Math.sin(x * 0.045) * 9.0;
+}
+
+export const WORLD_LANDMARKS = {
+  shrine: { name: 'Wayfarer Shrine', x: 0, z: 22, radius: 11 },
+  bossArena: { name: 'Misty Courtyard Ruins', x: 0, z: -48, radius: 14.5 },
+  mountainSummit: { name: 'Shan Shui Overlook', x: -52, z: -12, radius: 11 },
+  bambooGrove: { name: 'Autumn Bamboo Crossing', x: 48, z: 14, radius: 16 },
+};
+
+export const BRIDGES = [
+  {
+    name: 'Ink-Span Bridge',
+    x: 0,
+    zCenter: getRiverCenterZ(0),
+    halfWidth: 3.1,
+    halfLength: 9.8,
+    archHeight: 2.15,
+  },
+  {
+    name: 'Autumn Crossing Bridge',
+    x: 46,
+    zCenter: getRiverCenterZ(46),
+    halfWidth: 2.8,
+    halfLength: 9.8,
+    archHeight: 1.95,
+  },
+];
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Checks whether (x, z) is on a walkable arched wooden bridge and returns its deck height.
+ */
+export function sampleBridgeHeight(x, z) {
+  for (let i = 0; i < BRIDGES.length; i++) {
+    const b = BRIDGES[i];
+    if (Math.abs(x - b.x) <= b.halfWidth && Math.abs(z - b.zCenter) <= b.halfLength) {
+      const t = (z - (b.zCenter - b.halfLength)) / (b.halfLength * 2);
+      return Math.sin(Math.max(0, Math.min(1, t)) * Math.PI) * b.archHeight + 0.08;
+    }
+  }
+  return null;
+}
+
+/**
+ * Pure ground height (excluding bridge decks) used for terrain mesh generation & riverbanks.
+ */
+export function getGroundOnlyHeight(x, z) {
+  // Flatten Central Wayfarer Shrine & Misty Courtyard Boss Arena
+  const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
+  const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
+  const flatMask =
+    smoothstep(9.5, 19, dShrine) * smoothstep(14.5, 24, dBoss);
+
+  // Subtle rolling ink-wash valley undulation
+  let h =
+    (Math.sin(x * 0.055) * Math.cos(z * 0.055) * 1.15 +
+      Math.sin((x + z) * 0.032) * 0.85) *
+    flatMask;
+
+  // West Elevated Mountain Trail & Summit Plateau (-52, -12)
+  const dSummit = Math.hypot(x - (-52), z - (-12));
+  const summitLift = (1 - smoothstep(10, 32, dSummit)) * 6.8;
+  // Walkable gentle south-east ramp leading up toward the summit
+  const dRamp = Math.hypot(x - (-34), z - 6);
+  const rampLift = (1 - smoothstep(6, 22, dRamp)) * 2.8;
+  h += Math.max(summitLift, rampLift);
+
+  // Perimeter rising Shan Shui cliff walls near edges
+  const edgeDist = Math.max(Math.abs(x), Math.abs(z));
+  if (edgeDist > 92) {
+    h += smoothstep(92, 128, edgeDist) * 14.0;
+  }
+
+  // Carve flowing river channel
+  const riverZ = getRiverCenterZ(x);
+  const dRiver = Math.abs(z - riverZ);
+  if (dRiver < RIVER_HALF_WIDTH + 4.5) {
+    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.5, RIVER_HALF_WIDTH + 4.5, dRiver);
+    h = THREE.MathUtils.lerp(h, -2.25, carve);
+  }
+
+  return h;
+}
+
+/**
+ * Returns exact walkable height at (x, z), seamlessly supporting arched bridges & mountain ramps.
+ */
+export function getTerrainHeight(x, z) {
+  const bridgeY = sampleBridgeHeight(x, z);
+  if (bridgeY !== null) return bridgeY;
+  return getGroundOnlyHeight(x, z);
+}
+
+/**
+ * Enforces solid world bounds, bridge railings, and riverbank boundaries.
+ */
+export function resolveWorldCollision(pos, radius = 0.55) {
+  // Outer world boundary
+  pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_BOUND + radius, WORLD_BOUND - radius);
+  pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_BOUND + radius, WORLD_BOUND - radius);
+
+  // Check if crossing a bridge
+  for (let i = 0; i < BRIDGES.length; i++) {
+    const b = BRIDGES[i];
+    if (
+      Math.abs(zClampCheck(pos.z, b.zCenter, b.halfLength - 0.25)) === 0 &&
+      Math.abs(pos.x - b.x) <= b.halfWidth + 1.4
+    ) {
+      const innerHalf = b.halfWidth - radius - 0.12;
+      pos.x = THREE.MathUtils.clamp(pos.x, b.x - innerHalf, b.x + innerHalf);
+      pos.y = getTerrainHeight(pos.x, pos.z);
+      return;
+    }
+  }
+
+  // Keep player out of deep river water when not on a bridge
+  const riverZ = getRiverCenterZ(pos.x);
+  const dz = pos.z - riverZ;
+  const minBankDist = RIVER_HALF_WIDTH - 0.35 + radius;
+  if (Math.abs(dz) < minBankDist) {
+    pos.z = riverZ + (dz >= 0 ? minBankDist : -minBankDist);
+  }
+
+  pos.y = getTerrainHeight(pos.x, pos.z);
+}
+
+function zClampCheck(z, center, halfLen) {
+  return Math.abs(z - center) <= halfLen ? 0 : 1;
+}
+
+function createBossRingTexture() {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const baseGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.5);
+  baseGrad.addColorStop(0, '#ebe6dc');
+  baseGrad.addColorStop(0.7, '#dfd9cc');
+  baseGrad.addColorStop(1, '#cfc8b9');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Bold hand-brushed black ink Ensō combat ring
+  for (let pass = 0; pass < 3; pass++) {
+    ctx.strokeStyle = pass === 0 ? 'rgba(14, 16, 22, 0.86)' : 'rgba(18, 20, 26, 0.32)';
+    ctx.lineWidth = pass === 0 ? 12 : 4 + pass * 3;
+    ctx.beginPath();
+    ctx.arc(cx + (pass - 1) * 2, cy + (pass - 1) * 1.5, 462 - pass * 4, 0.08, Math.PI * 1.94);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = 'rgba(206, 42, 48, 0.52)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 444, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(16, 18, 24, 0.52)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createMistTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  for (let i = 0; i < 6; i++) {
+    const cx = size * (0.3 + ((i * 29) % 40) / 100);
+    const cy = size * (0.3 + ((i * 47) % 40) / 100);
+    const r = size * (0.28 + (i % 3) * 0.08);
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, 'rgba(248, 245, 238, 0.34)');
+    g.addColorStop(0.6, 'rgba(235, 230, 220, 0.14)');
+    g.addColorStop(1, 'rgba(235, 230, 220, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export class OpenWorld {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.lanternCores = [];
+    this.bambooStalks = [];
+    this.mistPlanes = [];
+    this.leafMesh = null;
+    this.leafData = [];
+    this.totalLeafCount = 110;
+    this._leafDummy = new THREE.Object3D();
+
+    this.rainMaterial = null;
+    this.rainGeometry = null;
+    this.rainPoints = null;
+    this.totalRainCount = 2200;
+    this.waterMaterial = null;
+
+    // Phase 1 (Bright Rice-Paper Parchment) -> Phase 2 (Crimson Ink Dusk)
+    this.targetPhase2 = 0;
+    this.phase2Blend = 0;
+    this._fogColorP1 = new THREE.Color(0xe6e1d6);
+    this._fogColorP2 = new THREE.Color(0xd9b5ac);
+    this._sunColorP1 = new THREE.Color(0xd43832);
+    this._sunColorP2 = new THREE.Color(0xa6161c);
+    this._keyColorP1 = new THREE.Color(0xfffaf0);
+    this._keyColorP2 = new THREE.Color(0xffd2c4);
+    this._hemiSkyP1 = new THREE.Color(0xfffcf5);
+    this._hemiSkyP2 = new THREE.Color(0xf2c5ba);
+
+    this._setupAtmosphere();
+    this._buildTerrainMesh();
+    this._buildRiverWater();
+    this._buildArchedBridges();
+    this._buildWayfarerShrine();
+    this._buildBossCourtyard();
+    this._buildMountainSummit();
+    this._buildBambooGroves();
+    this._buildPerimeterPeaks();
+    this._buildGroundMist();
+    this._buildMapleLeaves();
+    this._buildRain();
+
+    syncInkOutlineFog(this.scene);
+    this.scene.add(this.group);
+  }
+
+  setPhase(phase) {
+    this.targetPhase2 = phase >= 2 ? 1 : 0;
+  }
+
+  setQuality(mode) {
+    const isPerf = mode === 'performance';
+    if (this.rainGeometry) {
+      this.rainGeometry.setDrawRange(0, isPerf ? 900 : this.totalRainCount);
+    }
+    if (this.leafMesh) {
+      this.leafMesh.count = isPerf ? 44 : this.totalLeafCount;
+    }
+    this.keyLight.castShadow = !isPerf;
+  }
+
+  reset() {
+    this.targetPhase2 = 0;
+    this.phase2Blend = 0;
+    this._applyPhaseAtmosphere(0);
+  }
+
+  _setupAtmosphere() {
+    this.scene.background = this._fogColorP1.clone();
+    this.scene.fog = new THREE.FogExp2(0xe6e1d6, 0.0082);
+
+    this.hemiLight = new THREE.HemisphereLight(0xfffcf5, 0xc7bfb0, 1.4);
+    this.group.add(this.hemiLight);
+
+    this.keyLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
+    this.keyLight.position.set(-22, 42, -26);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.camera.near = 2;
+    this.keyLight.shadow.camera.far = 140;
+    const d = 32;
+    this.keyLight.shadow.camera.left = -d;
+    this.keyLight.shadow.camera.right = d;
+    this.keyLight.shadow.camera.top = d;
+    this.keyLight.shadow.camera.bottom = -d;
+    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.normalBias = 0.03;
+    this.group.add(this.keyLight);
+    this.group.add(this.keyLight.target);
+
+    // Vermilion seal sun disc hanging above the northern Shan Shui horizon
+    const sunGeo = new THREE.CircleGeometry(14, 40);
+    this.sunMat = new THREE.MeshBasicMaterial({
+      color: 0xd43832,
+      transparent: true,
+      opacity: 0.72,
+      fog: false,
+    });
+    const sun = new THREE.Mesh(sunGeo, this.sunMat);
+    sun.position.set(-24, 38, -145);
+    sun.lookAt(0, 4, 0);
+    this.group.add(sun);
+  }
+
+  _buildTerrainMesh() {
+    const segs = 128;
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    const colParchment = new THREE.Color(0xe3ddd0);
+    const colPath = new THREE.Color(0xc2baa9);
+    const colBank = new THREE.Color(0x9d988c);
+    const colMountain = new THREE.Color(0xb8b3a6);
+    const tmp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = getGroundOnlyHeight(x, z);
+      pos.setY(i, y);
+
+      // Paint subtle sumi-e paths, riverbanks, and elevated mountain stone via vertex colors
+      tmp.copy(colParchment);
+
+      // Brushed-ink north-south main path (x ~ 0) & east-west path (z ~ 22)
+      const onMainPath = Math.abs(x) < 2.8 && z > -48 && z < 26;
+      const onEastPath = Math.abs(z - 18) < 2.6 && x > -34 && x < 52;
+      if (onMainPath || onEastPath) {
+        tmp.lerp(colPath, 0.72);
+      }
+
+      if (y < -0.25) {
+        tmp.lerp(colBank, smoothstep(-0.25, -1.8, y));
+      } else if (y > 2.2) {
+        tmp.lerp(colMountain, smoothstep(2.2, 7.5, y) * 0.75);
+      }
+
+      colors[i * 3] = tmp.r;
+      colors[i * 3 + 1] = tmp.g;
+      colors[i * 3 + 2] = tmp.b;
+    }
+
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.03,
+    });
+
+    const terrain = new THREE.Mesh(geo, mat);
+    terrain.receiveShadow = true;
+    this.group.add(terrain);
+  }
+
+  _buildRiverWater() {
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 36, 96, 16);
+    geo.rotateX(-Math.PI / 2);
+
+    // Follow winding river center along X
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const localZ = pos.getZ(i);
+      pos.setZ(i, localZ + getRiverCenterZ(x));
+    }
+    geo.computeVertexNormals();
+
+    this.waterMaterial = new THREE.ShaderMaterial({
+      vertexShader: waterVert,
+      fragmentShader: waterFrag,
+      uniforms: {
+        uTime: { value: 0 },
+        uFogColor: { value: this._fogColorP1.clone() },
+        uFogDensity: { value: 0.0082 },
+      },
+      transparent: true,
+      depthWrite: false,
+    });
+
+    const water = new THREE.Mesh(geo, this.waterMaterial);
+    water.position.y = -0.52;
+    this.group.add(water);
+  }
+
+  _buildArchedBridges() {
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x2a211d,
+      roughness: 0.88,
+      metalness: 0.05,
+    });
+    const crimsonRailMat = new THREE.MeshStandardMaterial({
+      color: 0xb8242a,
+      roughness: 0.65,
+      metalness: 0.1,
+    });
+
+    BRIDGES.forEach((b) => {
+      const bridgeGroup = new THREE.Group();
+      const planks = 18;
+      const totalLen = b.halfLength * 2;
+      const plankLen = totalLen / planks;
+
+      for (let i = 0; i < planks; i++) {
+        const t = (i + 0.5) / planks;
+        const z = b.zCenter - b.halfLength + t * totalLen;
+        const y = Math.sin(t * Math.PI) * b.archHeight;
+        const nextT = Math.min(1, (i + 1) / planks);
+        const prevT = Math.max(0, i / planks);
+        const slope =
+          (Math.sin(nextT * Math.PI) - Math.sin(prevT * Math.PI)) *
+          b.archHeight /
+          plankLen;
+
+        const plank = new THREE.Mesh(
+          new THREE.BoxGeometry(b.halfWidth * 2, 0.22, plankLen + 0.08),
+          woodMat
+        );
+        plank.position.set(b.x, y - 0.04, z);
+        plank.rotation.x = -Math.atan(slope);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        bridgeGroup.add(plank);
+
+        // Vermilion ink railing posts every 3 planks
+        if (i % 3 === 0 || i === planks - 1) {
+          [-1, 1].forEach((side) => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), crimsonRailMat);
+            post.position.set(b.x + side * (b.halfWidth - 0.12), y + 0.55, z);
+            post.castShadow = true;
+            bridgeGroup.add(post);
+
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), woodMat);
+            cap.position.set(b.x + side * (b.halfWidth - 0.12), y + 1.16, z);
+            bridgeGroup.add(cap);
+          });
+        }
+      }
+
+      // Continuous curved side handrails
+      [-1, 1].forEach((side) => {
+        for (let i = 0; i < planks; i++) {
+          const t0 = i / planks;
+          const t1 = (i + 1) / planks;
+          const z0 = b.zCenter - b.halfLength + t0 * totalLen;
+          const z1 = b.zCenter - b.halfLength + t1 * totalLen;
+          const y0 = Math.sin(t0 * Math.PI) * b.archHeight + 0.92;
+          const y1 = Math.sin(t1 * Math.PI) * b.archHeight + 0.92;
+
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.1, Math.hypot(z1 - z0, y1 - y0) + 0.04),
+            crimsonRailMat
+          );
+          rail.position.set(b.x + side * (b.halfWidth - 0.12), (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+          rail.rotation.x = -Math.atan2(y1 - y0, z1 - z0);
+          bridgeGroup.add(rail);
+        }
+      });
+
+      applyInkOutline(bridgeGroup, { thickness: 0.022 });
+      this.group.add(bridgeGroup);
+    });
+  }
+
+  _addCrimsonLantern(x, z) {
+    const y = getGroundOnlyHeight(x, z);
+    const inkMat = new THREE.MeshStandardMaterial({
+      color: 0x14171e,
+      roughness: 0.88,
+      metalness: 0.06,
+    });
+
+    const lantern = new THREE.Group();
+    lantern.position.set(x, y, z);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.3, 6), inkMat);
+    base.position.y = 0.15;
+    base.castShadow = true;
+    lantern.add(base);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.5, 6), inkMat);
+    shaft.position.y = 1.05;
+    shaft.castShadow = true;
+    lantern.add(shaft);
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe63a32 });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.52, 8), coreMat);
+    core.position.y = 2.08;
+    core.userData.skipInkOutline = true;
+    lantern.add(core);
+    this.lanternCores.push({ material: coreMat, phase: (x + z) * 0.27 });
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.36, 6), inkMat);
+    roof.position.y = 2.52;
+    roof.castShadow = true;
+    lantern.add(roof);
+
+    applyInkOutline(lantern, { thickness: 0.02 });
+    this.group.add(lantern);
+  }
+
+  _addMapleTree(x, z, scale = 1) {
+    const y = getGroundOnlyHeight(x, z);
+    const tree = new THREE.Group();
+    tree.position.set(x, y, z);
+    tree.scale.setScalar(scale);
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x18171c, roughness: 0.92 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xc92a32, roughness: 0.85 });
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 3.2, 7), trunkMat);
+    trunk.position.y = 1.6;
+    trunk.rotation.z = 0.08;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const clusters = [
+      [0.15, 3.6, 0, 1.55],
+      [-0.85, 3.1, 0.4, 1.15],
+      [0.95, 3.2, -0.35, 1.2],
+    ];
+    clusters.forEach(([cx, cy, cz, r]) => {
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), canopyMat);
+      foliage.position.set(cx, cy, cz);
+      foliage.scale.set(1.25, 0.68, 1.15);
+      foliage.castShadow = true;
+      tree.add(foliage);
+    });
+
+    applyInkOutline(tree, { thickness: 0.025 });
+    this.group.add(tree);
+  }
+
+  _buildWayfarerShrine() {
+    const { x, z } = WORLD_LANDMARKS.shrine;
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.88 });
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc2282e, roughness: 0.72 });
+
+    // Small raised stone shrine pavilion to the west of spawn
+    const shrine = new THREE.Group();
+    shrine.position.set(x - 6.5, 0, z + 3.5);
+    shrine.rotation.y = 0.45;
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.45, 2.6), inkMat);
+    plinth.position.y = 0.22;
+    shrine.add(plinth);
+
+    [
+      [-1.3, -0.9],
+      [1.3, -0.9],
+      [-1.3, 0.9],
+      [1.3, 0.9],
+    ].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8), crimsonMat);
+      p.position.set(px, 1.7, pz);
+      p.castShadow = true;
+      shrine.add(p);
+    });
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.35, 4), inkMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 3.55;
+    roof.castShadow = true;
+    shrine.add(roof);
+
+    applyInkOutline(shrine, { thickness: 0.022 });
+    this.group.add(shrine);
+
+    // Shrine lanterns & crimson maple trees
+    this._addCrimsonLantern(x - 4.2, z - 6);
+    this._addCrimsonLantern(x + 4.2, z - 6);
+    this._addCrimsonLantern(x + 6.5, z + 4);
+    this._addMapleTree(x + 8.5, z + 6.5, 1.15);
+    this._addMapleTree(x - 9.5, z - 1.5, 0.95);
+  }
+
+  _buildBossCourtyard() {
+    const { x, z, radius } = WORLD_LANDMARKS.bossArena;
+    const floorMap = createBossRingTexture();
+
+    const ringMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(radius + 0.6, 72),
+      new THREE.MeshStandardMaterial({ map: floorMap, roughness: 0.88, metalness: 0.04 })
+    );
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(x, 0.03, z);
+    ringMesh.receiveShadow = true;
+    this.group.add(ringMesh);
+
+    // 8 perimeter crimson lanterns around Kurogane's courtyard
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      this._addCrimsonLantern(x + Math.cos(a) * (radius + 1.3), z + Math.sin(a) * (radius + 1.3));
+    }
+
+    // Grand Paifang temple gate behind Kurogane
+    const gateMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.92 });
+    const gate = new THREE.Group();
+    gate.position.set(x, 0, z - 19);
+
+    const postGeo = new THREE.CylinderGeometry(0.44, 0.56, 10.6, 10);
+    const leftPost = new THREE.Mesh(postGeo, gateMat);
+    leftPost.position.set(-5.2, 5.3, 0);
+    const rightPost = new THREE.Mesh(postGeo, gateMat);
+    rightPost.position.set(5.2, 5.3, 0);
+    gate.add(leftPost, rightPost);
+
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.68, 0.8), gateMat);
+    lowerBeam.position.set(0, 8.2, 0);
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.88, 1.1), gateMat);
+    upperBeam.position.set(0, 10.2, 0);
+    gate.add(lowerBeam, upperBeam);
+
+    const eaveLeft = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
+    eaveLeft.position.set(-8.7, 10.65, 0);
+    eaveLeft.rotation.z = -0.24;
+    const eaveRight = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
+    eaveRight.position.set(8.7, 10.65, 0);
+    eaveRight.rotation.z = 0.24;
+    gate.add(eaveLeft, eaveRight);
+
+    this.group.add(gate);
+  }
+
+  _buildMountainSummit() {
+    const { x, z } = WORLD_LANDMARKS.mountainSummit;
+    const y = getGroundOnlyHeight(x, z);
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc4262c, roughness: 0.72 });
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.9 });
+
+    // Torii gate overlooking the river valley
+    const torii = new THREE.Group();
+    torii.position.set(x, y, z);
+    torii.rotation.y = Math.PI * 0.35;
+
+    const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 8), crimsonMat);
+    pL.position.set(-2.4, 3.1, 0);
+    const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 8), crimsonMat);
+    pR.position.set(2.4, 3.1, 0);
+    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.38, 0.42), crimsonMat);
+    beam1.position.set(0, 5.1, 0);
+    const beam2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.48, 0.55), inkMat);
+    beam2.position.set(0, 6.1, 0);
+    torii.add(pL, pR, beam1, beam2);
+
+    applyInkOutline(torii, { thickness: 0.025 });
+    this.group.add(torii);
+
+    this._addCrimsonLantern(x + 4.5, z + 3.5);
+    this._addMapleTree(x - 5.5, z - 4.2, 1.25);
+  }
+
+  _buildBambooGroves() {
+    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.88 });
+    const leafMat = new THREE.MeshBasicMaterial({ color: 0x181c24, side: THREE.DoubleSide });
+
+    const groveCenters = [
+      [34, 14],
+      [48, 22],
+      [58, 8],
+      [52, -28],
+      [32, -32],
+      [-22, 24],
+      [-26, -34],
+      [20, -48],
+    ];
+
+    groveCenters.forEach(([gx, gz], gIdx) => {
+      for (let s = 0; s < 5; s++) {
+        const angle = (s / 5) * Math.PI * 2 + gIdx * 0.7;
+        const dist = 1.6 + (s % 3) * 1.9;
+        const bx = gx + Math.cos(angle) * dist;
+        const bz = gz + Math.sin(angle) * dist;
+        const by = getGroundOnlyHeight(bx, bz);
+        if (by < -0.2) continue;
+
+        const height = 6.5 + ((gIdx * 3 + s * 2) % 5) * 1.4;
+        const pivot = new THREE.Group();
+        pivot.position.set(bx, by, bz);
+
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, height, 6), bambooMat);
+        stalk.position.y = height * 0.5;
+        stalk.castShadow = true;
+        pivot.add(stalk);
+
+        for (let n = 2; n <= 4; n++) {
+          const ny = (n / 4.5) * height;
+          for (let l = 0; l < 2; l++) {
+            const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.7), leafMat);
+            const la = n * 2.1 + l * Math.PI + s;
+            leaf.position.set(Math.cos(la) * 0.25, ny + 0.12, Math.sin(la) * 0.25);
+            leaf.rotation.set(0.65, la, 0.45);
+            pivot.add(leaf);
+          }
+        }
+
+        this.group.add(pivot);
+        this.bambooStalks.push({
+          pivot,
+          phase: gIdx * 1.1 + s * 0.7,
+          baseLeanX: (Math.random() - 0.5) * 0.06,
+          baseLeanZ: (Math.random() - 0.5) * 0.06,
+        });
+      }
+    });
+
+    // Extra autumn maple trees in the East Bamboo Crossing
+    this._addMapleTree(42, 6, 1.1);
+    this._addMapleTree(55, 18, 1.25);
+    this._addMapleTree(40, -28, 1.05);
+  }
+
+  _buildPerimeterPeaks() {
+    const nearMtnMat = new THREE.MeshStandardMaterial({ color: 0x3b404c, roughness: 0.96 });
+    const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x727782, roughness: 0.98 });
+
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + 0.08;
+      const isFar = i % 2 === 1;
+      const dist = isFar ? 132 + (i % 3) * 12 : 114 + (i % 3) * 8;
+      const h = isFar ? 44 + (i % 5) * 12 : 28 + (i % 4) * 9;
+      const r = isFar ? 24 + (i % 3) * 6 : 16 + (i % 3) * 5;
+      const peak = new THREE.Mesh(
+        new THREE.ConeGeometry(r, h, 5),
+        isFar ? farMtnMat : nearMtnMat
+      );
+      peak.position.set(Math.cos(a) * dist, h * 0.42, Math.sin(a) * dist);
+      peak.rotation.y = i * 0.85;
+      this.group.add(peak);
+    }
+  }
+
+  _buildGroundMist() {
+    const mistTex = createMistTexture();
+    const mistGeo = new THREE.PlaneGeometry(24, 24);
+
+    const spots = [
+      [0, -48],
+      [-14, -40],
+      [14, -42],
+      [0, -12],
+      [28, -14],
+      [-28, -10],
+      [44, 10],
+      [0, 16],
+    ];
+
+    spots.forEach(([mx, mz], i) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: mistTex,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(mistGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      const my = Math.max(0.1, getGroundOnlyHeight(mx, mz)) + 0.35;
+      mesh.position.set(mx, my, mz);
+      this.group.add(mesh);
+
+      this.mistPlanes.push({
+        mesh,
+        mat,
+        baseX: mx,
+        baseZ: mz,
+        speed: 0.16 + (i % 4) * 0.04,
+        phase: i * 1.37,
+      });
+    });
+  }
+
+  _buildMapleLeaves() {
+    const count = this.totalLeafCount;
+    const leafGeo = new THREE.PlaneGeometry(0.18, 0.26);
+    const leafMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+    });
+
+    this.leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, count);
+    this.leafMesh.frustumCulled = false;
+
+    const leafPalette = [
+      new THREE.Color(0xd6242c),
+      new THREE.Color(0xe64632),
+      new THREE.Color(0xb81a24),
+      new THREE.Color(0x181a20),
+    ];
+
+    for (let i = 0; i < count; i++) {
+      this.leafData.push({
+        ox: (Math.random() - 0.5) * 44,
+        y: 0.6 + Math.random() * 12,
+        oz: (Math.random() - 0.5) * 44,
+        vx: 1.5 + Math.random() * 1.3,
+        vy: -(0.7 + Math.random() * 0.75),
+        vz: 0.55 + Math.random() * 0.85,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        spin: 1.8 + Math.random() * 2.4,
+        swayPhase: Math.random() * Math.PI * 2,
+        scale: 0.75 + Math.random() * 0.65,
+      });
+      this.leafMesh.setColorAt(i, leafPalette[i % leafPalette.length]);
+    }
+    this.leafMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.leafMesh);
+  }
+
+  _buildRain() {
+    const count = this.totalRainCount;
+    const height = 24;
+    const radius = 30;
+
+    const positions = new Float32Array(count * 3);
+    const phases = new Float32Array(count);
+    const speedScales = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(Math.random()) * radius;
+      const theta = Math.random() * Math.PI * 2;
+      positions[i * 3] = Math.cos(theta) * r;
+      positions[i * 3 + 1] = Math.random() * height;
+      positions[i * 3 + 2] = Math.sin(theta) * r;
+
+      phases[i] = Math.random();
+      speedScales[i] = 0.8 + Math.random() * 0.45;
+    }
+
+    this.rainGeometry = new THREE.BufferGeometry();
+    this.rainGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.rainGeometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    this.rainGeometry.setAttribute('aSpeedScale', new THREE.BufferAttribute(speedScales, 1));
+
+    this.rainMaterial = new THREE.ShaderMaterial({
+      vertexShader: rainVert,
+      fragmentShader: rainFrag,
+      uniforms: {
+        uTime: { value: 0 },
+        uHeight: { value: height },
+        uRadius: { value: radius },
+        uSpeed: { value: 21.0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+    });
+
+    this.rainPoints = new THREE.Points(this.rainGeometry, this.rainMaterial);
+    this.rainPoints.frustumCulled = false;
+    this.group.add(this.rainPoints);
+  }
+
+  _applyPhaseAtmosphere(b) {
+    this.scene.background.lerpColors(this._fogColorP1, this._fogColorP2, b);
+    this.scene.fog.color.lerpColors(this._fogColorP1, this._fogColorP2, b);
+    this.scene.fog.density = THREE.MathUtils.lerp(0.0082, 0.0115, b);
+
+    this.sunMat.color.lerpColors(this._sunColorP1, this._sunColorP2, b);
+    this.sunMat.opacity = THREE.MathUtils.lerp(0.72, 0.86, b);
+
+    this.keyLight.color.lerpColors(this._keyColorP1, this._keyColorP2, b);
+    this.hemiLight.color.lerpColors(this._hemiSkyP1, this._hemiSkyP2, b);
+
+    if (this.waterMaterial) {
+      this.waterMaterial.uniforms.uFogColor.value.copy(this.scene.fog.color);
+      this.waterMaterial.uniforms.uFogDensity.value = this.scene.fog.density;
+    }
+
+    syncInkOutlineFog(this.scene);
+
+    if (this.rainMaterial) {
+      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 28.0, b);
+    }
+  }
+
+  update(elapsedTime, dt = 1 / 60, focusPos = null) {
+    if (Math.abs(this.phase2Blend - this.targetPhase2) > 0.001) {
+      this.phase2Blend = THREE.MathUtils.lerp(
+        this.phase2Blend,
+        this.targetPhase2,
+        1 - Math.exp(-2.2 * dt)
+      );
+      this._applyPhaseAtmosphere(this.phase2Blend);
+    }
+
+    if (this.rainMaterial) {
+      this.rainMaterial.uniforms.uTime.value = elapsedTime;
+    }
+    if (this.waterMaterial) {
+      this.waterMaterial.uniforms.uTime.value = elapsedTime;
+    }
+
+    // Center rain & directional shadow frustum around player as they explore the 260x260 world!
+    const fx = focusPos ? focusPos.x : 0;
+    const fz = focusPos ? focusPos.z : 0;
+    if (this.rainPoints) {
+      this.rainPoints.position.set(fx, 0, fz);
+    }
+    this.keyLight.position.set(fx - 22, 42, fz - 26);
+    this.keyLight.target.position.set(fx, 0, fz);
+
+    for (let i = 0; i < this.lanternCores.length; i++) {
+      const core = this.lanternCores[i];
+      const pulse = 0.9 + Math.sin(elapsedTime * 6.4 + core.phase) * 0.1;
+      core.material.color.setRGB(
+        Math.min(1, 0.92 * pulse),
+        Math.min(1, 0.22 * pulse),
+        Math.min(1, 0.19 * pulse)
+      );
+    }
+
+    const windStrength = 1 + this.phase2Blend * 0.75;
+    for (let i = 0; i < this.bambooStalks.length; i++) {
+      const b = this.bambooStalks[i];
+      b.pivot.rotation.z =
+        b.baseLeanZ + Math.sin(elapsedTime * 1.8 * windStrength + b.phase) * 0.055 * windStrength;
+      b.pivot.rotation.x =
+        b.baseLeanX + Math.cos(elapsedTime * 1.4 * windStrength + b.phase) * 0.035 * windStrength;
+    }
+
+    for (let i = 0; i < this.mistPlanes.length; i++) {
+      const m = this.mistPlanes[i];
+      m.mesh.position.x = m.baseX + Math.sin(elapsedTime * m.speed + m.phase) * 3.4;
+      m.mesh.position.z = m.baseZ + Math.cos(elapsedTime * m.speed * 0.8 + m.phase) * 2.6;
+      m.mesh.rotation.z += dt * 0.025 * (i % 2 === 0 ? 1 : -1);
+    }
+
+    if (this.leafMesh) {
+      const activeLeaves = this.leafMesh.count;
+      const windMult = 1 + this.phase2Blend * 0.55;
+      for (let i = 0; i < activeLeaves; i++) {
+        const l = this.leafData[i];
+        l.ox += (l.vx * windMult + Math.sin(elapsedTime * 2.2 + l.swayPhase) * 0.45) * dt;
+        l.y += l.vy * dt;
+        l.oz += (l.vz * windMult + Math.cos(elapsedTime * 1.9 + l.swayPhase) * 0.35) * dt;
+        l.rx += l.spin * dt;
+        l.ry += l.spin * 0.75 * dt;
+        l.rz += l.spin * 0.5 * dt;
+
+        if (l.y < 0.1 || l.ox > 22 || l.oz > 22) {
+          l.ox = -22 + Math.random() * 34;
+          l.y = 7 + Math.random() * 7;
+          l.oz = -22 + Math.random() * 34;
+        }
+
+        this._leafDummy.position.set(fx + l.ox, l.y, fz + l.oz);
+        this._leafDummy.rotation.set(l.rx, l.ry, l.rz);
+        this._leafDummy.scale.setScalar(l.scale);
+        this._leafDummy.updateMatrix();
+        this.leafMesh.setMatrixAt(i, this._leafDummy.matrix);
+      }
+      this.leafMesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

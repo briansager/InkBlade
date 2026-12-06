@@ -7,6 +7,7 @@ export class InputManager {
     onToggleMute = null,
     onReset = null,
     onTogglePause = null,
+    onToggleLockOn = null,
     onConfirm = null,
     onGamepadConnected = null,
     onInputModeChange = null,
@@ -25,9 +26,13 @@ export class InputManager {
     this.guardHeld = false;
     this.guardHoldTime = 0;
 
-    // Gamepad state
+    // Gamepad & Free Camera orbit state
     this.inputMode = 'keyboard'; // 'keyboard' | 'gamepad'
     this.gamepadAxes = { x: 0, y: 0 };
+    this.cameraOrbitDelta = { x: 0, y: 0 };
+    this._isDraggingCamera = false;
+    this._lastMouseX = 0;
+    this._lastMouseY = 0;
     this.gamepadSprinting = false;
     this.gamepadGuarding = false;
     this._prevGpButtons = {};
@@ -36,6 +41,7 @@ export class InputManager {
     this.onToggleMute = onToggleMute;
     this.onReset = onReset;
     this.onTogglePause = onTogglePause;
+    this.onToggleLockOn = onToggleLockOn;
     this.onConfirm = onConfirm;
     this.onGamepadConnected = onGamepadConnected;
     this.onInputModeChange = onInputModeChange;
@@ -43,6 +49,8 @@ export class InputManager {
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
     this._onMouseDown = this._onMouseDown.bind(this);
+    this._onMouseMove = this._onMouseMove.bind(this);
+    this._onMouseUp = this._onMouseUp.bind(this);
     this._onWheel = this._onWheel.bind(this);
     this._onContextMenu = this._onContextMenu.bind(this);
     this._onBlur = this._onBlur.bind(this);
@@ -50,6 +58,8 @@ export class InputManager {
 
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('mousemove', this._onMouseMove);
+    window.addEventListener('mouseup', this._onMouseUp);
     window.addEventListener('blur', this._onBlur);
     window.addEventListener('gamepadconnected', this._onGamepadConnected);
 
@@ -100,9 +110,13 @@ export class InputManager {
       this.heavyBuffer = 0.22;
     }
 
-    if ((code === 'KeyQ' || code === 'Tab') && !event.repeat) {
-      if (code === 'Tab') event.preventDefault();
+    if (code === 'KeyQ' && !event.repeat) {
       this.weaponSwitchBuffer = 0.22;
+    }
+
+    if (code === 'Tab' && !event.repeat) {
+      event.preventDefault();
+      if (this.onToggleLockOn) this.onToggleLockOn();
     }
 
     if ((code === 'KeyL' || code === 'KeyF') && !event.repeat) {
@@ -143,8 +157,30 @@ export class InputManager {
     this._setInputMode('keyboard');
     if (event.button === 0) {
       this.lightBuffer = 0.22;
+    } else if (event.button === 1) {
+      event.preventDefault();
+      if (this.onToggleLockOn) this.onToggleLockOn();
     } else if (event.button === 2) {
+      this._isDraggingCamera = true;
+      this._lastMouseX = event.clientX;
+      this._lastMouseY = event.clientY;
       this.heavyBuffer = 0.22;
+    }
+  }
+
+  _onMouseMove(event) {
+    if (!this._isDraggingCamera) return;
+    const dx = event.clientX - this._lastMouseX;
+    const dy = event.clientY - this._lastMouseY;
+    this._lastMouseX = event.clientX;
+    this._lastMouseY = event.clientY;
+    this.cameraOrbitDelta.x += dx * 0.0055;
+    this.cameraOrbitDelta.y += dy * 0.004;
+  }
+
+  _onMouseUp(event) {
+    if (event.button === 2) {
+      this._isDraggingCamera = false;
     }
   }
 
@@ -261,6 +297,31 @@ export class InputManager {
     if (justPressed(9) && this.onTogglePause) {
       this.onTogglePause();
     }
+
+    // Lock-On Toggle: Right Stick Click R3 (11)
+    if (justPressed(11) && this.onToggleLockOn) {
+      this.onToggleLockOn();
+    }
+
+    // Right Stick Camera Orbit (axes 2 & 3)
+    const rx = gp.axes[2] || 0;
+    const ry = gp.axes[3] || 0;
+    if (Math.hypot(rx, ry) > STICK_DEADZONE) {
+      this._setInputMode('gamepad');
+      this.cameraOrbitDelta.x += rx * 0.045;
+      this.cameraOrbitDelta.y += ry * 0.025;
+    }
+  }
+
+  consumeCameraOrbit(dt) {
+    // Allow E / C keys to orbit smoothly while exploring
+    if (this.keys.has('KeyE')) this.cameraOrbitDelta.x += dt * 1.9;
+    if (this.keys.has('KeyC')) this.cameraOrbitDelta.x -= dt * 1.9;
+
+    const out = { x: this.cameraOrbitDelta.x, y: this.cameraOrbitDelta.y };
+    this.cameraOrbitDelta.x = 0;
+    this.cameraOrbitDelta.y = 0;
+    return out;
   }
 
   getMoveAxes() {

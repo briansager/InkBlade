@@ -2,6 +2,47 @@ import * as THREE from 'three';
 import { applyInkOutline } from '../vfx/InkStyle.js';
 import { loadOptionalRig } from './ModelLoader.js';
 
+export const CHARACTER_CLASSES = {
+  shadowRonin: {
+    name: 'Shadow Ronin',
+    hpMult: 1.0,
+    postureMult: 1.0,
+    speedMult: 1.0,
+    dodgeCdMult: 1.0,
+    deflectPostureMult: 1.25,
+    heavyStaggerMult: 1.0,
+    recoveryMult: 1.0,
+  },
+  ironJuggernaut: {
+    name: 'Iron Juggernaut',
+    hpMult: 1.35,
+    postureMult: 1.35,
+    speedMult: 0.94,
+    dodgeCdMult: 1.05,
+    deflectPostureMult: 1.0,
+    heavyStaggerMult: 1.2,
+    recoveryMult: 1.0,
+  },
+  windDancer: {
+    name: 'Wind Dancer',
+    hpMult: 0.95,
+    postureMult: 1.0,
+    speedMult: 1.2,
+    dodgeCdMult: 0.7,
+    deflectPostureMult: 1.0,
+    heavyStaggerMult: 1.0,
+    recoveryMult: 1.3,
+  },
+};
+
+export const ACCENT_COLORS = {
+  crimson: { hex: 0xd9262e, eye: 0xff3b42 },
+  gold: { hex: 0xdba33b, eye: 0xffc84a },
+  cobalt: { hex: 0x1e88ff, eye: 0x52b6ff },
+  jade: { hex: 0x1fb874, eye: 0x45e89e },
+  violet: { hex: 0x9b4dff, eye: 0xc285ff },
+};
+
 const PALETTES = {
   player: {
     ink: 0x090a0e,
@@ -77,6 +118,9 @@ export class Fighter {
     this.weaponType = role === 'player' ? 'twinBlades' : 'bossBlade';
 
     // Combat stats (HP & Sha-Chi Posture)
+    this.classId = 'shadowRonin';
+    this.classModifiers = { ...CHARACTER_CLASSES.shadowRonin };
+    this.accentColorHex = this.palette.accent;
     this.maxHp = this.palette.maxHp;
     this.hp = this.maxHp;
     this.maxPosture = this.palette.maxPosture;
@@ -127,6 +171,8 @@ export class Fighter {
     this.scarfSegments = [];
     this.cloakPanels = [];
     this.ribbons = [];
+    this.headgearGroups = {};
+    this.mantleGroups = {};
     this.externalRig = null;
 
     this._buildRig();
@@ -243,6 +289,7 @@ export class Fighter {
       emissive: p.accent,
       emissiveIntensity: 0.16,
     });
+    this.accentMat = accentMat;
 
     this.bladeMat = new THREE.MeshStandardMaterial({
       color: p.blade,
@@ -324,47 +371,86 @@ export class Fighter {
     this.headGroup.add(headMesh);
 
     const eyeMat = new THREE.MeshBasicMaterial({ color: p.eyeGlow });
+    this.eyeMat = eyeMat;
     const eyeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.026, 0.04), eyeMat);
     eyeSlit.position.set(0, 0.165, 0.155);
     eyeSlit.userData.skipInkOutline = true;
     this.headGroup.add(eyeSlit);
 
     if (this.role === 'player') {
-      // Iconic ink-black conical straw hat (douli) with crimson trim
+      // === 4 Headgear Options ===
+      // 1. Conical Straw Hat
+      const strawHatGroup = new THREE.Group();
       const hat = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.22, 18), inkMat);
       hat.position.y = 0.31;
       hat.castShadow = true;
-      this.headGroup.add(hat);
-
       const hatRim = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.016, 8, 24), accentMat);
       hatRim.rotation.x = Math.PI / 2;
       hatRim.position.y = 0.21;
-      this.headGroup.add(hatRim);
-
       const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 8, 16), accentMat);
       hatBand.rotation.x = Math.PI / 2;
       hatBand.position.y = 0.27;
-      this.headGroup.add(hatBand);
+      strawHatGroup.add(hat, hatRim, hatBand);
+      this.headGroup.add(strawHatGroup);
+      this.headgearGroups.strawHat = strawHatGroup;
 
-      // Multi-segment dynamic flowing crimson scarf trailing from neck
+      // 2. Ronin Topknot
+      const topknotGroup = new THREE.Group();
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), inkMat);
+      bun.position.set(0, 0.35, -0.04);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), accentMat);
+      pin.rotation.z = Math.PI / 2;
+      pin.position.set(0, 0.35, -0.04);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 8, 16), accentMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.22;
+      topknotGroup.add(bun, pin, band);
+      topknotGroup.visible = false;
+      this.headGroup.add(topknotGroup);
+      this.headgearGroups.topknot = topknotGroup;
+
+      // 3. Oni Half-Mask
+      const oniGroup = new THREE.Group();
+      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.14), accentMat);
+      mask.position.set(0, 0.1, 0.13);
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 5), accentMat);
+      hornL.position.set(-0.1, 0.34, 0.08);
+      hornL.rotation.set(0.25, 0, 0.32);
+      const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.18, 5), accentMat);
+      hornR.position.set(0.1, 0.34, 0.08);
+      hornR.rotation.set(0.25, 0, -0.32);
+      oniGroup.add(mask, hornL, hornR);
+      oniGroup.visible = false;
+      this.headGroup.add(oniGroup);
+      this.headgearGroups.oniMask = oniGroup;
+
+      // 4. Traveler Hood
+      const hoodGroup = new THREE.Group();
+      const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.42, 10), inkDarkMat);
+      cowl.position.set(0, 0.26, -0.04);
+      cowl.rotation.x = -0.22;
+      const hoodTrim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 8, 16), accentMat);
+      hoodTrim.position.set(0, 0.16, 0.08);
+      hoodGroup.add(cowl, hoodTrim);
+      hoodGroup.visible = false;
+      this.headGroup.add(hoodGroup);
+      this.headgearGroups.hood = hoodGroup;
+
+      // === 3 Scarf / Mantle Options ===
+      // 1. Long Flowing Scarf
+      const scarfGroup = new THREE.Group();
       const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.036, 8, 14), accentMat);
       collar.rotation.x = Math.PI / 2;
       collar.position.y = 0.6;
-      this.torso.add(collar);
+      scarfGroup.add(collar);
 
-      let parentNode = this.torso;
+      let parentNode = scarfGroup;
       for (let s = 0; s < 4; s++) {
         const segPivot = new THREE.Group();
-        if (s === 0) {
-          segPivot.position.set(0.03, 0.58, -0.12);
-        } else {
-          segPivot.position.set(0, -0.25, 0);
-        }
+        if (s === 0) segPivot.position.set(0.03, 0.58, -0.12);
+        else segPivot.position.set(0, -0.25, 0);
         const width = 0.12 - s * 0.018;
-        const segMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, 0.27, 0.022),
-          accentMat
-        );
+        const segMesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.27, 0.022), accentMat);
         segMesh.position.y = -0.135;
         segMesh.castShadow = true;
         segPivot.add(segMesh);
@@ -372,6 +458,47 @@ export class Fighter {
         this.scarfSegments.push(segPivot);
         parentNode = segPivot;
       }
+      this.torso.add(scarfGroup);
+      this.mantleGroups.scarf = scarfGroup;
+
+      // 2. Twin Shoulder Ribbons
+      const ribbonsGroup = new THREE.Group();
+      [-0.17, 0.17].forEach((ox) => {
+        const rp = new THREE.Group();
+        rp.position.set(ox, 0.58, -0.08);
+        const rm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.88, 0.018), accentMat);
+        rm.position.y = -0.44;
+        rm.castShadow = true;
+        rp.add(rm);
+        ribbonsGroup.add(rp);
+        this.ribbons.push(rp);
+      });
+      ribbonsGroup.visible = false;
+      this.torso.add(ribbonsGroup);
+      this.mantleGroups.ribbons = ribbonsGroup;
+
+      // 3. Tattered Ronin Cape
+      const capeGroup = new THREE.Group();
+      [-0.16, 0, 0.16].forEach((ox, idx) => {
+        const cp = new THREE.Group();
+        cp.position.set(ox, 0.56, -0.11);
+        const len = idx === 1 ? 0.96 : 0.82;
+        const w = idx === 1 ? 0.18 : 0.12;
+        const cm = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.022), inkDarkMat);
+        cm.position.y = -len * 0.5;
+        cm.castShadow = true;
+        cp.add(cm);
+        if (idx === 1) {
+          const hem = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.08, 0.026), accentMat);
+          hem.position.y = -len + 0.04;
+          cp.add(hem);
+        }
+        capeGroup.add(cp);
+        this.cloakPanels.push(cp);
+      });
+      capeGroup.visible = false;
+      this.torso.add(capeGroup);
+      this.mantleGroups.cape = capeGroup;
     } else {
       // Boss (Kurogane): Antique-gold headband + twin whipping ribbons + tattered ink cape
       const headband = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.024, 8, 18), accentMat);
@@ -570,6 +697,46 @@ export class Fighter {
     return { hip, shin };
   }
 
+  /**
+   * Applies Character Class stats + visual stickman customization (Headgear, Mantle, Accent Color).
+   */
+  applyCustomization({
+    classId = 'shadowRonin',
+    headgear = 'strawHat',
+    mantle = 'scarf',
+    accent = 'crimson',
+  } = {}) {
+    if (this.role !== 'player') return;
+
+    const cls = CHARACTER_CLASSES[classId] || CHARACTER_CLASSES.shadowRonin;
+    this.classId = classId;
+    this.classModifiers = { ...cls };
+
+    this.maxHp = Math.round(this.palette.maxHp * cls.hpMult);
+    this.hp = this.maxHp;
+    this.maxPosture = Math.round(this.palette.maxPosture * cls.postureMult);
+    this.posture = this.maxPosture;
+    this.walkSpeed = 5.3 * cls.speedMult;
+    this.sprintSpeed = 8.8 * cls.speedMult;
+
+    for (const [key, grp] of Object.entries(this.headgearGroups)) {
+      grp.visible = key === headgear;
+    }
+    for (const [key, grp] of Object.entries(this.mantleGroups)) {
+      grp.visible = key === mantle;
+    }
+
+    const col = ACCENT_COLORS[accent] || ACCENT_COLORS.crimson;
+    this.accentColorHex = col.hex;
+    if (this.accentMat) {
+      this.accentMat.color.setHex(col.hex);
+      this.accentMat.emissive.setHex(col.hex);
+    }
+    if (this.eyeMat) {
+      this.eyeMat.color.setHex(col.eye);
+    }
+  }
+
   setWeapon(weaponKey) {
     if (this.role !== 'player') return this.weaponType;
 
@@ -715,7 +882,7 @@ export class Fighter {
 
       if (this.dodgeTimer >= this.dodgeDuration) {
         this.isDodging = false;
-        this.dodgeCooldown = 0.16;
+        this.dodgeCooldown = 0.16 * (this.classModifiers ? this.classModifiers.dodgeCdMult : 1.0);
       }
     } else if (this.attack) {
       const atk = this.attack;
@@ -748,6 +915,11 @@ export class Fighter {
 
     if (lockTarget) {
       this.faceTarget(lockTarget, dt, this.role === 'player' ? 12 : 7.5);
+    } else if (!this.isDodging && !this.attack && moveWorldDir && moveWorldDir.lengthSq() > 0.01) {
+      // Smoothly face movement direction during free exploration!
+      const moveYaw = Math.atan2(moveWorldDir.x, moveWorldDir.z);
+      const diff = shortestAngleDiff(this.facingYaw, moveYaw);
+      this.facingYaw += diff * (1 - Math.exp(-10 * dt));
     }
 
     this.root.rotation.y = this.facingYaw;

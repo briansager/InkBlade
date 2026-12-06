@@ -58,6 +58,20 @@
 - **Bright Rice-Paper 3D Diorama**: Luminous parchment sky/fog (`#e6e1d6`) shifting to Crimson Ink Dusk (`#d9b5ac`) in Phase 2, hand-brushed Ensō calligraphy courtyard floor, swaying ink-wash bamboo groves, crimson paper lanterns, Shan Shui ink mountain ridges, diagonal ink-rain strokes, and wind-blown crimson maple leaves.
 - **GLSL Ink-Outline & Mixamo `.glb` Pipeline**: Inverted-hull GLSL sumi-e ink outlines with live `SUMI-E INK` / `MOONLIT REALISM` Pause toggle, plus zero-error `GLTFLoader` + `AnimationMixer` pipeline (`public/models/player.glb`, `boss.glb`) with silent procedural stickman fallback.
 
-### M7: Second Boss, Arena Selector & Sparring Dojo (Planned)
-- Second unique boss encounter with distinct weapon archetype and Flash cadence.
-- Arena selector (Moonlit Rain Courtyard, Bamboo Mist Bridge, Crimson Pagoda Roof) and a dedicated Sparring Dojo mode for practicing Deflects, Ghoststeps, and Switch-Strikes.
+### M7: Phase 2 Invulnerability Fix, Open-World Sumi-e Terrain & Character Customization ✅ Complete
+- **Phase 2 Transition Exploit Fix**: Boss is 100% invulnerable (`isTransitioning`) with an immediate radial knockback pulse on trigger, a second eruption shockwave at 0.72s, and instant active pressure upon completion.
+- **260×260 3D Sumi-e Open World (`OpenWorld.js`)**: Interconnected Central Wayfarer Shrine, Misty Courtyard Ruins (Kurogane), animated GLSL sumi-e river with 2 walkable arched wooden bridges, elevated West Shan Shui Mountain Overlook, East Autumn Bamboo Crossing, `getTerrainHeight` + riverbank/railing collisions, and top-right circular Sumi-e Minimap.
+- **Free Exploration ↔ Lock-On Camera**: Mouse-drag / `E`-`C` / Right-Stick orbit + `Tab` / Middle-Click / `R3` lock-on toggle with automatic engagement in Kurogane's Courtyard.
+- **Character Class & 3D Stickman Creator (`CharacterCreator.js`)**: Live 3D rotating stickman preview from Title Screen with 3 classes (*Shadow Ronin*, *Iron Juggernaut*, *Wind Dancer*), 4 headgear options, 3 scarf/mantle styles, and 5 ink accent/eye glow colors persisted in `localStorage`.
+
+### M8: Multi-Boss Open World & Roaming Wandering Duelists (Planned)
+- Populate the West Mountain Overlook and East Bamboo Crossing with unique regional bosses (*Jade Spear Sentinel*, *Crimson Fan Assassin*) and roaming ink-ronin skirmishers.
+- Wayfarer Shrine resting/healing & fast-travel lantern network.
+
+### M9: Skill Tree, Phantom Techniques & Boss Rush Gauntlet (Planned)
+- Unlockable Sha-Chi secret arts (Ink Wave Slash, Shadow Clone Parry, Aerial Plunge) earned from defeating regional bosses.
+- Dedicated Boss Rush Gauntlet mode with persistent `localStorage` best times & `S`-Rank medals.
+
+### M10: Procedural Calligraphy Cutscenes, Photo Mode & Polish (Planned)
+- Freeze-frame Sumi-e Photo Mode with ink-wash filter presets, camera orbit, and PNG snapshot export.
+- Final performance profiling, mobile touch-control option, and itch.io / Vercel / GitHub Pages release polish.

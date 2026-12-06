@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="./assets/index-Bo6djzjl.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C0D8K7o7.css">
+    <script type="module" crossorigin src="./assets/index-ChjlFw6n.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DdWBicuA.css">
   </head>
   <body>
     <canvas id="game-canvas" aria-label="InkBlade 3D Arena"></canvas>
@@ -23,7 +23,10 @@
 
         <div class="title-actions">
           <button id="title-enter-btn" class="primary-btn" type="button">
-            ENTER DUEL
+            ENTER WORLD
+          </button>
+          <button id="title-customize-btn" class="secondary-btn" type="button">
+            CUSTOMIZE
           </button>
           <button id="title-controls-btn" class="secondary-btn" type="button">
             CONTROLS
@@ -52,6 +55,62 @@
         </div>
 
         <div class="title-press-hint">PRESS ENTER / SPACE OR GAMEPAD A TO BEGIN</div>
+      </div>
+    </div>
+
+    <!-- Live 3D Character Creation & Customization Panel -->
+    <div id="creator-overlay" class="creator-overlay hidden">
+      <div class="creator-card">
+        <div class="creator-header">
+          <div class="creator-title">FORGE YOUR BLADE</div>
+          <div class="creator-sub">LIVE 3D SUMI-E STICKMAN CUSTOMIZATION</div>
+        </div>
+
+        <div class="creator-section">
+          <div class="creator-label">MARTIAL CLASS</div>
+          <div class="creator-btn-grid cols-3">
+            <button type="button" class="opt-btn active" data-class="shadowRonin">Shadow Ronin</button>
+            <button type="button" class="opt-btn" data-class="ironJuggernaut">Iron Juggernaut</button>
+            <button type="button" class="opt-btn" data-class="windDancer">Wind Dancer</button>
+          </div>
+          <div id="creator-class-desc" class="creator-class-desc">
+            Balanced HP &amp; Sha-Chi &middot; +25% Deflect &amp; Ghoststep posture damage.
+          </div>
+        </div>
+
+        <div class="creator-section">
+          <div class="creator-label">HEADGEAR</div>
+          <div class="creator-btn-grid cols-2">
+            <button type="button" class="opt-btn active" data-headgear="strawHat">Conical Straw Hat</button>
+            <button type="button" class="opt-btn" data-headgear="topknot">Ronin Topknot</button>
+            <button type="button" class="opt-btn" data-headgear="oniMask">Oni Half-Mask</button>
+            <button type="button" class="opt-btn" data-headgear="hood">Traveler Hood</button>
+          </div>
+        </div>
+
+        <div class="creator-section">
+          <div class="creator-label">SCARF / MANTLE</div>
+          <div class="creator-btn-grid cols-3">
+            <button type="button" class="opt-btn active" data-mantle="scarf">Flowing Scarf</button>
+            <button type="button" class="opt-btn" data-mantle="ribbons">Twin Ribbons</button>
+            <button type="button" class="opt-btn" data-mantle="cape">Ronin Cape</button>
+          </div>
+        </div>
+
+        <div class="creator-section">
+          <div class="creator-label">INK ACCENT &amp; EYE GLOW</div>
+          <div class="swatch-row">
+            <button type="button" class="swatch-btn active" data-accent="crimson" title="Crimson" style="background:#d9262e"></button>
+            <button type="button" class="swatch-btn" data-accent="gold" title="Antique Gold" style="background:#dba33b"></button>
+            <button type="button" class="swatch-btn" data-accent="cobalt" title="Electric Cobalt" style="background:#1e88ff"></button>
+            <button type="button" class="swatch-btn" data-accent="jade" title="Jade Emerald" style="background:#1fb874"></button>
+            <button type="button" class="swatch-btn" data-accent="violet" title="Royal Violet" style="background:#9b4dff"></button>
+          </div>
+        </div>
+
+        <button id="creator-done-btn" class="primary-btn creator-done-btn" type="button">
+          CONFIRM &amp; RETURN
+        </button>
       </div>
     </div>
 
@@ -136,7 +195,13 @@
       </div>
     </div>
 
-    <!-- Minimalist Duel Timer & Style Tracker (Top Right) -->
+    <!-- Top-Right Sumi-e Minimap & Compass -->
+    <div id="minimap-wrap" class="minimap-wrap hud-hidden">
+      <canvas id="minimap-canvas" width="132" height="132" aria-label="Sumi-e Minimap"></canvas>
+      <div id="minimap-zone" class="minimap-zone">WAYFARER SHRINE</div>
+    </div>
+
+    <!-- Minimalist Duel Timer & Style Tracker (Top Right, below Minimap) -->
     <div id="style-tracker" class="style-tracker hud-hidden">
       <div id="duel-timer" class="duel-timer">00:00.0</div>
       <div class="style-row"><span>DEFLECTS</span><span id="counter-deflects">0</span></div>
