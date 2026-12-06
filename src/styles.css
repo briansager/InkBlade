@@ -39,14 +39,15 @@ body {
 
 .player-hud {
   bottom: 58px;
-  width: min(340px, 64vw);
+  width: min(360px, 68vw);
 }
 
 .hud-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   margin-bottom: 6px;
+  gap: 10px;
 }
 
 .hud-title {
@@ -63,6 +64,41 @@ body {
   letter-spacing: 0.18em;
   color: #e6b85c;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.weapon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 3px;
+  background: rgba(14, 16, 22, 0.78);
+  border: 1px solid rgba(208, 64, 70, 0.45);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.weapon-badge.odachi {
+  border-color: rgba(224, 174, 82, 0.6);
+  box-shadow: 0 0 10px rgba(224, 174, 82, 0.22);
+}
+
+.weapon-key {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: rgba(235, 226, 206, 0.14);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f0e3c8;
+  letter-spacing: 0.04em;
+}
+
+.weapon-name {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #f4e8d4;
 }
 
 .bar-track {
@@ -116,7 +152,7 @@ body {
   top: 22%;
   left: 50%;
   transform: translate(-50%, -50%) scale(0.96);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.28em;
   color: #f4ebd8;
@@ -140,6 +176,11 @@ body {
 .combat-callout.crimson {
   color: #ff595e;
   text-shadow: 0 0 18px rgba(224, 46, 54, 0.7), 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.combat-callout.blue {
+  color: #5cd0ff;
+  text-shadow: 0 0 22px rgba(56, 182, 255, 0.85), 0 2px 12px rgba(0, 0, 0, 0.95);
 }
 
 /* Controls Hint */

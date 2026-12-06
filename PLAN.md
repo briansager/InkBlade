@@ -34,7 +34,7 @@
 - **3D Ink-Wash Sword Trails**: Ribbon/mesh blade trails driven by custom GLSL shaders (sumi-e brush ink streaks with crimson/gold edge highlights).
 - **Procedural Web Audio SFX**: Synthesized steel clashes, wind whooshes, rain ambience, footsteps on wet stone, and heavy posture-break resonance using Web Audio API.
 
-### M3: Boss AI, Blue/Red Flash Tells, Ghoststep Parry & Weapon Switching
+### M3: Boss AI, Blue/Red Flash Tells, Ghoststep Parry & Weapon Switching ✅ Complete
 - **Boss State Machine**: Spacing, circling, multi-hit combos, gap-closers, and punish windows.
 - **Blue/Red Flash Tells**:
   - **Blue Flash** (deflectable/parryable heavy strikes) with crisp visual/audio glint.

@@ -7,6 +7,8 @@ export class InputManager {
     this.dodgeBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
+    this.weaponSwitchBuffer = 0;
+    this._wheelCooldown = 0;
 
     // Guard / Deflect tracking
     this.guardHeld = false;
@@ -19,6 +21,7 @@ export class InputManager {
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
     this._onMouseDown = this._onMouseDown.bind(this);
+    this._onWheel = this._onWheel.bind(this);
     this._onContextMenu = this._onContextMenu.bind(this);
     this._onBlur = this._onBlur.bind(this);
 
@@ -28,6 +31,7 @@ export class InputManager {
 
     const pointerTarget = this.canvas || window;
     pointerTarget.addEventListener('mousedown', this._onMouseDown);
+    pointerTarget.addEventListener('wheel', this._onWheel, { passive: true });
     pointerTarget.addEventListener('contextmenu', this._onContextMenu);
   }
 
@@ -45,6 +49,11 @@ export class InputManager {
 
     if (code === 'KeyK' && !event.repeat) {
       this.heavyBuffer = 0.22;
+    }
+
+    if ((code === 'KeyQ' || code === 'Tab') && !event.repeat) {
+      if (code === 'Tab') event.preventDefault();
+      this.weaponSwitchBuffer = 0.22;
     }
 
     if ((code === 'KeyL' || code === 'KeyF') && !event.repeat) {
@@ -87,6 +96,13 @@ export class InputManager {
     }
   }
 
+  _onWheel(event) {
+    if (Math.abs(event.deltaY) > 4 && this._wheelCooldown <= 0) {
+      this.weaponSwitchBuffer = 0.22;
+      this._wheelCooldown = 0.22;
+    }
+  }
+
   _onContextMenu(event) {
     event.preventDefault();
   }
@@ -96,6 +112,7 @@ export class InputManager {
     this.dodgeBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
+    this.weaponSwitchBuffer = 0;
     this.guardHeld = false;
     this.guardHoldTime = 0;
   }
@@ -150,10 +167,24 @@ export class InputManager {
     return false;
   }
 
+  consumeWeaponSwitch() {
+    if (this.weaponSwitchBuffer > 0) {
+      this.weaponSwitchBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+
   update(dt) {
     if (this.dodgeBuffer > 0) this.dodgeBuffer = Math.max(0, this.dodgeBuffer - dt);
     if (this.lightBuffer > 0) this.lightBuffer = Math.max(0, this.lightBuffer - dt);
     if (this.heavyBuffer > 0) this.heavyBuffer = Math.max(0, this.heavyBuffer - dt);
+    if (this.weaponSwitchBuffer > 0) {
+      this.weaponSwitchBuffer = Math.max(0, this.weaponSwitchBuffer - dt);
+    }
+    if (this._wheelCooldown > 0) {
+      this._wheelCooldown = Math.max(0, this._wheelCooldown - dt);
+    }
 
     if (this.guardHeld) {
       this.guardHoldTime += dt;
@@ -166,6 +197,7 @@ export class InputManager {
     window.removeEventListener('blur', this._onBlur);
     const pointerTarget = this.canvas || window;
     pointerTarget.removeEventListener('mousedown', this._onMouseDown);
+    pointerTarget.removeEventListener('wheel', this._onWheel);
     pointerTarget.removeEventListener('contextmenu', this._onContextMenu);
   }
 }

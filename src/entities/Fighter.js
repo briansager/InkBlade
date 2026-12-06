@@ -4,12 +4,13 @@ const PALETTES = {
   player: {
     robe: 0x161820,
     robeDark: 0x0d0f14,
-    accent: 0xb8242a, // Crimson sash & lining
+    accent: 0xb8242a,
     accentEmissive: 0x3b090c,
     trim: 0xc9b99b,
     hat: 0x2a2621,
     blade: 0xd6dde6,
     guard: 0x8e2428,
+    odachiGuard: 0xc99c42,
     iframeGlow: 0xd9383f,
     staggerColor: 0xe6353d,
     scale: 1.0,
@@ -20,7 +21,7 @@ const PALETTES = {
   boss: {
     robe: 0x111319,
     robeDark: 0x090a0e,
-    accent: 0xcfa349, // Imperial antique gold
+    accent: 0xcfa349,
     accentEmissive: 0x3d2c0b,
     trim: 0x8c7340,
     hat: 0x1c1a17,
@@ -29,9 +30,9 @@ const PALETTES = {
     iframeGlow: 0xe6b85c,
     staggerColor: 0xffb845,
     scale: 1.14,
-    bladeLength: 1.48,
-    maxHp: 240,
-    maxPosture: 120,
+    bladeLength: 1.5,
+    maxHp: 280,
+    maxPosture: 130,
   },
 };
 
@@ -50,6 +51,9 @@ export class Fighter {
     this.root.position.copy(position);
     this.root.scale.setScalar(this.palette.scale);
     this.spawnPosition = position.clone();
+
+    // Weapon state (Player toggles between 'twinBlades' and 'odachi')
+    this.weaponType = role === 'player' ? 'twinBlades' : 'bossBlade';
 
     // Combat stats (HP & Sha-Chi Posture)
     this.maxHp = this.palette.maxHp;
@@ -75,8 +79,8 @@ export class Fighter {
     // Physics & locomotion state
     this.velocity = new THREE.Vector3();
     this.facingYaw = 0;
-    this.walkSpeed = role === 'player' ? 5.2 : 4.4;
-    this.sprintSpeed = role === 'player' ? 8.6 : 7.2;
+    this.walkSpeed = role === 'player' ? 5.3 : 4.5;
+    this.sprintSpeed = role === 'player' ? 8.8 : 7.5;
     this.radius = role === 'player' ? 0.55 : 0.65;
 
     // Dodge roll & invulnerability state
@@ -85,7 +89,7 @@ export class Fighter {
     this.dodgeDuration = 0.44;
     this.iframeDuration = 0.34;
     this.dodgeCooldown = 0;
-    this.dodgeSpeed = 12.8;
+    this.dodgeSpeed = 13.0;
     this.dodgeDir = new THREE.Vector3(0, 0, 1);
 
     // Animation state
@@ -116,6 +120,49 @@ export class Fighter {
     this.dodgeCooldown = 0;
     this.velocity.set(0, 0, 0);
     this.facingYaw = this.role === 'player' ? Math.PI : 0;
+    if (this.role === 'player') {
+      this.setWeapon('twinBlades');
+    }
+  }
+
+  _buildBladeMesh({ length, width = 0.052, hiltLength = 0.3, guardColor, robeDarkMat }) {
+    const group = new THREE.Group();
+
+    const hilt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.025, hiltLength, 8),
+      robeDarkMat
+    );
+    hilt.position.y = -hiltLength * 0.25;
+    group.add(hilt);
+
+    const guardMat = new THREE.MeshStandardMaterial({
+      color: guardColor,
+      roughness: 0.32,
+      metalness: 0.78,
+    });
+    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.024, 10), guardMat);
+    tsuba.position.y = hiltLength * 0.28;
+    group.add(tsuba);
+
+    const bladeStart = hiltLength * 0.28 + 0.02;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, length, width), this.bladeMat);
+    blade.position.y = bladeStart + length * 0.5;
+    blade.castShadow = true;
+    group.add(blade);
+
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(width * 0.55, 0.16, 4), this.bladeMat);
+    tip.position.y = bladeStart + length + 0.08;
+    group.add(tip);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, bladeStart + 0.04, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, bladeStart + length + 0.14, 0);
+    group.add(tipAnchor);
+
+    return { group, baseAnchor, tipAnchor };
   }
 
   _buildRig() {
@@ -157,12 +204,6 @@ export class Fighter {
       metalness: 0.92,
       emissive: 0x1a222d,
       emissiveIntensity: 0.18,
-    });
-
-    const guardMat = new THREE.MeshStandardMaterial({
-      color: p.guard,
-      roughness: 0.32,
-      metalness: 0.75,
     });
 
     this._iframeMaterials.push(robeMat, robeDarkMat);
@@ -303,46 +344,71 @@ export class Fighter {
     this.rightArm = this._createArm(1, robeMat, robeDarkMat);
     this.torso.add(this.leftArm.shoulder, this.rightArm.shoulder);
 
-    // Held Katana / Wuxia Blade
-    const bladeGroup = new THREE.Group();
-    bladeGroup.position.set(0, -0.34, 0.05);
-    bladeGroup.rotation.x = Math.PI * 0.44;
+    // Weapon Mounts
+    this.weapon = new THREE.Group();
+    this.weapon.position.set(0, -0.34, 0.05);
+    this.weapon.rotation.x = Math.PI * 0.44;
+    this.rightArm.forearm.add(this.weapon);
 
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.3, 8), robeDarkMat);
-    hilt.position.y = -0.06;
-    bladeGroup.add(hilt);
+    this.offhandWeapon = new THREE.Group();
+    this.offhandWeapon.position.set(0, -0.34, 0.05);
+    this.offhandWeapon.rotation.x = Math.PI * 0.44;
+    this.leftArm.forearm.add(this.offhandWeapon);
 
-    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.022, 10), guardMat);
-    tsuba.position.y = 0.1;
-    bladeGroup.add(tsuba);
+    if (this.role === 'player') {
+      // 1. Twin Ink Blades (Right + Left short blades)
+      this.twinRight = this._buildBladeMesh({
+        length: 0.86,
+        width: 0.044,
+        hiltLength: 0.24,
+        guardColor: p.guard,
+        robeDarkMat,
+      });
+      this.weapon.add(this.twinRight.group);
 
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, p.bladeLength, 0.052), this.bladeMat);
-    blade.position.y = 0.11 + p.bladeLength * 0.5;
-    blade.castShadow = true;
-    bladeGroup.add(blade);
+      this.twinLeft = this._buildBladeMesh({
+        length: 0.82,
+        width: 0.042,
+        hiltLength: 0.24,
+        guardColor: p.guard,
+        robeDarkMat,
+      });
+      this.offhandWeapon.add(this.twinLeft.group);
 
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16, 4), this.bladeMat);
-    tip.position.y = 0.11 + p.bladeLength + 0.08;
-    bladeGroup.add(tip);
+      // 2. Heavy Odachi (Long two-handed greatsword)
+      this.odachi = this._buildBladeMesh({
+        length: 1.72,
+        width: 0.068,
+        hiltLength: 0.44,
+        guardColor: p.odachiGuard,
+        robeDarkMat,
+      });
+      this.odachi.group.visible = false;
+      this.weapon.add(this.odachi.group);
 
-    // World-space anchors for 3D sword ribbon trail
-    this.bladeBaseAnchor = new THREE.Object3D();
-    this.bladeBaseAnchor.position.set(0, 0.14, 0);
-    bladeGroup.add(this.bladeBaseAnchor);
-
-    this.bladeTipAnchor = new THREE.Object3D();
-    this.bladeTipAnchor.position.set(0, 0.11 + p.bladeLength + 0.14, 0);
-    bladeGroup.add(this.bladeTipAnchor);
-
-    this.rightArm.forearm.add(bladeGroup);
-    this.weapon = bladeGroup;
+      this.setWeapon('twinBlades');
+    } else {
+      // Boss Imperial Nodachi
+      this.bossBlade = this._buildBladeMesh({
+        length: p.bladeLength,
+        width: 0.058,
+        hiltLength: 0.36,
+        guardColor: p.guard,
+        robeDarkMat,
+      });
+      this.weapon.add(this.bossBlade.group);
+      this.bladeBaseAnchor = this.bossBlade.baseAnchor;
+      this.bladeTipAnchor = this.bossBlade.tipAnchor;
+      this.offhandBaseAnchor = null;
+      this.offhandTipAnchor = null;
+    }
 
     // Legs
     this.leftLeg = this._createLeg(-1, robeDarkMat, robeMat);
     this.rightLeg = this._createLeg(1, robeDarkMat, robeMat);
     this.pelvis.add(this.leftLeg.hip, this.rightLeg.hip);
 
-    // Ground ring (reused for dodge i-frames & stagger indicator)
+    // Status ground ring (dodge i-frames & stagger indicator)
     const ringGeo = new THREE.RingGeometry(0.55, 0.82, 32);
     this._statusRingMat = new THREE.MeshBasicMaterial({
       color: p.iframeGlow,
@@ -370,6 +436,35 @@ export class Fighter {
     this._staggerCrest.position.set(0, 1.35, 0.25);
     this._staggerCrest.visible = false;
     this.root.add(this._staggerCrest);
+  }
+
+  setWeapon(weaponKey) {
+    if (this.role !== 'player') return this.weaponType;
+
+    this.weaponType = weaponKey === 'odachi' ? 'odachi' : 'twinBlades';
+    const isTwin = this.weaponType === 'twinBlades';
+
+    this.twinRight.group.visible = isTwin;
+    this.twinLeft.group.visible = isTwin;
+    this.odachi.group.visible = !isTwin;
+
+    if (isTwin) {
+      this.bladeBaseAnchor = this.twinRight.baseAnchor;
+      this.bladeTipAnchor = this.twinRight.tipAnchor;
+      this.offhandBaseAnchor = this.twinLeft.baseAnchor;
+      this.offhandTipAnchor = this.twinLeft.tipAnchor;
+    } else {
+      this.bladeBaseAnchor = this.odachi.baseAnchor;
+      this.bladeTipAnchor = this.odachi.tipAnchor;
+      this.offhandBaseAnchor = null;
+      this.offhandTipAnchor = null;
+    }
+
+    return this.weaponType;
+  }
+
+  toggleWeapon() {
+    return this.setWeapon(this.weaponType === 'twinBlades' ? 'odachi' : 'twinBlades');
   }
 
   _createArm(side, upperMat, lowerMat) {
@@ -428,10 +523,6 @@ export class Fighter {
     );
   }
 
-  get isBusy() {
-    return this.isDodging || this.isStaggered || this.hitstunTimer > 0 || this.attack !== null || this.isDead;
-  }
-
   getBladeBaseWorld(target = new THREE.Vector3()) {
     this.root.updateMatrixWorld(true);
     return this.bladeBaseAnchor.getWorldPosition(target);
@@ -440,6 +531,22 @@ export class Fighter {
   getBladeTipWorld(target = new THREE.Vector3()) {
     this.root.updateMatrixWorld(true);
     return this.bladeTipAnchor.getWorldPosition(target);
+  }
+
+  hasOffhandBlade() {
+    return Boolean(this.offhandBaseAnchor && this.offhandTipAnchor);
+  }
+
+  getOffhandBladeBaseWorld(target = new THREE.Vector3()) {
+    if (!this.offhandBaseAnchor) return target.copy(this.root.position);
+    this.root.updateMatrixWorld(true);
+    return this.offhandBaseAnchor.getWorldPosition(target);
+  }
+
+  getOffhandBladeTipWorld(target = new THREE.Vector3()) {
+    if (!this.offhandTipAnchor) return target.copy(this.root.position);
+    this.root.updateMatrixWorld(true);
+    return this.offhandTipAnchor.getWorldPosition(target);
   }
 
   getCenterWorld(target = new THREE.Vector3()) {
@@ -451,7 +558,6 @@ export class Fighter {
       return false;
     }
 
-    // Allow dodge-canceling attack recovery for snappy action feel
     if (this.attack && this.attack.phase !== 'recovery') {
       return false;
     }
@@ -492,7 +598,6 @@ export class Fighter {
     if (this.hitstunTimer > 0) this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
 
-    // Stagger timer
     if (this.isStaggered) {
       this.staggerTimer -= dt;
       if (this.staggerTimer <= 0) {
@@ -500,7 +605,6 @@ export class Fighter {
         this.posture = this.maxPosture * 0.6;
       }
     } else if (!this.isDead) {
-      // Sha-Chi posture regeneration when not guarding/attacking
       if (this.postureRegenDelay > 0) {
         this.postureRegenDelay = Math.max(0, this.postureRegenDelay - dt);
       } else if (!this.isGuarding && !this.attack && this.posture < this.maxPosture) {
@@ -508,7 +612,6 @@ export class Fighter {
       }
     }
 
-    // Movement / Lunge / Dodge physics
     if (this.isDead || this.isStaggered) {
       this.velocity.lerp(new THREE.Vector3(), 1 - Math.exp(-12 * dt));
       this.root.position.addScaledVector(this.velocity, dt);
@@ -524,10 +627,9 @@ export class Fighter {
 
       if (this.dodgeTimer >= this.dodgeDuration) {
         this.isDodging = false;
-        this.dodgeCooldown = 0.18;
+        this.dodgeCooldown = 0.16;
       }
     } else if (this.attack) {
-      // Forward lunge root-motion during late windup and active frames
       const atk = this.attack;
       let lunge = 0;
       if (atk.phase === 'windup' && atk.timer > atk.windup * 0.55) {
@@ -557,7 +659,7 @@ export class Fighter {
     }
 
     if (lockTarget) {
-      this.faceTarget(lockTarget, dt, this.role === 'player' ? 12 : 6.5);
+      this.faceTarget(lockTarget, dt, this.role === 'player' ? 12 : 7.5);
     }
 
     this.root.rotation.y = this.facingYaw;
@@ -579,11 +681,11 @@ export class Fighter {
     const breathSlow = Math.sin(this.animTime * 1.2);
     const lerpT = 1 - Math.exp(-16 * dt);
 
-    // Reset blade glint
+    // Reset blade glint & offhand rotation
     this.bladeMat.emissive.setHex(0x1a222d);
     this.bladeMat.emissiveIntensity = 0.18;
+    this.offhandWeapon.rotation.set(Math.PI * 0.44, 0, 0);
 
-    // 1. Dead pose
     if (this.isDead) {
       this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.78, lerpT);
       this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 1.38, lerpT);
@@ -591,7 +693,6 @@ export class Fighter {
       return;
     }
 
-    // 2. Staggered kneel animation
     if (this.isStaggered) {
       this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.38, lerpT);
       this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 0.12, lerpT);
@@ -610,7 +711,6 @@ export class Fighter {
       return;
     }
 
-    // 3. Dodge roll
     if (this.isDodging) {
       const p = Math.min(1, this.dodgeTimer / this.dodgeDuration);
       this.body.position.y = Math.sin(p * Math.PI) * 0.16;
@@ -625,12 +725,10 @@ export class Fighter {
       return;
     }
 
-    // Reset body roll & kneel height
     this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 0, lerpT);
     this.body.rotation.y = THREE.MathUtils.lerp(this.body.rotation.y, 0, lerpT);
     this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, 0, lerpT);
 
-    // 4. Hitstun recoil
     if (this.hitstunTimer > 0) {
       this.torso.rotation.set(-0.35, 0.22, -0.14);
       this.rightArm.shoulder.rotation.set(-0.2, 0, -0.45);
@@ -638,13 +736,12 @@ export class Fighter {
       return;
     }
 
-    // 5. Active Attack Swing Poses
     if (this.attack) {
       this._animateAttackPose(this.attack);
       return;
     }
 
-    // 6. Locomotion + Guard / Ready Stance
+    // Locomotion + Guard / Weapon Stance
     if (speed > 0.15) {
       this.gaitPhase += dt * (6.2 + speed * 1.15);
     }
@@ -653,7 +750,7 @@ export class Fighter {
     const oppStride = Math.sin(this.gaitPhase + Math.PI) * moveFactor;
     const bounce = Math.abs(Math.cos(this.gaitPhase)) * 0.055 * moveFactor;
 
-    this.pelvis.position.y = (this.isGuarding ? 0.90 : 0.96) + breath * 0.014 + bounce;
+    this.pelvis.position.y = (this.isGuarding ? 0.9 : 0.96) + breath * 0.014 + bounce;
 
     const forwardLean =
       0.06 + (this.localMoveZ / this.sprintSpeed) * (0.18 + sprintFactor * 0.16);
@@ -676,24 +773,32 @@ export class Fighter {
     this.rightLeg.shin.rotation.x = Math.max(0, -oppStride) * 0.65 + (this.isGuarding ? 0.24 : 0.08);
 
     if (this.isGuarding) {
-      // Defensive katana guard held diagonally across chest
       this.rightArm.shoulder.rotation.set(-1.05, 0.35, 0.55);
       this.rightArm.forearm.rotation.set(-0.95, 0, 0.4);
       this.weapon.rotation.set(Math.PI * 0.18, 0, 0.62);
 
       this.leftArm.shoulder.rotation.set(-0.95, -0.3, -0.35);
       this.leftArm.forearm.rotation.set(-1.1, 0, 0);
+      this.offhandWeapon.rotation.set(Math.PI * 0.22, 0, -0.58);
+    } else if (this.weaponType === 'odachi') {
+      // Heavy two-handed Odachi shoulder/low-guard carry
+      this.rightArm.shoulder.rotation.set(-0.62 + oppStride * 0.2 + breath * 0.03, 0.22, -0.12);
+      this.rightArm.forearm.rotation.set(-0.78 + breath * 0.03, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.32, 0, 0.16);
+
+      this.leftArm.shoulder.rotation.set(-0.68 + stride * 0.18, -0.45, 0.32);
+      this.leftArm.forearm.rotation.set(-0.92, 0, 0);
     } else {
-      // Martial-arts ready stance
-      this.rightArm.shoulder.rotation.set(-0.35 + oppStride * 0.28 + breath * 0.03, 0, -0.18);
+      // Agile Twin Blades / Boss stance
+      this.rightArm.shoulder.rotation.set(-0.35 + oppStride * 0.28 + breath * 0.03, 0, -0.2);
       this.rightArm.forearm.rotation.set(-0.52 + breath * 0.03, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
 
-      this.leftArm.shoulder.rotation.set(-0.22 + stride * 0.35 - breath * 0.03, 0, 0.22);
-      this.leftArm.forearm.rotation.set(-0.68, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.32 + stride * 0.32 - breath * 0.03, 0, 0.24);
+      this.leftArm.forearm.rotation.set(-0.62, 0, 0);
+      this.offhandWeapon.rotation.set(Math.PI * 0.46, 0, 0);
     }
 
-    // Wind & motion sway on cloak panels & boss ribbons
     const wind = 0.18 + Math.sin(this.animTime * 3.1) * 0.06 + speed * 0.045;
     this.cloakPanels[0].rotation.x = wind;
     if (this.cloakPanels[1]) {
@@ -711,59 +816,90 @@ export class Fighter {
   }
 
   _animateAttackPose(atk) {
-    // Normalized phase progress 0..1
     let swing = 0;
     if (atk.phase === 'windup') {
       const p = atk.timer / Math.max(0.01, atk.windup);
       swing = -0.5 * Math.sin(p * Math.PI * 0.5);
-      // Telegraph blade glint during windup
-      const glintColor = this.role === 'boss' ? 0xffc857 : 0xe8484f;
-      this.bladeMat.emissive.setHex(glintColor);
-      this.bladeMat.emissiveIntensity = 0.35 + p * 0.85;
+
+      // Blue Flash / Red Flash / Standard blade windup glint
+      if (atk.flashType === 'blue') {
+        this.bladeMat.emissive.setHex(0x38b6ff);
+        this.bladeMat.emissiveIntensity = 1.1 + p * 1.4;
+      } else if (atk.flashType === 'red') {
+        this.bladeMat.emissive.setHex(0xff222c);
+        this.bladeMat.emissiveIntensity = 1.2 + p * 1.5;
+      } else {
+        const glintColor = this.role === 'boss' ? 0xffc857 : 0xe8484f;
+        this.bladeMat.emissive.setHex(glintColor);
+        this.bladeMat.emissiveIntensity = 0.35 + p * 0.85;
+      }
     } else if (atk.phase === 'active') {
       const p = (atk.timer - atk.windup) / Math.max(0.01, atk.activeEnd - atk.windup);
       swing = THREE.MathUtils.lerp(-0.5, 1.0, Math.min(1, p * 1.15));
+      if (atk.flashType === 'blue') {
+        this.bladeMat.emissive.setHex(0x38b6ff);
+        this.bladeMat.emissiveIntensity = 1.5;
+      } else if (atk.flashType === 'red') {
+        this.bladeMat.emissive.setHex(0xff222c);
+        this.bladeMat.emissiveIntensity = 1.6;
+      }
     } else {
       const p = (atk.timer - atk.activeEnd) / Math.max(0.01, atk.duration - atk.activeEnd);
       swing = THREE.MathUtils.lerp(1.0, 0.35, p);
     }
 
-    // Grounded lunge stance for legs
-    this.pelvis.position.y = 0.90;
+    const t = (swing + 0.5) / 1.5;
+
+    this.pelvis.position.y = 0.9;
     this.leftLeg.hip.rotation.x = -0.35;
     this.leftLeg.shin.rotation.x = 0.42;
     this.rightLeg.hip.rotation.x = 0.32;
     this.rightLeg.shin.rotation.x = 0.22;
 
     if (atk.style === 'slashRightToLeft') {
-      this.torso.rotation.set(0.22, THREE.MathUtils.lerp(-0.85, 0.95, (swing + 0.5) / 1.5), 0);
-      this.rightArm.shoulder.rotation.set(-1.35, THREE.MathUtils.lerp(-1.1, 1.25, (swing + 0.5) / 1.5), -0.55);
+      this.torso.rotation.set(0.22, THREE.MathUtils.lerp(-0.85, 0.95, t), 0);
+      this.rightArm.shoulder.rotation.set(-1.35, THREE.MathUtils.lerp(-1.1, 1.25, t), -0.55);
       this.rightArm.forearm.rotation.set(-0.25, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.48, 0, -0.35);
       this.leftArm.shoulder.rotation.set(-0.4, 0, 0.5);
     } else if (atk.style === 'slashLeftToRight') {
-      this.torso.rotation.set(0.22, THREE.MathUtils.lerp(0.9, -0.85, (swing + 0.5) / 1.5), 0);
-      this.rightArm.shoulder.rotation.set(-1.25, THREE.MathUtils.lerp(1.2, -1.05, (swing + 0.5) / 1.5), 0.35);
+      this.torso.rotation.set(0.22, THREE.MathUtils.lerp(0.9, -0.85, t), 0);
+      this.rightArm.shoulder.rotation.set(-1.25, THREE.MathUtils.lerp(1.2, -1.05, t), 0.35);
       this.rightArm.forearm.rotation.set(-0.25, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.48, 0, 0.45);
-      this.leftArm.shoulder.rotation.set(-0.3, 0, 0.55);
-    } else if (atk.style === 'spinFinisher') {
-      const t = Math.max(0, (swing + 0.5) / 1.5);
-      this.body.rotation.y = t * Math.PI * 2;
-      this.torso.rotation.set(0.32, 0.3, 0);
+      this.leftArm.shoulder.rotation.set(-1.2, THREE.MathUtils.lerp(-0.9, 1.1, t), 0.45);
+      this.leftArm.forearm.rotation.set(-0.25, 0, 0);
+    } else if (atk.style === 'twinCross') {
+      // Simultaneous X-slash with both Twin Blades
+      this.torso.rotation.set(0.32, 0, 0);
+      this.rightArm.shoulder.rotation.set(-1.35, THREE.MathUtils.lerp(0.9, -1.1, t), -0.35);
+      this.rightArm.forearm.rotation.set(-0.2, 0, 0);
+      this.leftArm.shoulder.rotation.set(-1.35, THREE.MathUtils.lerp(-0.9, 1.1, t), 0.35);
+      this.leftArm.forearm.rotation.set(-0.2, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.48, 0, 0.25);
+      this.offhandWeapon.rotation.set(Math.PI * 0.48, 0, -0.25);
+    } else if (atk.style === 'spinFinisher' || atk.style === 'blueBrutal') {
+      this.body.rotation.y = Math.max(0, t) * Math.PI * 2;
+      this.torso.rotation.set(0.34, 0.3, 0);
       this.rightArm.shoulder.rotation.set(-1.45, 0.4, -0.95);
       this.rightArm.forearm.rotation.set(-0.15, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.5, 0, -0.2);
-      this.leftArm.shoulder.rotation.set(-0.6, 0, 0.7);
-    } else if (atk.style === 'heavyCleave') {
-      const t = (swing + 0.5) / 1.5;
-      this.torso.rotation.set(THREE.MathUtils.lerp(-0.28, 0.48, t), 0.12, 0);
-      this.rightArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.75, -0.35, t), 0.1, -0.15);
+      this.leftArm.shoulder.rotation.set(-1.35, -0.4, 0.95);
+      this.leftArm.forearm.rotation.set(-0.15, 0, 0);
+    } else if (atk.style === 'heavyCleave' || atk.style === 'redKiller') {
+      this.torso.rotation.set(THREE.MathUtils.lerp(-0.34, 0.52, t), 0.12, 0);
+      this.rightArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.85, -0.32, t), 0.1, -0.15);
       this.rightArm.forearm.rotation.set(THREE.MathUtils.lerp(-0.55, -0.15, t), 0, 0);
       this.weapon.rotation.set(Math.PI * 0.46, 0, 0);
-      this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.45, -0.35, t), -0.2, 0.15);
+      this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.55, -0.32, t), -0.2, 0.15);
+    } else if (atk.style === 'switchStrike') {
+      // Crisp fluid draw-slash during mid-combo weapon swap
+      this.torso.rotation.set(0.28, THREE.MathUtils.lerp(-1.05, 1.05, t), 0);
+      this.rightArm.shoulder.rotation.set(-1.4, THREE.MathUtils.lerp(-1.2, 1.35, t), -0.4);
+      this.rightArm.forearm.rotation.set(-0.18, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.5, 0, -0.2);
+      this.leftArm.shoulder.rotation.set(-1.1, THREE.MathUtils.lerp(0.8, -0.8, t), 0.5);
     } else if (atk.style === 'execution') {
-      const t = (swing + 0.5) / 1.5;
       this.torso.rotation.set(0.38, THREE.MathUtils.lerp(-0.6, 0.9, t), 0);
       this.rightArm.shoulder.rotation.set(-1.48, THREE.MathUtils.lerp(-0.4, 1.35, t), -0.3);
       this.rightArm.forearm.rotation.set(-0.1, 0, 0);
@@ -780,8 +916,30 @@ export class Fighter {
         mat.emissive.setHex(0xd93036);
         mat.emissiveIntensity = 0.9;
       }
+    } else if (this.attack && this.attack.phase === 'windup' && this.attack.flashType === 'blue') {
+      const pulse = 0.6 + 0.4 * Math.sin(this.animTime * 28);
+      for (const mat of this._iframeMaterials) {
+        mat.emissive.setHex(0x38b6ff);
+        mat.emissiveIntensity = 0.35 * pulse;
+      }
+      this._statusRingMat.color.setHex(0x38b6ff);
+      this._statusRingMat.opacity = 0.65 * pulse;
+      this._statusRing.scale.setScalar(1.35 + pulse * 0.2);
+      this._staggerCrest.visible = false;
+      return;
+    } else if (this.attack && this.attack.phase === 'windup' && this.attack.flashType === 'red') {
+      const pulse = 0.6 + 0.4 * Math.sin(this.animTime * 24);
+      for (const mat of this._iframeMaterials) {
+        mat.emissive.setHex(0xff222c);
+        mat.emissiveIntensity = 0.4 * pulse;
+      }
+      this._statusRingMat.color.setHex(0xff222c);
+      this._statusRingMat.opacity = 0.72 * pulse;
+      this._statusRing.scale.setScalar(1.4 + pulse * 0.25);
+      this._staggerCrest.visible = false;
+      return;
     } else if (this.isInvulnerable && this.isDodging) {
-      const p = this.dodgeTimer / this.iframeDuration;
+      const p = this.dodgeTimer / this.dodgeDuration;
       const pulse = Math.sin(p * Math.PI);
       for (const mat of this._iframeMaterials) {
         mat.emissive.setHex(this.palette.iframeGlow);

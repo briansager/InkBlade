@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="./assets/index-CKE2YWPY.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BliocGRb.css">
+    <script type="module" crossorigin src="./assets/index-keE4LsLa.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-De1RdkX3.css">
   </head>
   <body>
     <canvas id="game-canvas" aria-label="InkBlade 3D Arena"></canvas>
@@ -31,6 +31,10 @@
     <div id="player-hud" class="hud-panel player-hud">
       <div class="hud-header">
         <span class="hud-title">INKBLADE</span>
+        <div class="weapon-badge" id="weapon-badge">
+          <span class="weapon-key">Q</span>
+          <span id="weapon-name" class="weapon-name">TWIN BLADES</span>
+        </div>
         <span id="player-status" class="hud-status">SHA-CHI</span>
       </div>
       <div class="bar-track hp-track">
@@ -52,10 +56,11 @@
     <!-- Bottom-Left Control Hint -->
     <div id="controls-hint" class="controls-hint">
       <span>WASD</span> Move &middot;
-      <span>J / LMB</span> Light Combo &middot;
+      <span>J / LMB</span> Light &middot;
       <span>K / RMB</span> Heavy &middot;
-      <span>L / F</span> Guard / Deflect &middot;
+      <span>L / F</span> Guard / Ghoststep &middot;
       <span>Space</span> Dodge &middot;
+      <span>Q</span> Switch Weapon &middot;
       <span>R</span> Reset &middot;
       <span>M</span> Mute &middot;
       <span>P</span> Stats
