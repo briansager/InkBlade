@@ -155,6 +155,222 @@ const ATTACKS = {
     flashType: null,
   },
 
+  // === PLAYER: CRIMSON LOTUS SPEAR (Long-reach thrusts & wide sweeps) ===
+  spear1: {
+    name: 'spear1',
+    style: 'execution',
+    windup: 0.13,
+    activeEnd: 0.25,
+    duration: 0.44,
+    hpDamage: 18,
+    postureDamage: 24,
+    range: 3.95,
+    lungeSpeed: 7.0,
+    hitstop: 0.045,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  spear2: {
+    name: 'spear2',
+    style: 'slashLeftToRight',
+    windup: 0.14,
+    activeEnd: 0.27,
+    duration: 0.46,
+    hpDamage: 20,
+    postureDamage: 28,
+    range: 4.05,
+    lungeSpeed: 6.4,
+    hitstop: 0.05,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  spear3: {
+    name: 'spear3',
+    style: 'spinFinisher',
+    windup: 0.17,
+    activeEnd: 0.32,
+    duration: 0.56,
+    hpDamage: 27,
+    postureDamage: 38,
+    range: 4.2,
+    lungeSpeed: 8.4,
+    hitstop: 0.07,
+    trauma: 0.4,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  spearHeavy: {
+    name: 'spearHeavy',
+    style: 'execution',
+    windup: 0.26,
+    activeEnd: 0.4,
+    duration: 0.68,
+    hpDamage: 33,
+    postureDamage: 52,
+    range: 4.45,
+    lungeSpeed: 10.5,
+    hitstop: 0.085,
+    trauma: 0.5,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+  },
+
+  // === PLAYER: MOUNTAIN IRON STAFF (Heavy blunt + radial shockwave finisher) ===
+  staff1: {
+    name: 'staff1',
+    style: 'slashRightToLeft',
+    windup: 0.17,
+    activeEnd: 0.31,
+    duration: 0.52,
+    hpDamage: 20,
+    postureDamage: 34,
+    range: 3.45,
+    lungeSpeed: 5.6,
+    hitstop: 0.055,
+    trauma: 0.3,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  staff2: {
+    name: 'staff2',
+    style: 'slashLeftToRight',
+    windup: 0.16,
+    activeEnd: 0.3,
+    duration: 0.52,
+    hpDamage: 22,
+    postureDamage: 38,
+    range: 3.55,
+    lungeSpeed: 6.0,
+    hitstop: 0.06,
+    trauma: 0.34,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  staff3: {
+    name: 'staff3',
+    style: 'heavyCleave',
+    windup: 0.24,
+    activeEnd: 0.4,
+    duration: 0.68,
+    hpDamage: 30,
+    postureDamage: 54,
+    range: 4.15,
+    lungeSpeed: 7.0,
+    hitstop: 0.09,
+    trauma: 0.52,
+    isHeavy: true,
+    isExecution: false,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+  staffHeavy: {
+    name: 'staffHeavy',
+    style: 'heavyCleave',
+    windup: 0.3,
+    activeEnd: 0.45,
+    duration: 0.74,
+    hpDamage: 34,
+    postureDamage: 66,
+    range: 4.35,
+    lungeSpeed: 7.4,
+    hitstop: 0.1,
+    trauma: 0.6,
+    isHeavy: true,
+    isExecution: false,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+
+  // === PLAYER: SHADOW TWIN SICKLES (Ultra-fast flanking 4-hit dual flurry) ===
+  sickle1: {
+    name: 'sickle1',
+    style: 'slashRightToLeft',
+    windup: 0.08,
+    activeEnd: 0.17,
+    duration: 0.31,
+    hpDamage: 12,
+    postureDamage: 17,
+    range: 2.65,
+    lungeSpeed: 6.8,
+    hitstop: 0.035,
+    trauma: 0.18,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  sickle2: {
+    name: 'sickle2',
+    style: 'slashLeftToRight',
+    windup: 0.08,
+    activeEnd: 0.17,
+    duration: 0.31,
+    hpDamage: 13,
+    postureDamage: 18,
+    range: 2.7,
+    lungeSpeed: 7.2,
+    hitstop: 0.035,
+    trauma: 0.2,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  sickle3: {
+    name: 'sickle3',
+    style: 'twinCross',
+    windup: 0.09,
+    activeEnd: 0.2,
+    duration: 0.36,
+    hpDamage: 17,
+    postureDamage: 24,
+    range: 2.85,
+    lungeSpeed: 7.8,
+    hitstop: 0.045,
+    trauma: 0.26,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  sickle4: {
+    name: 'sickle4',
+    style: 'spinFinisher',
+    windup: 0.12,
+    activeEnd: 0.25,
+    duration: 0.45,
+    hpDamage: 24,
+    postureDamage: 32,
+    range: 3.0,
+    lungeSpeed: 8.8,
+    hitstop: 0.06,
+    trauma: 0.36,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  sickleHeavy: {
+    name: 'sickleHeavy',
+    style: 'twinCross',
+    windup: 0.19,
+    activeEnd: 0.32,
+    duration: 0.54,
+    hpDamage: 25,
+    postureDamage: 42,
+    range: 3.1,
+    lungeSpeed: 9.0,
+    hitstop: 0.07,
+    trauma: 0.42,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+  },
+
   // === PLAYER: SWITCH-STRIKE & EXECUTION ===
   switchStrike: {
     name: 'switchStrike',
@@ -754,6 +970,7 @@ export class CombatSystem {
   constructor({
     player,
     boss,
+    inventory = null,
     audio,
     impactVfx,
     camera,
@@ -766,6 +983,7 @@ export class CombatSystem {
   }) {
     this.player = player;
     this.boss = boss;
+    this.inventory = inventory;
     this.audio = audio;
     this.impactVfx = impactVfx;
     this.camera = camera;
@@ -983,7 +1201,7 @@ export class CombatSystem {
       }
     }
 
-    // Weapon Switch / Mid-Combo Switch-Strike
+    // Weapon Switch / Mid-Combo Switch-Strike (toggles Primary <-> Secondary Inventory slots)
     if (input.consumeWeaponSwitch()) {
       const midCombo = Boolean(
         p.attack &&
@@ -991,15 +1209,26 @@ export class CombatSystem {
           (p.attack.phase === 'active' || p.attack.phase === 'recovery')
       );
 
-      const newWeapon = p.toggleWeapon();
+      const newWeapon = this.inventory
+        ? this.inventory.toggleActiveSlot()
+        : p.weaponType === 'twinBlades'
+          ? 'odachi'
+          : 'twinBlades';
+      const upgLvl = this.inventory ? this.inventory.getUpgradeLevel(newWeapon) : 0;
+      p.setWeapon(newWeapon, upgLvl);
+
       this.audio.playWeaponSwitch();
       if (this.onWeaponChange) {
         this.onWeaponChange(newWeapon);
       }
 
       if (midCombo) {
-        const recoverMult = p.classModifiers ? p.classModifiers.recoveryMult : 1.0;
-        p.posture = Math.min(p.maxPosture, p.posture + p.maxPosture * 0.25 * recoverMult);
+        const classRec = p.classModifiers ? p.classModifiers.recoveryMult : 1.0;
+        const sickleBonus = newWeapon === 'shadowSickles' ? 1.25 : 1.0;
+        p.posture = Math.min(
+          p.maxPosture,
+          p.posture + p.maxPosture * 0.25 * classRec * sickleBonus
+        );
         this.stats.switchStrikes += 1;
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
@@ -1041,19 +1270,24 @@ export class CombatSystem {
       return;
     }
 
-    const isTwin = p.weaponType === 'twinBlades';
+    const weaponPrefixMap = {
+      twinBlades: { prefix: 'twin', steps: 4, heavy: 'twinHeavy' },
+      odachi: { prefix: 'odachi', steps: 3, heavy: 'odachiHeavy' },
+      lotusSpear: { prefix: 'spear', steps: 3, heavy: 'spearHeavy' },
+      ironStaff: { prefix: 'staff', steps: 3, heavy: 'staffHeavy' },
+      shadowSickles: { prefix: 'sickle', steps: 4, heavy: 'sickleHeavy' },
+    };
+    const wInfo = weaponPrefixMap[p.weaponType] || weaponPrefixMap.twinBlades;
 
     if (wantsLight) {
-      const maxSteps = isTwin ? 4 : 3;
-      const nextStep = (this.playerComboStep % maxSteps) + 1;
+      const nextStep = (this.playerComboStep % wInfo.steps) + 1;
       this.playerComboStep = nextStep;
       this.comboResetTimer = 0.95;
-      const prefix = isTwin ? 'twin' : 'odachi';
-      this._startAttack(p, `${prefix}${nextStep}`);
+      this._startAttack(p, `${wInfo.prefix}${nextStep}`);
     } else if (wantsHeavy) {
       this.playerComboStep = 0;
       this.comboResetTimer = 0;
-      this._startAttack(p, isTwin ? 'twinHeavy' : 'odachiHeavy');
+      this._startAttack(p, wInfo.heavy);
     }
   }
 
@@ -1126,9 +1360,10 @@ export class CombatSystem {
     );
     defender.posture = Math.min(defender.maxPosture, defender.posture + 18);
 
-    // Heavy posture damage + expose Boss for counter-combo (scaled by Shadow Ronin passive)
+    // Heavy posture damage + expose Boss (scaled by Shadow Ronin + Twin Ink Blades passives)
     const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
-    attacker.posture = Math.max(0, attacker.posture - Math.round(48 * deflectMult));
+    const twinBonus = defender.weaponType === 'twinBlades' ? 1.2 : 1.0;
+    attacker.posture = Math.max(0, attacker.posture - Math.round(48 * deflectMult * twinBonus));
     attacker.postureRegenDelay = 2.6;
     attacker.hitstunTimer = 0.95;
 
@@ -1171,9 +1406,10 @@ export class CombatSystem {
     if (defender.isInvulnerable && !atk.isExecution) {
       if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= PERFECT_DODGE_WINDOW) {
         const recoverMult = defender.classModifiers ? defender.classModifiers.recoveryMult : 1.0;
+        const sickleBonus = defender.weaponType === 'shadowSickles' ? 1.25 : 1.0;
         defender.posture = Math.min(
           defender.maxPosture,
-          defender.posture + defender.maxPosture * 0.35 * recoverMult
+          defender.posture + defender.maxPosture * 0.35 * recoverMult * sickleBonus
         );
         this.stats.perfectDodges += 1;
         this.triggerSlowMo(0.3, 0.35);
@@ -1218,6 +1454,7 @@ export class CombatSystem {
       const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW;
       if (isDeflect) {
         if (defender.role === 'player') this.stats.deflects += 1;
+        defender.deflectAnimTimer = 0.22;
         const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
         defender.posture = Math.min(defender.maxPosture, defender.posture + 10);
         attacker.posture = Math.max(
@@ -1257,9 +1494,19 @@ export class CombatSystem {
       return;
     }
 
-    // 3. Clean Flesh Hit / Execution Strike
-    defender.hp = Math.max(0, defender.hp - atk.hpDamage);
-    if (defender.role === 'player') this.stats.damageTaken += atk.hpDamage;
+    // 3. Clean Flesh Hit / Execution Strike (scaled by Player weapon upgrade level +0..+5)
+    const atkDmgMult =
+      attacker.role === 'player' && this.inventory
+        ? this.inventory.getDamageMultiplier(attacker.weaponType)
+        : 1.0;
+    const atkPosMult =
+      attacker.role === 'player' && this.inventory
+        ? this.inventory.getPostureMultiplier(attacker.weaponType)
+        : 1.0;
+
+    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult);
+    defender.hp = Math.max(0, defender.hp - finalHpDmg);
+    if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
     defender.postureRegenDelay = 2.1;
 
@@ -1278,11 +1525,14 @@ export class CombatSystem {
     } else {
       const heavyMult =
         attacker.role === 'player' &&
-        (atk.isHeavy || attacker.weaponType === 'odachi') &&
+        (atk.isHeavy || attacker.weaponType === 'odachi' || attacker.weaponType === 'ironStaff') &&
         attacker.classModifiers
           ? attacker.classModifiers.heavyStaggerMult
           : 1.0;
-      defender.posture = Math.max(0, defender.posture - Math.round(atk.postureDamage * heavyMult));
+      defender.posture = Math.max(
+        0,
+        defender.posture - Math.round(atk.postureDamage * heavyMult * atkPosMult)
+      );
 
       const hasHyperArmor =
         defender.role === 'boss' &&

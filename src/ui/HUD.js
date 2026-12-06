@@ -1,3 +1,5 @@
+import { WEAPON_CATALOG } from '../progression/Inventory.js';
+
 export function formatDuelTime(seconds) {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
@@ -115,10 +117,11 @@ export class HUD {
     this._calloutTimer = 1.2;
   }
 
-  updateWeapon(weaponType) {
-    const isOdachi = weaponType === 'odachi';
-    this.weaponName.textContent = isOdachi ? 'ODACHI' : 'TWIN BLADES';
-    this.weaponBadge.classList.toggle('odachi', isOdachi);
+  updateWeapon(weaponType, upgradeLevel = 0) {
+    const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
+    const suffix = upgradeLevel > 0 ? ` +${upgradeLevel}` : '';
+    this.weaponName.textContent = `${def.shortName}${suffix}`;
+    this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 3);
   }
 
   flashSwitchStrike() {

@@ -11,6 +11,7 @@ export class InputManager {
     onTogglePause = null,
     onToggleLockOn = null,
     onInteract = null,
+    onToggleArmory = null,
     onConfirm = null,
     onPointerLockChange = null,
     onCanvasClick = null,
@@ -61,6 +62,7 @@ export class InputManager {
     this.onTogglePause = onTogglePause;
     this.onToggleLockOn = onToggleLockOn;
     this.onInteract = onInteract;
+    this.onToggleArmory = onToggleArmory;
     this.onConfirm = onConfirm;
     this.onPointerLockChange = onPointerLockChange;
     this.onCanvasClick = onCanvasClick;
@@ -188,6 +190,10 @@ export class InputManager {
 
     if (code === 'KeyE' && !event.repeat && this.onInteract) {
       this.onInteract();
+    }
+
+    if (code === 'KeyI' && !event.repeat && this.onToggleArmory) {
+      this.onToggleArmory();
     }
 
     // Secondary keyboard Guard fallback

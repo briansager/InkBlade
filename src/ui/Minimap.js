@@ -56,7 +56,7 @@ export class Minimap {
     return 'SUMI-E VALLEY';
   }
 
-  update(playerPos, playerYaw, bosses = []) {
+  update(playerPos, playerYaw, bosses = [], chests = []) {
     if (!this.ctx || !this.canvas) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
@@ -101,6 +101,18 @@ export class Minimap {
     ctx.beginPath();
     ctx.arc(shrinePt.x, shrinePt.y, 4, 0, Math.PI * 2);
     ctx.fill();
+
+    // Unopened Treasure Chests (small antique-gold squares)
+    for (let i = 0; i < chests.length; i++) {
+      const c = chests[i];
+      if (c.opened) continue;
+      const cp = this._worldToMap(c.def.x, c.def.z, size);
+      ctx.fillStyle = '#e0a528';
+      ctx.fillRect(cp.x - 2.5, cp.y - 2.5, 5, 5);
+      ctx.strokeStyle = '#14171e';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(cp.x - 2.5, cp.y - 2.5, 5, 5);
+    }
 
     // All 4 Regional Boss Markers (crimson diamond when alive, faded X when slain)
     for (let i = 0; i < bosses.length; i++) {

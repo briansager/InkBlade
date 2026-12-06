@@ -132,6 +132,33 @@
       SKIP [SPACE / ESC]
     </button>
 
+    <!-- Wayfarer Blacksmith & Armory Overlay (E at Blacksmith or I anytime) -->
+    <div id="blacksmith-overlay" class="pause-overlay hidden">
+      <div class="armory-card">
+        <div class="armory-header">
+          <div>
+            <div class="armory-title">INK BLACKSMITH &amp; ARMORY</div>
+            <div class="armory-sub">EQUIP SLOTS I / II &middot; FORGE +0 TO +5</div>
+          </div>
+          <div class="armory-resources">
+            <div class="res-pill">SPIRIT INK <span id="armory-ink">100</span></div>
+            <div class="res-pill gold">FORGING STONES <span id="armory-stones">1</span></div>
+          </div>
+        </div>
+
+        <div id="armory-weapon-list" class="armory-weapon-list"></div>
+
+        <div class="armory-footer">
+          <button id="armory-reset-bosses-btn" class="secondary-btn" type="button">
+            RESET WORLD BOSSES
+          </button>
+          <button id="armory-close-btn" class="primary-btn" type="button">
+            CLOSE [I / ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pause & Settings Overlay -->
     <div id="pause-overlay" class="pause-overlay hidden">
       <div class="pause-card">

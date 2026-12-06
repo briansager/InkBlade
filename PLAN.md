@@ -73,8 +73,20 @@
   - **Kurogane, The Rain-Forged** (*North — Misty Courtyard Ruins*, Odachi), **Lady Vermilion, Lotus Spearman** (*East — Autumn Bamboo Crossing*, Ink-Steel Spear + backstep hops + leaping Red Flash dive), **Master Zenkō, Mountain Hermit** (*South-West Peak — Shan Shui Mountain Summit*, Sage Hat + prayer beads + Iron Bo Staff + shockwave slams), and **Kageyama, Mirage Assassin** (*West — Shadow River Gorge*, Hooded + Dual Shadow Sickles + ink-decoy lateral blink-dashes).
 - **Encounter Leash, Persistence & Dojo Selector**: Proximity engagement with dynamic Boss HUD seal/name/Phase 2 banners, automatic disengage & leash reset when retreating outside landmark bounds, `localStorage` slain progression with Wayfarer Shrine `[E]` reset & Minimap markers, open-world `BOSS VANQUISHED` banner, and a 4-boss selector in **Sparring Dojo**.
 
-### M10: Treasure Chests, Weapon Arsenal & Blacksmith Upgrades (Planned)
-- Interactive open-world Treasure Chests (`E` prompt), expanded weapon arsenal (Twin Blades, Heavy Odachi, Ink Naginata, Crescent Dao), and a Wayfarer Blacksmith upgrade system.
+### M10: Open-World Treasure Chests, Expanded 5-Weapon Arsenal & Shrine Blacksmith Upgrades ✅ Complete
+- **Inventory & Forging Economy (`Inventory.js`)**: `localStorage`-persisted unlocked weapons, Primary/Secondary loadout slots, `+0` to `+5` weapon upgrades, Spirit Ink, Ink Forging Stones, and opened chest tracking.
+- **7 Open-World Treasure Chests & Wandering Ink Blacksmith**: Hinged sumi-e ink & gold chests with vertical golden beacons, minimap chest markers, golden ink loot bursts, and an interactive Wayfarer Shrine Blacksmith (`[E]` nearby or `[I]` anytime) with Armory equip slots, `+1`–`+5` forging, and `Reset World Bosses`.
+- **5-Weapon Player Arsenal & Trail Evolution**: *Twin Ink Blades*, *Heavy Odachi*, *Crimson Lotus Spear* (extended reach), *Mountain Iron Staff* (radial shockwave finisher), and *Shadow Twin Sickles* (ultra-fast flanking flurry), with evolved `+3` gold-crimson luminescence and `+5` sovereign ribbon trails.
 
-### M11: Level-Up Stats, 3-Branch Skill Tree & Save Persistence (Planned)
-- Ink Essence progression from defeated bosses, level-up attributes, a 3-branch martial Skill Tree (Blade / Deflect / Ghoststep), and full `localStorage` save persistence.
+### Shadow Fight 2–Inspired 3D Fluid Martial Arts Animation & Anatomical Silhouette Overhaul ✅ Complete
+- **Sculpted Minimalist Ink Silhouettes (`Fighter.js`)**: Replaced uniform stick cylinders with shared tapered `LatheGeometry` muscle-group silhouettes (V-tapered `upperChest`, deltoid caps, athletic `lowerSpine` waist, grounded `pelvis`, bicep/tricep `upperArm`, sculpted `forearm` + gripping `hand`, quad `thigh`, gastrocnemius `shin` + articulated `foot`, and independent `neck`) with subtle Fresnel rim highlights.
+- **Multi-Joint Spine & Kinetic-Chain Combat (`Fighter.js`, `CombatSystem.js`)**: Full `pelvis -> lowerSpine -> upperChest -> neck -> head` hierarchy with 35° angled low martial-arts ready stances per weapon, 3-phase cubic-out swing curves (`Windup Coil -> Hip-Before-Shoulder Explosive Snap -> Follow-Through`), crisp Deflect parry flicks, articulated stride with knee-drive & velocity banking, and reactive cloth physics.
+
+### M11: Level-Up Attributes, 3-Branch Skill Tree & Save Slots (Planned)
+- Ink Essence progression from defeated bosses, level-up attributes, a 3-branch martial Skill Tree (Blade / Deflect / Ghoststep), and multiple `localStorage` save slots.
+
+### M12: Healing Gourds, Boss Talismans & Roaming Enemies (Planned)
+- Refillable Wayfarer Healing Gourds, equippable Boss Talismans dropped by each of the 4 regional bosses, and roaming ink-ronin skirmishers along mountain & river trails.
+
+### M13: Secret 5th Boss, World Map Fast Travel & New Game+ (Planned)
+- Secret 5th celestial boss unlocked after felling all 4 realm bosses, interactive World Map Shrine Fast Travel, and New Game+ scaling.

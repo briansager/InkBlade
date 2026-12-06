@@ -4,10 +4,12 @@ import rainFrag from '../shaders/rain.frag.glsl?raw';
 import waterVert from '../shaders/water.vert.glsl?raw';
 import waterFrag from '../shaders/water.frag.glsl?raw';
 import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
+import { TREASURE_CHESTS } from '../progression/Inventory.js';
 
 export const WORLD_SIZE = 260;
 export const WORLD_BOUND = 108;
 export const RIVER_HALF_WIDTH = 7.2;
+export const BLACKSMITH_POS = { x: 4.8, z: 19.5 };
 
 export function getRiverCenterZ(x) {
   return -12 + Math.sin(x * 0.045) * 9.0;
@@ -225,6 +227,7 @@ export class OpenWorld {
     this.lanternCores = [];
     this.bambooStalks = [];
     this.mistPlanes = [];
+    this.chests = [];
     this.leafMesh = null;
     this.leafData = [];
     this.totalLeafCount = 110;
@@ -253,6 +256,8 @@ export class OpenWorld {
     this._buildRiverWater();
     this._buildArchedBridges();
     this._buildWayfarerShrine();
+    this._buildBlacksmithNPC();
+    this._buildTreasureChests();
     this._buildBossCourtyard();
     this._buildMountainSummit();
     this._buildBambooGroves();
@@ -598,6 +603,159 @@ export class OpenWorld {
     this._addCrimsonLantern(x + 6.5, z + 4);
     this._addMapleTree(x + 8.5, z + 6.5, 1.15);
     this._addMapleTree(x - 9.5, z - 1.5, 0.95);
+  }
+
+  _buildBlacksmithNPC() {
+    const bx = BLACKSMITH_POS.x;
+    const bz = BLACKSMITH_POS.z;
+    const by = getGroundOnlyHeight(bx, bz);
+
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x0c0e14, roughness: 0.9 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xdba33b,
+      roughness: 0.45,
+      metalness: 0.4,
+      emissive: 0x4a3208,
+      emissiveIntensity: 0.3,
+    });
+
+    const npc = new THREE.Group();
+    npc.position.set(bx, by, bz);
+    npc.rotation.y = -0.65;
+
+    // Stickman Blacksmith silhouette
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.62, 8), inkMat);
+    torso.position.y = 1.18;
+    torso.castShadow = true;
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.56, 0.14), goldMat);
+    apron.position.set(0, 0.98, 0.06);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), inkMat);
+    head.position.y = 1.66;
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.18, 14), inkMat);
+    hat.position.y = 1.82;
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.85, 8), inkMat);
+    legL.position.set(-0.11, 0.42, 0);
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.85, 8), inkMat);
+    legR.position.set(0.11, 0.42, 0);
+
+    // Anvil & glowing forge brazier right beside him
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 0.42), inkMat);
+    anvil.position.set(0.72, 0.26, 0.45);
+    anvil.castShadow = true;
+    const ember = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff7b2e })
+    );
+    ember.position.set(-0.68, 0.58, 0.35);
+    ember.userData.skipInkOutline = true;
+    const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.52, 8), inkMat);
+    brazier.position.set(-0.68, 0.26, 0.35);
+
+    npc.add(torso, apron, head, hat, legL, legR, anvil, brazier, ember);
+    applyInkOutline(npc, { thickness: 0.016 });
+    this.group.add(npc);
+  }
+
+  _buildTreasureChests() {
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.82 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xdba33b,
+      roughness: 0.35,
+      metalness: 0.65,
+      emissive: 0x4d3408,
+      emissiveIntensity: 0.35,
+    });
+
+    for (const def of TREASURE_CHESTS) {
+      const cy = getGroundOnlyHeight(def.x, def.z);
+      const root = new THREE.Group();
+      root.position.set(def.x, cy, def.z);
+      root.rotation.y = Math.atan2(-def.x, -def.z);
+
+      // Coffer base
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.72), woodMat);
+      base.position.y = 0.28;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      root.add(base);
+
+      // Ornate gold bands & front clasp
+      [-0.36, 0.36].forEach((ox) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 0.75), goldMat);
+        band.position.set(ox, 0.28, 0);
+        root.add(band);
+      });
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), goldMat);
+      clasp.position.set(0, 0.52, 0.37);
+      root.add(clasp);
+
+      // Hinged lid pivot at back edge
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.56, -0.36);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.2, 0.74), woodMat);
+      lid.position.set(0, 0.1, 0.36);
+      lid.castShadow = true;
+      const lidTrim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.05, 0.76), goldMat);
+      lidTrim.position.set(0, 0.02, 0.36);
+      lidPivot.add(lid, lidTrim);
+      root.add(lidPivot);
+
+      // Subtle vertical golden ink-mote beacon (visible while unopened)
+      const beaconMat = new THREE.MeshBasicMaterial({
+        color: 0xe6b23e,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+      });
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.28, 4.6, 8, 1, true), beaconMat);
+      beacon.position.y = 2.5;
+      beacon.userData.skipInkOutline = true;
+      root.add(beacon);
+
+      applyInkOutline(root, { thickness: 0.018 });
+      this.group.add(root);
+
+      this.chests.push({
+        def,
+        root,
+        lidPivot,
+        beacon,
+        beaconMat,
+        opened: false,
+        lidAngle: 0,
+      });
+    }
+  }
+
+  syncChestsFromInventory(inventory) {
+    for (const c of this.chests) {
+      const isOpen = inventory.isChestOpened(c.def.id);
+      c.opened = isOpen;
+      c.lidAngle = isOpen ? -1.45 : 0;
+      c.lidPivot.rotation.x = c.lidAngle;
+      c.beacon.visible = !isOpen;
+    }
+  }
+
+  markChestOpened(chestId) {
+    const c = this.chests.find((x) => x.def.id === chestId);
+    if (!c) return;
+    c.opened = true;
+    c.beacon.visible = false;
+  }
+
+  getNearestClosedChest(playerPos, maxDist = 3.2) {
+    let nearest = null;
+    let best = maxDist;
+    for (const c of this.chests) {
+      if (c.opened) continue;
+      const d = Math.hypot(playerPos.x - c.def.x, playerPos.z - c.def.z);
+      if (d < best) {
+        best = d;
+        nearest = c;
+      }
+    }
+    return nearest;
   }
 
   _buildBossCourtyard() {
@@ -990,6 +1148,19 @@ export class OpenWorld {
         Math.min(1, 0.22 * pulse),
         Math.min(1, 0.19 * pulse)
       );
+    }
+
+    // Animate treasure chest hinged lids & golden beacons
+    for (let i = 0; i < this.chests.length; i++) {
+      const c = this.chests[i];
+      if (c.opened && c.lidAngle > -1.44) {
+        c.lidAngle = THREE.MathUtils.lerp(c.lidAngle, -1.45, 1 - Math.exp(-8 * dt));
+        c.lidPivot.rotation.x = c.lidAngle;
+      }
+      if (!c.opened && c.beacon.visible) {
+        c.beaconMat.opacity = 0.26 + 0.14 * Math.sin(elapsedTime * 3.4 + i);
+        c.beacon.rotation.y += dt * 0.8;
+      }
     }
 
     const windStrength = 1 + this.phase2Blend * 0.75;

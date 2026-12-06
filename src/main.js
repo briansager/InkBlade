@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import {
   OpenWorld,
   WORLD_LANDMARKS,
+  BLACKSMITH_POS,
   resolveWorldCollision,
   getTerrainHeight,
 } from './world/OpenWorld.js';
 import { Fighter } from './entities/Fighter.js';
 import { BOSS_ROSTER } from './combat/BossRoster.js';
+import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
 import { AudioEngine } from './audio/AudioEngine.js';
@@ -17,6 +19,7 @@ import { HUD } from './ui/HUD.js';
 import { EndScreen } from './ui/EndScreen.js';
 import { TitleScreen } from './ui/TitleScreen.js';
 import { PauseMenu } from './ui/PauseMenu.js';
+import { BlacksmithUI } from './ui/BlacksmithUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -113,6 +116,8 @@ lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
+const inventory = new Inventory();
+world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
 const flowMedia = new FlowMediaManager({ audioEngine: audio });
@@ -159,14 +164,60 @@ function updateControlHints(mode) {
 }
 
 function updateWeaponVisuals(weaponType) {
-  hud.updateWeapon(weaponType);
-  const isOdachi = weaponType === 'odachi';
-  playerTrail.material.uniforms.uEdgeColor.value.setHex(
-    isOdachi ? 0xdba33b : player.accentColorHex
-  );
-  playerOffhandTrail.material.uniforms.uEdgeColor.value.setHex(player.accentColorHex);
-  if (isOdachi) playerOffhandTrail.clear();
+  const upgLvl = inventory.getUpgradeLevel(weaponType);
+  player.setWeapon(weaponType, upgLvl);
+  hud.updateWeapon(weaponType, upgLvl);
+
+  const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
+  // Trail Evolution: +0..+2 base/accent, +3..+4 gold-crimson luminescence, +5 sovereign gold-ink aura!
+  let edgeHex = weaponType === 'twinBlades' ? player.accentColorHex : def.trailColor;
+  if (upgLvl >= 5) edgeHex = 0xffc83d;
+  else if (upgLvl >= 3) edgeHex = 0xf05a28;
+
+  playerTrail.material.uniforms.uEdgeColor.value.setHex(edgeHex);
+  playerOffhandTrail.material.uniforms.uEdgeColor.value.setHex(edgeHex);
+  playerTrail.lifetime = upgLvl >= 5 ? 0.3 : upgLvl >= 3 ? 0.26 : 0.22;
+  playerOffhandTrail.lifetime = upgLvl >= 5 ? 0.28 : 0.2;
+
+  if (!def.dualTrail) playerOffhandTrail.clear();
 }
+
+function reviveAllWorldBosses() {
+  slainBossIds.clear();
+  saveSlainSet(slainBossIds);
+  bosses.forEach((b) => {
+    b.root.visible = true;
+    b.reset();
+    b.position.y = getTerrainHeight(b.position.x, b.position.z);
+  });
+  audio.playPerfectDodge();
+  hud.showCallout('ALL WORLD BOSSES REVIVED', 'gold');
+}
+
+const blacksmithUI = new BlacksmithUI({
+  inventory,
+  onLoadoutChange: () => {
+    updateWeaponVisuals(inventory.getActiveWeaponId());
+    audio.playWeaponSwitch();
+  },
+  onUpgrade: (weaponId, newLvl) => {
+    audio.playDeflect();
+    if (inventory.getActiveWeaponId() === weaponId) {
+      updateWeaponVisuals(weaponId);
+    }
+    hud.showCallout(`FORGED ${WEAPON_CATALOG[weaponId].shortName} +${newLvl}`, 'gold');
+  },
+  onResetBosses: () => {
+    reviveAllWorldBosses();
+  },
+  onClose: () => {
+    input.clearBuffers();
+    if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
 
 function applyQuality(mode) {
   qualityMode = mode;
@@ -181,6 +232,7 @@ function updatePointerLockPill() {
   const shouldShow =
     appMode === 'playing' &&
     !pauseMenu.isPaused &&
+    !blacksmithUI.isOpen &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
@@ -261,7 +313,7 @@ if (dojoSelector) {
 const characterCreator = new CharacterCreator({
   onChange: (cfg) => {
     player.applyCustomization(cfg);
-    updateWeaponVisuals(player.weaponType);
+    updateWeaponVisuals(inventory.getActiveWeaponId());
   },
   onClose: () => {
     appMode = 'title';
@@ -345,6 +397,7 @@ const pauseMenu = new PauseMenu({
 const combat = new CombatSystem({
   player,
   boss: activeBoss,
+  inventory,
   audio,
   impactVfx,
   camera: lockOnCamera,
@@ -357,9 +410,9 @@ const combat = new CombatSystem({
     hud.showPhase2Banner(b.bossConfig);
   },
   onBossDefeated: (b) => {
-    // Open World progression: mark slain, persist, show calligraphy banner & keep exploring!
     slainBossIds.add(b.bossId);
     saveSlainSet(slainBossIds);
+    const loot = inventory.awardBossKill(b.bossId);
     engagedBoss = null;
     lockOnCamera.setLockedOn(false);
     world.setPhase(1);
@@ -369,8 +422,8 @@ const combat = new CombatSystem({
     const remaining = bosses.filter((x) => !x.isDead).length;
     hud.showBanner(
       'BOSS VANQUISHED',
-      `${b.bossConfig.name} · ${remaining > 0 ? `${remaining} REMAINING` : 'ALL REALM BOSSES FELLED'}`,
-      3.0
+      `+${loot.stones} STONES · +${loot.ink} SPIRIT INK · ${remaining > 0 ? `${remaining} REMAINING` : 'ALL BOSSES FELLED'}`,
+      3.2
     );
   },
   onDuelEnd: (outcome, stats) => {
@@ -398,9 +451,21 @@ function toggleMute() {
   }
 }
 
+function toggleArmory() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  const nowOpen = blacksmithUI.toggle();
+  if (nowOpen) input.unlockPointer();
+  else input.lockPointer();
+  updatePointerLockPill();
+}
+
 function togglePause() {
   if (appMode === 'creator') {
     characterCreator.close();
+    return;
+  }
+  if (blacksmithUI.isOpen) {
+    blacksmithUI.close();
     return;
   }
   if (appMode !== 'playing' || combat.duelEnded) return;
@@ -435,9 +500,9 @@ function toggleLockOn() {
 }
 
 function handleInteract() {
-  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  if (appMode !== 'playing' || pauseMenu.isPaused || blacksmithUI.isOpen || combat.duelEnded) return;
 
-  // E: Execute staggered Boss if within range
+  // 1. Execute staggered Boss if within range
   if (
     engagedBoss &&
     engagedBoss.isStaggered &&
@@ -448,7 +513,40 @@ function handleInteract() {
     return;
   }
 
-  // E: Rest at Central Wayfarer Shrine (heals HP/Sha-Chi + resets slain world bosses!)
+  // 2. Open nearest closed Treasure Chest
+  const chest = world.getNearestClosedChest(player.position, 3.2);
+  if (chest) {
+    const loot = inventory.openChest(chest.def);
+    if (loot) {
+      world.markChestOpened(chest.def.id);
+      impactVfx.spawnPerfectDodgeBurst(chest.root.position);
+      audio.playPerfectDodge();
+      audio.playWeaponSwitch();
+
+      const parts = [];
+      if (loot.weaponName) parts.push(`UNLOCKED ${loot.weaponName}`);
+      if (loot.stones) parts.push(`+${loot.stones} FORGING STONES`);
+      if (loot.ink) parts.push(`+${loot.ink} SPIRIT INK`);
+      hud.showBanner(
+        loot.weaponName ? 'WEAPON DISCOVERED' : 'TREASURE FOUND',
+        parts.join(' · '),
+        3.0
+      );
+    }
+    return;
+  }
+
+  // 3. Talk to Wandering Ink Blacksmith beside Wayfarer Shrine
+  const distSmith = Math.hypot(
+    player.position.x - BLACKSMITH_POS.x,
+    player.position.z - BLACKSMITH_POS.z
+  );
+  if (distSmith < 3.4) {
+    toggleArmory();
+    return;
+  }
+
+  // 4. Rest at Central Wayfarer Shrine (heals HP/Sha-Chi + revives slain bosses)
   const distShrine = Math.hypot(
     player.position.x - WORLD_LANDMARKS.shrine.x,
     player.position.z - WORLD_LANDMARKS.shrine.z
@@ -457,24 +555,13 @@ function handleInteract() {
     player.hp = player.maxHp;
     player.posture = player.maxPosture;
 
-    let respawned = false;
     if (slainBossIds.size > 0) {
-      slainBossIds.clear();
-      saveSlainSet(slainBossIds);
-      bosses.forEach((b) => {
-        b.root.visible = true;
-        b.reset();
-        b.position.y = getTerrainHeight(b.position.x, b.position.z);
-      });
-      respawned = true;
+      reviveAllWorldBosses();
+    } else {
+      audio.playPerfectDodge();
+      hud.showCallout('WAYFARER SHRINE · RESTORED', 'gold');
     }
-
-    audio.playPerfectDodge();
     impactVfx.spawnPerfectDodgeBurst(player.position);
-    hud.showCallout(
-      respawned ? 'SHRINE RESTORED · ALL BOSSES REVIVED' : 'WAYFARER SHRINE · RESTORED',
-      'gold'
-    );
   }
 }
 
@@ -556,14 +643,27 @@ const input = new InputManager({
   onTogglePause: togglePause,
   onToggleLockOn: toggleLockOn,
   onInteract: handleInteract,
+  onToggleArmory: toggleArmory,
   onPointerLockChange: (locked) => {
-    if (!locked && appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
+    if (
+      !locked &&
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !combat.duelEnded
+    ) {
       pauseMenu.open();
     }
     updatePointerLockPill();
   },
   onCanvasClick: () => {
-    if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded && !input.isPointerLocked()) {
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !combat.duelEnded &&
+      !input.isPointerLocked()
+    ) {
       input.lockPointer();
       return true;
     }
@@ -657,7 +757,7 @@ function fixedUpdate(dt) {
     return;
   }
 
-  if (pauseMenu.isPaused) return;
+  if (pauseMenu.isPaused || blacksmithUI.isOpen) return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -699,8 +799,13 @@ function fixedUpdate(dt) {
     }
   }
 
-  // Contextual [E] Shrine Interact / Reset World Bosses prompt
+  // Contextual [E] Interact Prompt (Execution > Chest > Blacksmith > Shrine)
   if (interactPrompt) {
+    const nearChest = world.getNearestClosedChest(player.position, 3.2);
+    const distSmith = Math.hypot(
+      player.position.x - BLACKSMITH_POS.x,
+      player.position.z - BLACKSMITH_POS.z
+    );
     const distShrine = Math.hypot(
       player.position.x - WORLD_LANDMARKS.shrine.x,
       player.position.z - WORLD_LANDMARKS.shrine.z
@@ -713,6 +818,12 @@ function fixedUpdate(dt) {
     );
     if (nearStaggered) {
       interactPrompt.textContent = '[E] EXECUTION STRIKE';
+      interactPrompt.classList.remove('hidden');
+    } else if (nearChest && !combat.duelEnded) {
+      interactPrompt.textContent = `[E] OPEN CHEST · ${nearChest.def.name.toUpperCase()}`;
+      interactPrompt.classList.remove('hidden');
+    } else if (distSmith < 3.4 && !combat.duelEnded) {
+      interactPrompt.textContent = '[E] INK BLACKSMITH & ARMORY (OR PRESS I)';
       interactPrompt.classList.remove('hidden');
     } else if (distShrine < 10.5 && !combat.duelEnded) {
       interactPrompt.textContent =
@@ -791,7 +902,9 @@ function fixedUpdate(dt) {
     emitting: playerEmitting,
     baseWorld: playerEmitting ? bladeBase : null,
     tipWorld: playerEmitting ? bladeTip : null,
-    intensity: player.attack && player.attack.isHeavy ? 1.2 : 0.98,
+    intensity:
+      (player.attack && player.attack.isHeavy ? 1.2 : 0.98) *
+      (player.weaponUpgradeLevel >= 5 ? 1.35 : player.weaponUpgradeLevel >= 3 ? 1.15 : 1.0),
   });
 
   const offhandEmitting = playerEmitting && player.hasOffhandBlade();
@@ -849,7 +962,7 @@ function fixedUpdate(dt) {
   lockOnCamera.update(dt, player.position, engagedBoss ? engagedBoss.position : null);
   world.update(elapsedTime, dt, player.position);
   hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
-  minimap.update(player.position, player.facingYaw, bosses);
+  minimap.update(player.position, player.facingYaw, bosses, world.chests);
 }
 
 function updateStatsUI(rawDt) {
