@@ -1,5 +1,5 @@
 const STICK_DEADZONE = 0.18;
-const HEAVY_HOLD_THRESHOLD = 0.2; // 200ms Right-Click / RB hold -> Heavy Attack
+const HEAVY_HOLD_THRESHOLD = 0.2; // 200ms Left-Click / RB hold -> Heavy Attack
 const SPRINT_HOLD_THRESHOLD = 0.22; // 220ms Space / B hold -> Sprint
 
 export class InputManager {
@@ -27,13 +27,13 @@ export class InputManager {
     this.weaponSwitchBuffer = 0;
     this._wheelCooldown = 0;
 
-    // Right-Click Tap (<200ms) -> Light, Hold (>=200ms) -> Heavy
-    this.rmbHeld = false;
-    this.rmbHoldTime = 0;
-    this.rmbHeavyFired = false;
+    // Left-Click Tap (<200ms) -> Light, Hold (>=200ms) -> Heavy
+    this.lmbHeld = false;
+    this.lmbHoldTime = 0;
+    this.lmbHeavyFired = false;
 
-    // Left-Click / Keyboard / LB Guard & Deflect tracking
-    this.lmbGuardHeld = false;
+    // Right-Click / Keyboard L / LB Guard & Deflect tracking
+    this.rmbGuardHeld = false;
     this.keyGuardHeld = false;
     this.gamepadGuarding = false;
     this.guardHoldTime = 0;
@@ -108,6 +108,45 @@ export class InputManager {
     }
   }
 
+  isPointerLocked() {
+    return Boolean(this.canvas && document.pointerLockElement === this.canvas);
+  }
+
+  lockPointer() {
+    if (!this.canvas || !this.canvas.requestPointerLock) return;
+    if (document.pointerLockElement === this.canvas) return;
+    try {
+      const result = this.canvas.requestPointerLock();
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {});
+      }
+    } catch {
+      // Ignore browser pointer-lock rejections
+    }
+  }
+
+  unlockPointer() {
+    if (!document.pointerLockElement || !document.exitPointerLock) return;
+    try {
+      document.exitPointerLock();
+    } catch {
+      // Ignore exitPointerLock errors
+    }
+  }
+
+  _onPointerLockChange() {
+    const locked = this.isPointerLocked();
+    if (!locked) {
+      this.lmbHeld = false;
+      this.lmbHoldTime = 0;
+      this.lmbHeavyFired = false;
+      this.rmbGuardHeld = false;
+    }
+    if (this.onPointerLockChange) {
+      this.onPointerLockChange(locked);
+    }
+  }
+
   _onKeyDown(event) {
     this._setInputMode('keyboard');
     const code = event.code;
@@ -127,15 +166,18 @@ export class InputManager {
       if (this.onConfirm) this.onConfirm();
     }
 
-    // Secondary keyboard attack fallbacks
-    if (code === 'KeyJ' && !event.repeat) {
-      this.lightBuffer = 0.24;
-    }
-    if (code === 'KeyK' && !event.repeat) {
+    // F Key: Instant Heavy Attack (Phantom Blade Zero PC binding)
+    if ((code === 'KeyF' || code === 'KeyK') && !event.repeat) {
       this.heavyBuffer = 0.24;
     }
 
-    if (code === 'KeyQ' && !event.repeat) {
+    // Secondary keyboard Light Attack fallback
+    if (code === 'KeyJ' && !event.repeat) {
+      this.lightBuffer = 0.24;
+    }
+
+    // Q or 1: Weapon Switch / Mid-Combo Switch-Strike
+    if ((code === 'KeyQ' || code === 'Digit1') && !event.repeat) {
       this.weaponSwitchBuffer = 0.22;
     }
 
@@ -148,7 +190,8 @@ export class InputManager {
       this.onInteract();
     }
 
-    if ((code === 'KeyL' || code === 'KeyF') && !event.repeat) {
+    // Secondary keyboard Guard fallback
+    if (code === 'KeyL' && !event.repeat) {
       this.keyGuardHeld = true;
       this.guardHoldTime = 0;
     }
@@ -180,75 +223,41 @@ export class InputManager {
       this.spaceHoldTime = 0;
     }
 
-    if (code === 'KeyL' || code === 'KeyF') {
-      if (!this.keys.has('KeyL') && !this.keys.has('KeyF')) {
-        this.keyGuardHeld = false;
-        if (!this.isGuarding()) {
-          this.guardHoldTime = 0;
-        }
+    if (code === 'KeyL') {
+      this.keyGuardHeld = false;
+      if (!this.isGuarding()) {
+        this.guardHoldTime = 0;
       }
-    }
-  }
-
-  isPointerLocked() {
-    return Boolean(this.canvas && document.pointerLockElement === this.canvas);
-  }
-
-  lockPointer() {
-    if (!this.canvas || !this.canvas.requestPointerLock) return;
-    if (document.pointerLockElement === this.canvas) return;
-    try {
-      const result = this.canvas.requestPointerLock();
-      if (result && typeof result.catch === 'function') {
-        result.catch(() => {});
-      }
-    } catch {
-      // Ignore browser pointer-lock rejections
-    }
-  }
-
-  unlockPointer() {
-    if (!document.pointerLockElement || !document.exitPointerLock) return;
-    try {
-      document.exitPointerLock();
-    } catch {
-      // Ignore exitPointerLock errors
-    }
-  }
-
-  _onPointerLockChange() {
-    const locked = this.isPointerLocked();
-    if (!locked) {
-      // Clear held mouse combat states if pointer lock was released abruptly
-      this.lmbGuardHeld = false;
-      this.rmbHeld = false;
-      this.rmbHoldTime = 0;
-      this.rmbHeavyFired = false;
-    }
-    if (this.onPointerLockChange) {
-      this.onPointerLockChange(locked);
     }
   }
 
   _onMouseDown(event) {
     this._setInputMode('keyboard');
-    if (this.onCanvasClick) {
-      this.onCanvasClick();
+
+    // Pointer Lock safeguard: if unlocked during active gameplay, consume this click to lock cleanly
+    if (this.onCanvasClick && this.onCanvasClick()) {
+      return;
     }
+
     if (event.button === 0) {
-      // Left-Click: Deflect (200ms parry window) / Hold Guard
-      this.lmbGuardHeld = true;
-      this.guardHoldTime = 0;
+      // Shift + Left-Click: Instant Heavy Attack (Elden Ring PC binding)
+      if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) {
+        this.heavyBuffer = 0.24;
+        return;
+      }
+      // Left-Click: Tap (<200ms) Light Attack, Hold (>=200ms) Heavy Attack
+      this.lmbHeld = true;
+      this.lmbHoldTime = 0;
+      this.lmbHeavyFired = false;
     } else if (event.button === 1) {
       // Middle-Click: Toggle Combat Lock-On vs Free Exploration Camera
       event.preventDefault();
       if (this.onToggleLockOn) this.onToggleLockOn();
     } else if (event.button === 2) {
-      // Right-Click: Tap (<200ms) Basic Attack, Hold (>=200ms) Heavy Attack
+      // Right-Click: Deflect (200ms parry / Ghoststep window) or Hold Block/Guard
       event.preventDefault();
-      this.rmbHeld = true;
-      this.rmbHoldTime = 0;
-      this.rmbHeavyFired = false;
+      this.rmbGuardHeld = true;
+      this.guardHoldTime = 0;
     }
   }
 
@@ -262,8 +271,8 @@ export class InputManager {
       return;
     }
 
-    // Fallback: drag orbit only when Pointer Lock is not engaged and a button is held
-    if (this.rmbHeld || this.lmbGuardHeld) {
+    // Fallback: drag orbit only when Pointer Lock is not engaged
+    if (this.rmbGuardHeld) {
       const dx = Math.max(-80, Math.min(80, event.movementX || 0));
       const dy = Math.max(-80, Math.min(80, event.movementY || 0));
       this.cameraOrbitDelta.x += dx * 0.0035;
@@ -273,18 +282,18 @@ export class InputManager {
 
   _onMouseUp(event) {
     if (event.button === 0) {
-      this.lmbGuardHeld = false;
-      if (!this.isGuarding()) {
-        this.guardHoldTime = 0;
-      }
-    } else if (event.button === 2) {
-      if (this.rmbHeld && !this.rmbHeavyFired) {
+      if (this.lmbHeld && !this.lmbHeavyFired) {
         // Released under 200ms -> crisp Light Attack combo!
         this.lightBuffer = 0.24;
       }
-      this.rmbHeld = false;
-      this.rmbHoldTime = 0;
-      this.rmbHeavyFired = false;
+      this.lmbHeld = false;
+      this.lmbHoldTime = 0;
+      this.lmbHeavyFired = false;
+    } else if (event.button === 2) {
+      this.rmbGuardHeld = false;
+      if (!this.isGuarding()) {
+        this.guardHoldTime = 0;
+      }
     }
   }
 
@@ -303,10 +312,10 @@ export class InputManager {
   _onBlur() {
     this.keys.clear();
     this.clearBuffers();
-    this.rmbHeld = false;
-    this.rmbHoldTime = 0;
-    this.rmbHeavyFired = false;
-    this.lmbGuardHeld = false;
+    this.lmbHeld = false;
+    this.lmbHoldTime = 0;
+    this.lmbHeavyFired = false;
+    this.rmbGuardHeld = false;
     this.keyGuardHeld = false;
     this.gamepadGuarding = false;
     this.guardHoldTime = 0;
@@ -350,7 +359,6 @@ export class InputManager {
       return false;
     };
 
-    // Left stick (0.18 deadzone)
     let lx = gp.axes[0] || 0;
     let ly = -(gp.axes[1] || 0);
     const mag = Math.hypot(lx, ly);
@@ -366,12 +374,12 @@ export class InputManager {
     this.gamepadAxes.x = lx;
     this.gamepadAxes.y = ly;
 
-    // X (2): Instant Light Attack
+    // X (2): Basic Attack
     if (justPressed(2)) {
       this.lightBuffer = 0.24;
     }
 
-    // RB (5): Tap (<200ms) Light Attack, Hold (>=200ms) Heavy Attack
+    // RB (5): Tap Basic Attack, Hold Heavy Attack
     const rbNow = btn(5);
     if (rbNow && !this._gpRbHeld) {
       this._setInputMode('gamepad');
@@ -393,12 +401,12 @@ export class InputManager {
       this._gpRbHeavyFired = false;
     }
 
-    // RT (7): Instant Heavy Attack
-    if (justPressed(7)) {
+    // RT (7) or Y (3): Heavy Attack
+    if (justPressed(7) || justPressed(3)) {
       this.heavyBuffer = 0.24;
     }
 
-    // LB (4): Guard / Deflect / Ghoststep
+    // LB (4): Block / Deflect / Ghoststep
     const lbNow = btn(4);
     if (lbNow && !this.gamepadGuarding) {
       this._setInputMode('gamepad');
@@ -406,13 +414,13 @@ export class InputManager {
     }
     this.gamepadGuarding = lbNow;
 
-    // A (0): Confirm on Title + Tap Dodge
+    // A (0): Confirm + Dodge
     if (justPressed(0)) {
       if (this.onConfirm) this.onConfirm();
       this.dodgeBuffer = 0.18;
     }
 
-    // B (1): Tap (<220ms) Dodge, Hold (>=220ms) Sprint
+    // B (1): Tap Dodge, Hold Sprint
     const bNow = btn(1);
     if (bNow && !this._gpBHeld) {
       this._setInputMode('gamepad');
@@ -428,22 +436,22 @@ export class InputManager {
       this._gpBHoldTime = 0;
     }
 
-    // Weapon Switch: Y (3) or D-Pad Left (14) / Right (15)
-    if (justPressed(3) || justPressed(14) || justPressed(15)) {
+    // D-Pad Left (14) / Right (15) or LT (6): Weapon Switch
+    if (justPressed(14) || justPressed(15) || justPressed(6)) {
       this.weaponSwitchBuffer = 0.22;
     }
 
-    // Pause Menu: Start (9)
+    // Pause: Start (9)
     if (justPressed(9) && this.onTogglePause) {
       this.onTogglePause();
     }
 
-    // Lock-On Toggle: R3 (11)
+    // Lock-On: R3 (11)
     if (justPressed(11) && this.onToggleLockOn) {
       this.onToggleLockOn();
     }
 
-    // Right Stick Camera Orbit (axes 2 & 3)
+    // Right Stick Camera Orbit
     const rx = gp.axes[2] || 0;
     const ry = gp.axes[3] || 0;
     if (Math.hypot(rx, ry) > STICK_DEADZONE) {
@@ -453,13 +461,9 @@ export class InputManager {
     }
   }
 
-  /**
-   * Returns 0..1 progress while holding Right-Click / RB toward the 200ms Heavy threshold
-   * so Fighter can display a crisp blade charge glint.
-   */
   getHeavyChargeProgress() {
-    if (this.rmbHeld && !this.rmbHeavyFired) {
-      return Math.min(1, this.rmbHoldTime / HEAVY_HOLD_THRESHOLD);
+    if (this.lmbHeld && !this.lmbHeavyFired) {
+      return Math.min(1, this.lmbHoldTime / HEAVY_HOLD_THRESHOLD);
     }
     if (this._gpRbHeld && !this._gpRbHeavyFired) {
       return Math.min(1, this._gpRbHoldTime / HEAVY_HOLD_THRESHOLD);
@@ -503,7 +507,7 @@ export class InputManager {
   }
 
   isGuarding() {
-    return this.lmbGuardHeld || this.keyGuardHeld || this.gamepadGuarding;
+    return this.rmbGuardHeld || this.keyGuardHeld || this.gamepadGuarding;
   }
 
   consumeDodge() {
@@ -548,16 +552,15 @@ export class InputManager {
   update(dt) {
     this._pollGamepad(dt);
 
-    // Track Right-Click hold -> automatic Heavy Attack right at 200ms!
-    if (this.rmbHeld) {
-      this.rmbHoldTime += dt;
-      if (!this.rmbHeavyFired && this.rmbHoldTime >= HEAVY_HOLD_THRESHOLD) {
-        this.rmbHeavyFired = true;
+    // Track Left-Click hold -> automatic Heavy Attack right at 200ms!
+    if (this.lmbHeld) {
+      this.lmbHoldTime += dt;
+      if (!this.lmbHeavyFired && this.lmbHoldTime >= HEAVY_HOLD_THRESHOLD) {
+        this.lmbHeavyFired = true;
         this.heavyBuffer = 0.24;
       }
     }
 
-    // Track Space hold -> Sprint at >= 220ms
     if (this.spaceHeld) {
       this.spaceHoldTime += dt;
     }

@@ -106,27 +106,25 @@ function showToast(text) {
 
 function updateControlHints(mode) {
   if (mode === 'gamepad') {
-    if (weaponKeyEl) weaponKeyEl.textContent = 'Y';
+    if (weaponKeyEl) weaponKeyEl.textContent = 'D-Pad';
     controlsHint.innerHTML =
       '<span>L-Stick</span> Move &middot; ' +
-      '<span>RB/X</span> Light &middot; ' +
-      '<span>RT/Hold RB</span> Heavy &middot; ' +
-      '<span>LB</span> Deflect/Guard &middot; ' +
+      '<span>RB/X</span> Attack &middot; ' +
+      '<span>RT/Y</span> Heavy &middot; ' +
+      '<span>LB</span> Block/Deflect &middot; ' +
       '<span>B/A</span> Dodge &middot; ' +
-      '<span>Hold B</span> Sprint &middot; ' +
-      '<span>D-Pad/Y</span> Switch &middot; ' +
+      '<span>D-Pad</span> Switch &middot; ' +
       '<span>R3</span> Lock-On';
   } else {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
     controlsHint.innerHTML =
-      '<span>WASD</span> Move &middot; ' +
-      '<span>RMB Tap/Hold</span> Light/Heavy &middot; ' +
-      '<span>LMB</span> Deflect/Guard &middot; ' +
-      '<span>Space Tap/Hold</span> Dodge/Sprint &middot; ' +
-      '<span>Wheel/Q</span> Switch &middot; ' +
-      '<span>MMB/Tab</span> Lock-On &middot; ' +
-      '<span>E</span> Interact &middot; ' +
-      '<span>Esc</span> Pause';
+      '<span>LMB</span> Basic Attack &middot; ' +
+      '<span>F / Hold LMB</span> Heavy &middot; ' +
+      '<span>RMB</span> Block / Deflect &middot; ' +
+      '<span>Space</span> Dodge / Hold Sprint &middot; ' +
+      '<span>Q / Wheel</span> Switch &middot; ' +
+      '<span>MMB / Tab</span> Lock-On &middot; ' +
+      '<span>E</span> Interact';
   }
 }
 
@@ -372,6 +370,14 @@ function returnToTitle() {
 
 function handleInteract() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+
+  // E: Execute staggered Boss if within range
+  if (boss.isStaggered && !boss.isDead && player.position.distanceTo(boss.position) <= 3.6) {
+    input.lightBuffer = 0.24;
+    return;
+  }
+
+  // E: Rest at Wayfarer Shrine
   const distShrine = Math.hypot(
     player.position.x - WORLD_LANDMARKS.shrine.x,
     player.position.z - WORLD_LANDMARKS.shrine.z
@@ -408,7 +414,9 @@ const input = new InputManager({
   onCanvasClick: () => {
     if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded && !input.isPointerLocked()) {
       input.lockPointer();
+      return true; // Consume this re-lock click without triggering a stray swing
     }
+    return false;
   },
   onConfirm: () => {
     if (appMode === 'title') {
