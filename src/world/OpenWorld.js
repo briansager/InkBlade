@@ -16,8 +16,9 @@ export function getRiverCenterZ(x) {
 export const WORLD_LANDMARKS = {
   shrine: { name: 'Wayfarer Shrine', x: 0, z: 22, radius: 11 },
   bossArena: { name: 'Misty Courtyard Ruins', x: 0, z: -48, radius: 14.5 },
-  mountainSummit: { name: 'Shan Shui Overlook', x: -52, z: -12, radius: 11 },
-  bambooGrove: { name: 'Autumn Bamboo Crossing', x: 48, z: 14, radius: 16 },
+  mountainSummit: { name: 'Shan Shui Mountain Summit', x: -52, z: -12, radius: 13.5 },
+  bambooGrove: { name: 'Autumn Bamboo Crossing', x: 50, z: 14, radius: 14.5 },
+  shadowGorge: { name: 'Shadow River Gorge', x: -42, z: 28, radius: 14 },
 };
 
 export const BRIDGES = [
@@ -62,11 +63,16 @@ export function sampleBridgeHeight(x, z) {
  * Pure ground height (excluding bridge decks) used for terrain mesh generation & riverbanks.
  */
 export function getGroundOnlyHeight(x, z) {
-  // Flatten Central Wayfarer Shrine & Misty Courtyard Boss Arena
+  // Flatten Central Wayfarer Shrine & all 4 Regional Boss Landmarks
   const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
   const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
+  const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
+  const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
   const flatMask =
-    smoothstep(9.5, 19, dShrine) * smoothstep(14.5, 24, dBoss);
+    smoothstep(9.5, 19, dShrine) *
+    smoothstep(14.5, 24, dBoss) *
+    smoothstep(13.5, 22, dBamboo) *
+    smoothstep(13.0, 21, dGorge);
 
   // Subtle rolling ink-wash valley undulation
   let h =
@@ -250,6 +256,7 @@ export class OpenWorld {
     this._buildBossCourtyard();
     this._buildMountainSummit();
     this._buildBambooGroves();
+    this._buildShadowGorge();
     this._buildPerimeterPeaks();
     this._buildGroundMist();
     this._buildMapleLeaves();
@@ -667,6 +674,52 @@ export class OpenWorld {
 
     this._addCrimsonLantern(x + 4.5, z + 3.5);
     this._addMapleTree(x - 5.5, z - 4.2, 1.25);
+
+    // Subtle ink boundary ring at Master Zenkō's summit
+    this._addLandmarkRing(x, y + 0.06, z, 11.5, 0x262932);
+  }
+
+  _addLandmarkRing(x, y, z, radius, colorHex = 0x181b22) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.22, radius, 56),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y, z);
+    this.group.add(ring);
+  }
+
+  _buildShadowGorge() {
+    const { x, z, radius } = WORLD_LANDMARKS.shadowGorge;
+    const y = getGroundOnlyHeight(x, z);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.9 });
+
+    // Subtle ink-cobalt boundary ring for Kageyama's Mirage Gorge
+    this._addLandmarkRing(x, y + 0.05, z, radius - 0.5, 0x243456);
+
+    // Standing shadow monoliths around the gorge
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const px = x + Math.cos(a) * (radius + 1.2);
+      const pz = z + Math.sin(a) * (radius + 1.2);
+      const py = getGroundOnlyHeight(px, pz);
+      const h = 4.5 + (i % 3) * 1.8;
+      const mono = new THREE.Mesh(new THREE.BoxGeometry(0.95, h, 0.95), pillarMat);
+      mono.position.set(px, py + h * 0.5, pz);
+      mono.rotation.y = a;
+      mono.castShadow = true;
+      this.group.add(mono);
+      applyInkOutline(mono, { thickness: 0.028 });
+    }
+
+    this._addCrimsonLantern(x + 9.5, z - 6);
+    this._addCrimsonLantern(x - 9.5, z + 6);
   }
 
   _buildBambooGroves() {
@@ -723,7 +776,14 @@ export class OpenWorld {
       }
     });
 
-    // Extra autumn maple trees in the East Bamboo Crossing
+    // Extra autumn maple trees & boundary ring for Lady Vermilion's Bamboo Crossing
+    this._addLandmarkRing(
+      WORLD_LANDMARKS.bambooGrove.x,
+      getGroundOnlyHeight(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z) + 0.05,
+      WORLD_LANDMARKS.bambooGrove.z,
+      13.2,
+      0xa62028
+    );
     this._addMapleTree(42, 6, 1.1);
     this._addMapleTree(55, 18, 1.25);
     this._addMapleTree(40, -28, 1.05);

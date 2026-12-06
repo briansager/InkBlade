@@ -6,6 +6,7 @@ import {
   getTerrainHeight,
 } from './world/OpenWorld.js';
 import { Fighter } from './entities/Fighter.js';
+import { BOSS_ROSTER } from './combat/BossRoster.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
 import { AudioEngine } from './audio/AudioEngine.js';
@@ -23,8 +24,7 @@ import { setInkOutlinesEnabled } from './vfx/InkStyle.js';
 
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
-const BOSS_ENGAGE_RADIUS = 22;
-const BOSS_DISENGAGE_RADIUS = 30;
+const SLAIN_STORAGE_KEY = 'inkblade_slain_bosses_v1';
 
 // DOM references
 const canvas = document.getElementById('game-canvas');
@@ -38,6 +38,7 @@ const weaponKeyEl = document.getElementById('weapon-key');
 const toastBanner = document.getElementById('toast-banner');
 const interactPrompt = document.getElementById('interact-prompt');
 const pointerLockPill = document.getElementById('pointer-lock-pill');
+const dojoSelector = document.getElementById('dojo-selector');
 
 // Renderer setup
 const renderer = new THREE.WebGLRenderer({
@@ -53,7 +54,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-// Scene, OpenWorld & Entities
+// Scene & OpenWorld
 const scene = new THREE.Scene();
 const world = new OpenWorld(scene);
 
@@ -62,24 +63,53 @@ const playerSpawn = new THREE.Vector3(
   getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
   WORLD_LANDMARKS.shrine.z
 );
-const bossSpawn = new THREE.Vector3(
-  WORLD_LANDMARKS.bossArena.x,
-  getTerrainHeight(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z - 5),
-  WORLD_LANDMARKS.bossArena.z - 5
-);
-
 const player = new Fighter({ role: 'player', position: playerSpawn });
-const boss = new Fighter({ role: 'boss', position: bossSpawn });
-
+player.facingYaw = Math.PI;
 scene.add(player.root);
-scene.add(boss.root);
 
-player.facingYaw = Math.PI; // Facing North toward Ink-Span Bridge & Misty Courtyard Ruins
-boss.facingYaw = 0;
+// Persistent World Boss Slain State
+function loadSlainSet() {
+  try {
+    const raw = localStorage.getItem(SLAIN_STORAGE_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveSlainSet(set) {
+  try {
+    localStorage.setItem(SLAIN_STORAGE_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage errors
+  }
+}
+const slainBossIds = loadSlainSet();
+
+// Spawn all 4 unique regional Open-World Bosses at their landmarks
+const bosses = BOSS_ROSTER.map((cfg) => {
+  const pos = new THREE.Vector3(
+    cfg.spawn.x,
+    getTerrainHeight(cfg.spawn.x, cfg.spawn.z),
+    cfg.spawn.z
+  );
+  const b = new Fighter({ role: 'boss', position: pos, bossConfig: cfg });
+  b.facingYaw = 0;
+  if (slainBossIds.has(cfg.id)) {
+    b.isDead = true;
+    b.hp = 0;
+    b.root.visible = false;
+  }
+  scene.add(b.root);
+  return b;
+});
+
+let activeBoss = bosses[0];
+let engagedBoss = null;
+let isSparringDojo = false;
 
 // Camera, Audio, VFX & UI
 const lockOnCamera = new LockOnCamera(window.innerWidth / window.innerHeight);
-lockOnCamera.update(FIXED_DT, player.position, boss.position);
+lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
@@ -91,10 +121,10 @@ flowMedia.init();
 const playerTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.22 });
 const playerOffhandTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.2 });
 const bossTrail = new SwordTrail(scene, { edgeColor: 0xdba33b, lifetime: 0.26 });
+const bossOffhandTrail = new SwordTrail(scene, { edgeColor: 0x4b78ff, lifetime: 0.24 });
 
 // App mode: 'title' | 'creator' | 'intro' | 'playing'
 let appMode = 'title';
-let bossEngaged = false;
 let qualityMode = 'high';
 let toastTimer = 0;
 
@@ -135,9 +165,7 @@ function updateWeaponVisuals(weaponType) {
     isOdachi ? 0xdba33b : player.accentColorHex
   );
   playerOffhandTrail.material.uniforms.uEdgeColor.value.setHex(player.accentColorHex);
-  if (isOdachi) {
-    playerOffhandTrail.clear();
-  }
+  if (isOdachi) playerOffhandTrail.clear();
 }
 
 function applyQuality(mode) {
@@ -148,7 +176,88 @@ function applyQuality(mode) {
   world.setQuality(mode);
 }
 
-// Character Creator (Live 3D Stickman Preview + Class Stats)
+function updatePointerLockPill() {
+  if (!pointerLockPill) return;
+  const shouldShow =
+    appMode === 'playing' &&
+    !pauseMenu.isPaused &&
+    !combat.duelEnded &&
+    !input.isPointerLocked();
+  pointerLockPill.classList.toggle('hidden', !shouldShow);
+}
+
+// Engage a specific boss cleanly
+function engageBoss(bossFighter) {
+  if (!bossFighter || bossFighter.isDead) return;
+  engagedBoss = bossFighter;
+  activeBoss = bossFighter;
+  combat.setActiveBoss(bossFighter);
+  hud.setBossMeta(bossFighter.bossConfig);
+  hud.setBossPhase(bossFighter.phase);
+  if (hud.bossHud) hud.bossHud.classList.remove('hud-hidden');
+  lockOnCamera.setLockedOn(true);
+  world.setPhase(bossFighter.phase);
+  flowMedia.setPhase(bossFighter.phase);
+}
+
+// Disengage & leash boss smoothly back to its landmark post with full HP/Phase 1
+function disengageCurrentBoss() {
+  if (!engagedBoss) return;
+  const b = engagedBoss;
+  engagedBoss = null;
+  if (!b.isDead) {
+    b.reset();
+    b.position.y = getTerrainHeight(b.position.x, b.position.z);
+  }
+  lockOnCamera.setLockedOn(false);
+  world.setPhase(1);
+  flowMedia.setPhase(1);
+  if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+}
+
+// Sparring Dojo Boss Switcher
+function selectDojoBoss(bossId) {
+  const target = bosses.find((b) => b.bossId === bossId) || bosses[0];
+  isSparringDojo = true;
+  combat.isOpenWorld = false;
+
+  // Reset selected boss & place player right across from them in their landmark
+  target.root.visible = true;
+  target.reset();
+  target.position.y = getTerrainHeight(target.position.x, target.position.z);
+
+  player.reset();
+  player.applyCustomization(characterCreator.config);
+  const px = target.bossConfig.arenaCenter.x;
+  const pz = target.bossConfig.arenaCenter.z + 7.5;
+  player.position.set(px, getTerrainHeight(px, pz), pz);
+  player.facingYaw = Math.PI;
+
+  combat.reset();
+  bossTrail.clear();
+  bossOffhandTrail.clear();
+  engageBoss(target);
+  lockOnCamera.initialized = false;
+  lockOnCamera.update(FIXED_DT, player.position, target.position);
+
+  if (dojoSelector) {
+    dojoSelector.querySelectorAll('[data-dojo-boss]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-dojo-boss') === bossId);
+    });
+  }
+  hud.showCallout(`SPARRING · ${target.bossConfig.shortName}`, 'gold');
+}
+
+if (dojoSelector) {
+  dojoSelector.querySelectorAll('[data-dojo-boss]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectDojoBoss(btn.getAttribute('data-dojo-boss'));
+      input.lockPointer();
+    });
+  });
+}
+
+// Character Creator
 const characterCreator = new CharacterCreator({
   onChange: (cfg) => {
     player.applyCustomization(cfg);
@@ -166,6 +275,9 @@ const titleScreen = new TitleScreen({
     audio.unlock();
     input.clearBuffers();
     input.lockPointer();
+    isSparringDojo = false;
+    combat.isOpenWorld = true;
+    if (dojoSelector) dojoSelector.classList.add('hidden');
     appMode = 'intro';
     hud.setVisible(false);
     minimap.setVisible(false);
@@ -173,7 +285,7 @@ const titleScreen = new TitleScreen({
       appMode = 'playing';
       lockOnCamera.setLockedOn(false);
       lockOnCamera.initialized = false;
-      lockOnCamera.update(FIXED_DT, player.position, boss.position);
+      lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
       hud.setVisible(true);
       minimap.setVisible(true);
       if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
@@ -185,20 +297,11 @@ const titleScreen = new TitleScreen({
     input.clearBuffers();
     input.lockPointer();
     appMode = 'playing';
-    player.position.set(
-      WORLD_LANDMARKS.bossArena.x,
-      getTerrainHeight(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z + 7),
-      WORLD_LANDMARKS.bossArena.z + 7
-    );
-    bossEngaged = true;
-    lockOnCamera.setLockedOn(true);
-    lockOnCamera.initialized = false;
-    lockOnCamera.update(FIXED_DT, player.position, boss.position);
     flowMedia.startTheme();
     hud.setVisible(true);
     minimap.setVisible(true);
-    if (hud.bossHud) hud.bossHud.classList.remove('hud-hidden');
-    hud.showCallout('SPARRING DOJO · KUROGANE', 'gold');
+    if (dojoSelector) dojoSelector.classList.remove('hidden');
+    selectDojoBoss('kurogane');
     updatePointerLockPill();
   },
   onOpenCreator: () => {
@@ -241,17 +344,34 @@ const pauseMenu = new PauseMenu({
 // Combat System
 const combat = new CombatSystem({
   player,
-  boss,
+  boss: activeBoss,
   audio,
   impactVfx,
   camera: lockOnCamera,
   onCallout: (text, tone) => hud.showCallout(text, tone),
   onWeaponChange: updateWeaponVisuals,
   onSwitchStrike: () => hud.flashSwitchStrike(),
-  onPhase2: () => {
+  onPhase2: (b) => {
     world.setPhase(2);
     flowMedia.setPhase(2);
-    hud.showPhase2Banner();
+    hud.showPhase2Banner(b.bossConfig);
+  },
+  onBossDefeated: (b) => {
+    // Open World progression: mark slain, persist, show calligraphy banner & keep exploring!
+    slainBossIds.add(b.bossId);
+    saveSlainSet(slainBossIds);
+    engagedBoss = null;
+    lockOnCamera.setLockedOn(false);
+    world.setPhase(1);
+    flowMedia.setPhase(1);
+    if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+
+    const remaining = bosses.filter((x) => !x.isDead).length;
+    hud.showBanner(
+      'BOSS VANQUISHED',
+      `${b.bossConfig.name} · ${remaining > 0 ? `${remaining} REMAINING` : 'ALL REALM BOSSES FELLED'}`,
+      3.0
+    );
   },
   onDuelEnd: (outcome, stats) => {
     input.unlockPointer();
@@ -260,17 +380,7 @@ const combat = new CombatSystem({
   },
 });
 
-function updatePointerLockPill() {
-  if (!pointerLockPill) return;
-  const shouldShow =
-    appMode === 'playing' &&
-    !pauseMenu.isPaused &&
-    !combat.duelEnded &&
-    !input.isPointerLocked();
-  pointerLockPill.classList.toggle('hidden', !shouldShow);
-}
-
-// Stats, Mute, Pause, Lock-On & Reset
+// Utility toggles
 let showStats = false;
 function toggleStats() {
   showStats = !showStats;
@@ -295,24 +405,76 @@ function togglePause() {
   }
   if (appMode !== 'playing' || combat.duelEnded) return;
   const nowPaused = pauseMenu.toggle();
-  if (nowPaused) {
-    input.unlockPointer();
-  } else {
-    input.lockPointer();
-  }
+  if (nowPaused) input.unlockPointer();
+  else input.lockPointer();
   updatePointerLockPill();
 }
 
 function toggleLockOn() {
   if (appMode !== 'playing' || pauseMenu.isPaused) return;
-  const distToBoss = player.position.distanceTo(boss.position);
-  if (!lockOnCamera.isLockedOn && distToBoss <= BOSS_DISENGAGE_RADIUS && !boss.isDead) {
-    lockOnCamera.setLockedOn(true);
-    bossEngaged = true;
-    showToast('LOCK-ON ENGAGED');
+  if (!lockOnCamera.isLockedOn) {
+    // Find nearest living boss within lock-on range
+    let nearest = null;
+    let bestDist = 30;
+    for (const b of bosses) {
+      if (b.isDead || !b.root.visible) continue;
+      const d = player.position.distanceTo(b.position);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = b;
+      }
+    }
+    if (nearest) {
+      engageBoss(nearest);
+      showToast(`LOCKED ON · ${nearest.bossConfig.shortName}`);
+    }
   } else {
     lockOnCamera.setLockedOn(false);
     showToast('FREE EXPLORATION CAMERA');
+  }
+}
+
+function handleInteract() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+
+  // E: Execute staggered Boss if within range
+  if (
+    engagedBoss &&
+    engagedBoss.isStaggered &&
+    !engagedBoss.isDead &&
+    player.position.distanceTo(engagedBoss.position) <= 3.6
+  ) {
+    input.lightBuffer = 0.24;
+    return;
+  }
+
+  // E: Rest at Central Wayfarer Shrine (heals HP/Sha-Chi + resets slain world bosses!)
+  const distShrine = Math.hypot(
+    player.position.x - WORLD_LANDMARKS.shrine.x,
+    player.position.z - WORLD_LANDMARKS.shrine.z
+  );
+  if (distShrine < 10.5) {
+    player.hp = player.maxHp;
+    player.posture = player.maxPosture;
+
+    let respawned = false;
+    if (slainBossIds.size > 0) {
+      slainBossIds.clear();
+      saveSlainSet(slainBossIds);
+      bosses.forEach((b) => {
+        b.root.visible = true;
+        b.reset();
+        b.position.y = getTerrainHeight(b.position.x, b.position.z);
+      });
+      respawned = true;
+    }
+
+    audio.playPerfectDodge();
+    impactVfx.spawnPerfectDodgeBurst(player.position);
+    hud.showCallout(
+      respawned ? 'SHRINE RESTORED · ALL BOSSES REVIVED' : 'WAYFARER SHRINE · RESTORED',
+      'gold'
+    );
   }
 }
 
@@ -321,23 +483,36 @@ function resetFight() {
   if (flowMedia.isIntroActive) flowMedia.skipIntro();
   pauseMenu.close();
   endScreen.hide();
+
+  if (isSparringDojo) {
+    selectDojoBoss(activeBoss ? activeBoss.bossId : 'kurogane');
+    input.lockPointer();
+    updatePointerLockPill();
+    return;
+  }
+
   player.reset();
   player.applyCustomization(characterCreator.config);
-  boss.reset();
+  if (engagedBoss && !engagedBoss.isDead) {
+    engagedBoss.reset();
+    engagedBoss.position.y = getTerrainHeight(engagedBoss.position.x, engagedBoss.position.z);
+  }
+  engagedBoss = null;
   combat.reset();
   world.reset();
   flowMedia.setPhase(1);
   hud.reset();
   hud.setVisible(true);
   minimap.setVisible(true);
+  if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
-  bossEngaged = false;
+  bossOffhandTrail.clear();
   lockOnCamera.setLockedOn(false);
   lockOnCamera.initialized = false;
   appMode = 'playing';
-  lockOnCamera.update(FIXED_DT, player.position, boss.position);
+  lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
   hud.showCallout('RETURNED TO SHRINE', 'neutral');
   input.lockPointer();
   updatePointerLockPill();
@@ -348,9 +523,11 @@ function returnToTitle() {
   pauseMenu.close();
   endScreen.hide();
   input.unlockPointer();
+  isSparringDojo = false;
+  if (dojoSelector) dojoSelector.classList.add('hidden');
   player.reset();
   player.applyCustomization(characterCreator.config);
-  boss.reset();
+  engagedBoss = null;
   combat.reset();
   world.reset();
   audio.stopProceduralMusic();
@@ -361,34 +538,11 @@ function returnToTitle() {
   playerTrail.clear();
   playerOffhandTrail.clear();
   bossTrail.clear();
-  bossEngaged = false;
+  bossOffhandTrail.clear();
   lockOnCamera.setLockedOn(false);
   appMode = 'title';
   titleScreen.show();
   updatePointerLockPill();
-}
-
-function handleInteract() {
-  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
-
-  // E: Execute staggered Boss if within range
-  if (boss.isStaggered && !boss.isDead && player.position.distanceTo(boss.position) <= 3.6) {
-    input.lightBuffer = 0.24;
-    return;
-  }
-
-  // E: Rest at Wayfarer Shrine
-  const distShrine = Math.hypot(
-    player.position.x - WORLD_LANDMARKS.shrine.x,
-    player.position.z - WORLD_LANDMARKS.shrine.z
-  );
-  if (distShrine < 10.5) {
-    player.hp = player.maxHp;
-    player.posture = player.maxPosture;
-    audio.playPerfectDodge();
-    impactVfx.spawnPerfectDodgeBurst(player.position);
-    hud.showCallout('WAYFARER SHRINE · RESTORED', 'gold');
-  }
 }
 
 // Input Manager
@@ -397,15 +551,12 @@ const input = new InputManager({
   onToggleStats: toggleStats,
   onToggleMute: toggleMute,
   onReset: () => {
-    if (appMode === 'playing' && !pauseMenu.isPaused) {
-      resetFight();
-    }
+    if (appMode === 'playing' && !pauseMenu.isPaused) resetFight();
   },
   onTogglePause: togglePause,
   onToggleLockOn: toggleLockOn,
   onInteract: handleInteract,
   onPointerLockChange: (locked) => {
-    // If browser intercepts Esc and exits Pointer Lock during active gameplay, open Pause immediately
     if (!locked && appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
       pauseMenu.open();
     }
@@ -414,14 +565,12 @@ const input = new InputManager({
   onCanvasClick: () => {
     if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded && !input.isPointerLocked()) {
       input.lockPointer();
-      return true; // Consume this re-lock click without triggering a stray swing
+      return true;
     }
     return false;
   },
   onConfirm: () => {
-    if (appMode === 'title') {
-      titleScreen.triggerEnter();
-    }
+    if (appMode === 'title') titleScreen.triggerEnter();
   },
   onGamepadConnected: () => showToast('GAMEPAD CONNECTED'),
   onInputModeChange: updateControlHints,
@@ -456,19 +605,18 @@ let fpsFrames = 0;
 let fpsAccum = 0;
 let smoothedFrameMs = 16.67;
 
-function keepBossInCourtyard() {
-  const cx = WORLD_LANDMARKS.bossArena.x;
-  const cz = WORLD_LANDMARKS.bossArena.z;
-  const maxR = WORLD_LANDMARKS.bossArena.radius - boss.radius;
-  const dx = boss.position.x - cx;
-  const dz = boss.position.z - cz;
+function keepBossInLandmark(b) {
+  const cfg = b.bossConfig;
+  const maxR = cfg.arenaRadius - b.radius;
+  const dx = b.position.x - cfg.arenaCenter.x;
+  const dz = b.position.z - cfg.arenaCenter.z;
   const distSq = dx * dx + dz * dz;
   if (distSq > maxR * maxR) {
     const dist = Math.sqrt(distSq);
-    boss.position.x = cx + (dx / dist) * maxR;
-    boss.position.z = cz + (dz / dist) * maxR;
+    b.position.x = cfg.arenaCenter.x + (dx / dist) * maxR;
+    b.position.z = cfg.arenaCenter.z + (dz / dist) * maxR;
   }
-  boss.position.y = getTerrainHeight(boss.position.x, boss.position.z);
+  b.position.y = getTerrainHeight(b.position.x, b.position.z);
 }
 
 function fixedUpdate(dt) {
@@ -483,13 +631,15 @@ function fixedUpdate(dt) {
   if (appMode === 'title') {
     elapsedTime += dt;
     player.update(dt, { lockTarget: null });
-    boss.update(dt, { lockTarget: player.position });
+    bosses.forEach((b) => {
+      if (!b.isDead) b.update(dt, { lockTarget: null });
+    });
     world.update(elapsedTime, dt, player.position);
     titleScreen.updateAmbientCamera(dt, lockOnCamera.camera, player.position);
     return;
   }
 
-  // 2. Live 3D Character Creator Preview
+  // 2. Character Creator
   if (appMode === 'creator') {
     elapsedTime += dt;
     player.update(dt, { lockTarget: null });
@@ -498,13 +648,12 @@ function fixedUpdate(dt) {
     return;
   }
 
-  // 3. Intro Cutscene / Procedural 3D Sweep
+  // 3. Intro Cutscene
   if (appMode === 'intro' || flowMedia.isIntroActive) {
     elapsedTime += dt;
     player.update(dt, { lockTarget: null });
-    boss.update(dt, { lockTarget: player.position });
     world.update(elapsedTime, dt, player.position);
-    flowMedia.updateProceduralIntro(dt, lockOnCamera.camera, player.position, boss.position);
+    flowMedia.updateProceduralIntro(dt, lockOnCamera.camera, player.position, activeBoss.position);
     return;
   }
 
@@ -514,43 +663,71 @@ function fixedUpdate(dt) {
   if (combat.hitstopTimer > 0) {
     combat.hitstopTimer = Math.max(0, combat.hitstopTimer - dt);
     lockOnCamera.updateShakeOnly(dt);
-    hud.update(dt, { player, boss, stats: combat.stats });
+    hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
     return;
   }
 
-  // 5. Active Open-World Exploration & Boss Combat
+  // 5. Open-World Exploration & Multi-Boss Encounter Leash
   const timeScale = combat.tickTimeScale(dt);
   const simDt = dt * timeScale;
   elapsedTime += simDt;
 
-  // Auto-engage Boss Duel when crossing into Misty Courtyard Ruins
-  const distToBoss = player.position.distanceTo(boss.position);
-  if (!bossEngaged && !boss.isDead && distToBoss <= BOSS_ENGAGE_RADIUS) {
-    bossEngaged = true;
-    lockOnCamera.setLockedOn(true);
-    hud.showCallout('KUROGANE, THE RAIN-FORGED', 'crimson');
-  } else if (bossEngaged && !combat.duelEnded && distToBoss > BOSS_DISENGAGE_RADIUS) {
-    bossEngaged = false;
-    lockOnCamera.setLockedOn(false);
+  if (!isSparringDojo && !combat.duelEnded) {
+    if (!engagedBoss) {
+      // Proximity check against all 4 regional bosses
+      for (const b of bosses) {
+        if (b.isDead) continue;
+        const d = Math.hypot(
+          player.position.x - b.bossConfig.arenaCenter.x,
+          player.position.z - b.bossConfig.arenaCenter.z
+        );
+        if (d <= b.bossConfig.engageRadius) {
+          engageBoss(b);
+          hud.showCallout(b.bossConfig.name, 'crimson');
+          break;
+        }
+      }
+    } else if (!engagedBoss.isDead) {
+      // Encounter leash: if player retreats well outside landmark radius, boss resets cleanly
+      const distFromLandmark = Math.hypot(
+        player.position.x - engagedBoss.bossConfig.arenaCenter.x,
+        player.position.z - engagedBoss.bossConfig.arenaCenter.z
+      );
+      if (distFromLandmark > engagedBoss.bossConfig.leashRadius) {
+        disengageCurrentBoss();
+      }
+    }
   }
 
-  if (hud.bossHud) {
-    hud.bossHud.classList.toggle('hud-hidden', !bossEngaged && !combat.duelEnded);
-  }
-
-  // Contextual [E] Shrine Interact prompt
+  // Contextual [E] Shrine Interact / Reset World Bosses prompt
   if (interactPrompt) {
     const distShrine = Math.hypot(
       player.position.x - WORLD_LANDMARKS.shrine.x,
       player.position.z - WORLD_LANDMARKS.shrine.z
     );
-    interactPrompt.classList.toggle('hidden', distShrine >= 10.5 || combat.duelEnded);
+    const nearStaggered = Boolean(
+      engagedBoss &&
+        engagedBoss.isStaggered &&
+        !engagedBoss.isDead &&
+        player.position.distanceTo(engagedBoss.position) <= 3.6
+    );
+    if (nearStaggered) {
+      interactPrompt.textContent = '[E] EXECUTION STRIKE';
+      interactPrompt.classList.remove('hidden');
+    } else if (distShrine < 10.5 && !combat.duelEnded) {
+      interactPrompt.textContent =
+        slainBossIds.size > 0
+          ? '[E] REST & RESET WORLD BOSSES'
+          : '[E] REST AT WAYFARER SHRINE';
+      interactPrompt.classList.remove('hidden');
+    } else {
+      interactPrompt.classList.add('hidden');
+    }
   }
 
-  // Blade charge glint while holding Right-Click / RB toward Heavy Attack threshold
   player.heavyChargeProgress = input.getHeavyChargeProgress();
 
-  // Camera Orbit (360-degree raw mouse in Free Exploration + subtle framing nudge in Lock-On)
+  // Camera Orbit
   const orbit = input.consumeCameraOrbit(dt);
   if (orbit.x !== 0 || orbit.y !== 0) {
     lockOnCamera.addOrbitDelta(orbit.x, orbit.y);
@@ -576,27 +753,35 @@ function fixedUpdate(dt) {
   }
 
   const bossMoveDir =
-    bossEngaged && !combat.duelEnded ? combat.updateBossAI(simDt) : null;
+    engagedBoss && !engagedBoss.isDead && !combat.duelEnded
+      ? combat.updateBossAI(simDt)
+      : null;
 
   player.update(simDt, {
     moveWorldDir: combat.duelEnded ? null : moveWorldDir,
     sprint: !combat.duelEnded && input.isSprinting(),
-    lockTarget: lockOnCamera.isLockedOn ? boss.position : null,
+    lockTarget: lockOnCamera.isLockedOn && engagedBoss ? engagedBoss.position : null,
   });
 
-  boss.update(simDt, {
-    moveWorldDir: bossMoveDir,
-    sprint: false,
-    lockTarget: bossEngaged ? player.position : null,
-  });
+  // Update all 4 bosses (engaged boss fights; others maintain ambient idle pose at landmark)
+  for (const b of bosses) {
+    if (!b.root.visible) continue;
+    const isEngaged = b === engagedBoss && !b.isDead;
+    b.update(simDt, {
+      moveWorldDir: isEngaged ? bossMoveDir : null,
+      sprint: false,
+      lockTarget: isEngaged ? player.position : null,
+    });
+    if (!b.isDead) {
+      player.resolveSeparation(b);
+      keepBossInLandmark(b);
+    }
+  }
 
   combat.updateAttacks(simDt);
-
-  player.resolveSeparation(boss);
   resolveWorldCollision(player.position, player.radius);
-  keepBossInCourtyard();
 
-  // Sword Ribbon Trails
+  // Player Sword Trails
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
   if (playerEmitting) {
     player.getBladeBaseWorld(bladeBase);
@@ -621,34 +806,50 @@ function fixedUpdate(dt) {
     intensity: 0.92,
   });
 
-  const bossEmitting = Boolean(boss.attack && boss.attack.phase === 'active');
-  if (boss.attack && boss.attack.flashType === 'blue') {
+  // Engaged Boss Weapon Trails (including Kageyama's dual shadow sickles!)
+  const bTarget = engagedBoss || activeBoss;
+  const bossEmitting = Boolean(bTarget && bTarget.attack && bTarget.attack.phase === 'active');
+  if (bTarget && bTarget.attack && bTarget.attack.flashType === 'blue') {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0x0099ff);
-  } else if (boss.attack && boss.attack.flashType === 'red') {
+    bossOffhandTrail.material.uniforms.uEdgeColor.value.setHex(0x0099ff);
+  } else if (bTarget && bTarget.attack && bTarget.attack.flashType === 'red') {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff1a24);
-  } else if (boss.phase >= 2) {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff5226);
-  } else {
-    bossTrail.material.uniforms.uEdgeColor.value.setHex(0xdba33b);
+    bossOffhandTrail.material.uniforms.uEdgeColor.value.setHex(0xff1a24);
+  } else if (bTarget && bTarget.bossConfig) {
+    const col = bTarget.phase >= 2 ? bTarget.bossConfig.phase2TrailColor : bTarget.bossConfig.trailColor;
+    bossTrail.material.uniforms.uEdgeColor.value.setHex(col);
+    bossOffhandTrail.material.uniforms.uEdgeColor.value.setHex(col);
   }
 
   if (bossEmitting) {
-    boss.getBladeBaseWorld(bladeBase);
-    boss.getBladeTipWorld(bladeTip);
+    bTarget.getBladeBaseWorld(bladeBase);
+    bTarget.getBladeTipWorld(bladeTip);
   }
   bossTrail.update(simDt, {
     emitting: bossEmitting,
     baseWorld: bossEmitting ? bladeBase : null,
     tipWorld: bossEmitting ? bladeTip : null,
-    intensity: boss.attack && (boss.attack.isHeavy || boss.attack.flashType) ? 1.25 : 0.95,
+    intensity: bTarget && bTarget.attack && (bTarget.attack.isHeavy || bTarget.attack.flashType) ? 1.25 : 0.95,
+  });
+
+  const bossOffEmitting = bossEmitting && bTarget.hasOffhandBlade();
+  if (bossOffEmitting) {
+    bTarget.getOffhandBladeBaseWorld(bladeBase);
+    bTarget.getOffhandBladeTipWorld(bladeTip);
+  }
+  bossOffhandTrail.update(simDt, {
+    emitting: bossOffEmitting,
+    baseWorld: bossOffEmitting ? bladeBase : null,
+    tipWorld: bossOffEmitting ? bladeTip : null,
+    intensity: 0.95,
   });
 
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
-  lockOnCamera.update(dt, player.position, boss.position);
+  lockOnCamera.update(dt, player.position, engagedBoss ? engagedBoss.position : null);
   world.update(elapsedTime, dt, player.position);
-  hud.update(dt, { player, boss, stats: combat.stats });
-  minimap.update(player.position, player.facingYaw, boss.position, boss.isDead);
+  hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
+  minimap.update(player.position, player.facingYaw, bosses);
 }
 
 function updateStatsUI(rawDt) {

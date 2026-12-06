@@ -105,17 +105,37 @@ function createContactShadowTexture() {
 const sharedContactShadowTex = createContactShadowTexture();
 
 export class Fighter {
-  constructor({ role = 'player', position = new THREE.Vector3() } = {}) {
+  constructor({ role = 'player', position = new THREE.Vector3(), bossConfig = null } = {}) {
     this.role = role;
-    this.palette = PALETTES[role] || PALETTES.player;
+    this.bossConfig = bossConfig;
+    this.bossId = bossConfig ? bossConfig.id : role === 'boss' ? 'kurogane' : null;
+    const basePalette = PALETTES[role] || PALETTES.player;
+    this.palette = bossConfig
+      ? {
+          ...basePalette,
+          accent: bossConfig.accent,
+          eyeGlow: bossConfig.eyeGlow,
+          guard: bossConfig.accent,
+          staggerColor: bossConfig.accent,
+          scale: bossConfig.scale,
+          shoulderHalfWidth: bossConfig.shoulderHalfWidth,
+          maxHp: bossConfig.maxHp,
+          maxPosture: bossConfig.maxPosture,
+        }
+      : basePalette;
 
     this.root = new THREE.Group();
     this.root.position.copy(position);
     this.root.scale.setScalar(this.palette.scale);
     this.spawnPosition = position.clone();
 
-    // Weapon state (Player toggles between 'twinBlades' and 'odachi')
-    this.weaponType = role === 'player' ? 'twinBlades' : 'bossBlade';
+    // Weapon state
+    this.weaponType =
+      role === 'player'
+        ? 'twinBlades'
+        : bossConfig
+          ? bossConfig.weaponArchetype
+          : 'odachi';
 
     // Combat stats (HP & Sha-Chi Posture)
     this.classId = 'shadowRonin';
@@ -259,6 +279,93 @@ export class Fighter {
 
     const tipAnchor = new THREE.Object3D();
     tipAnchor.position.set(0, bladeStart + length + 0.16, 0);
+    group.add(tipAnchor);
+
+    return { group, baseAnchor, tipAnchor };
+  }
+
+  _buildSpearMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 1.95, 8), inkMat);
+    shaft.position.y = 0.72;
+    shaft.castShadow = true;
+    group.add(shaft);
+
+    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 8), accentMat);
+    tassel.position.y = 1.62;
+    tassel.rotation.x = Math.PI;
+    group.add(tassel);
+
+    const spearhead = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.42, 4), this.bladeMat);
+    spearhead.position.y = 1.92;
+    spearhead.castShadow = true;
+    spearhead.userData.skipInkOutline = true;
+    group.add(spearhead);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 1.45, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 2.15, 0);
+    group.add(tipAnchor);
+
+    return { group, baseAnchor, tipAnchor };
+  }
+
+  _buildStaffMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 2.15, 8), inkMat);
+    shaft.position.y = 0.65;
+    shaft.castShadow = true;
+    group.add(shaft);
+
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.22, 8), accentMat);
+    capTop.position.y = 1.68;
+    capTop.userData.skipInkOutline = true;
+    const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.22, 8), accentMat);
+    capBot.position.y = -0.38;
+    group.add(capTop, capBot);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 0.85, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 1.8, 0);
+    group.add(tipAnchor);
+
+    return { group, baseAnchor, tipAnchor };
+  }
+
+  _buildSickleMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.52, 8), inkMat);
+    handle.position.y = 0.16;
+    handle.castShadow = true;
+    group.add(handle);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.06, 8), accentMat);
+    collar.position.y = 0.42;
+    group.add(collar);
+
+    // Curved sickle hook blade
+    const hook1 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.06, 0.44), this.bladeMat);
+    hook1.position.set(0, 0.44, 0.2);
+    hook1.rotation.x = 0.22;
+    hook1.userData.skipInkOutline = true;
+    const hookTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.22, 4), this.bladeMat);
+    hookTip.position.set(0, 0.36, 0.44);
+    hookTip.rotation.x = Math.PI * 0.72;
+    hookTip.userData.skipInkOutline = true;
+    group.add(hook1, hookTip);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 0.38, 0.05);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 0.38, 0.52);
     group.add(tipAnchor);
 
     return { group, baseAnchor, tipAnchor };
@@ -501,8 +608,82 @@ export class Fighter {
       capeGroup.visible = false;
       this.torso.add(capeGroup);
       this.mantleGroups.cape = capeGroup;
+    } else if (this.bossId === 'vermilion') {
+      // Lady Vermilion: Twin vermilion-gold hair ribbons + flowing waist sash
+      const crown = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 16), accentMat);
+      crown.rotation.x = Math.PI / 2;
+      crown.position.y = 0.23;
+      this.headGroup.add(crown);
+
+      [-0.08, 0.08].forEach((ox) => {
+        const rp = new THREE.Group();
+        rp.position.set(ox, 0.23, -0.15);
+        const r = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.98, 0.016), accentMat);
+        r.position.y = -0.49;
+        r.castShadow = true;
+        rp.add(r);
+        this.headGroup.add(rp);
+        this.ribbons.push(rp);
+      });
+
+      // Flowing twin waist sash tails
+      [-0.14, 0.14].forEach((ox) => {
+        const sp = new THREE.Group();
+        sp.position.set(ox, 0.04, -0.1);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.02), accentMat);
+        s.position.y = -0.36;
+        sp.add(s);
+        this.pelvis.add(sp);
+        this.cloakPanels.push(sp);
+      });
+    } else if (this.bossId === 'zenko') {
+      // Master Zenkō: Conical sage hat + floating prayer-bead necklace
+      const sageHat = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.26, 18), inkMat);
+      sageHat.position.y = 0.32;
+      sageHat.castShadow = true;
+      const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.02, 8, 24), accentMat);
+      hatTrim.rotation.x = Math.PI / 2;
+      hatTrim.position.y = 0.2;
+      this.headGroup.add(sageHat, hatTrim);
+
+      // Prayer-bead necklace (10 beads around collar)
+      const beadGeo = new THREE.SphereGeometry(0.046, 8, 8);
+      for (let b = 0; b < 10; b++) {
+        const ba = (b / 10) * Math.PI * 2;
+        const bead = new THREE.Mesh(beadGeo, b % 2 === 0 ? accentMat : inkDarkMat);
+        bead.position.set(Math.cos(ba) * 0.22, 0.56, Math.sin(ba) * 0.16);
+        this.torso.add(bead);
+      }
+
+      // Single stoic hermit back robe strip
+      const backStrip = new THREE.Group();
+      backStrip.position.set(0, 0.52, -0.12);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.05, 0.025), inkDarkMat);
+      strip.position.y = -0.52;
+      backStrip.add(strip);
+      this.torso.add(backStrip);
+      this.cloakPanels.push(backStrip);
+    } else if (this.bossId === 'kageyama') {
+      // Kageyama: Lithe hooded assassin + twin tattered cobalt scarf tails
+      const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.44, 10), inkDarkMat);
+      cowl.position.set(0, 0.26, -0.04);
+      cowl.rotation.x = -0.22;
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 16), accentMat);
+      trim.position.set(0, 0.16, 0.08);
+      this.headGroup.add(cowl, trim);
+
+      [-0.08, 0.08].forEach((ox) => {
+        const sp = new THREE.Group();
+        sp.position.set(ox, 0.56, -0.12);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.92, 0.02), accentMat);
+        s.position.y = -0.46;
+        s.castShadow = true;
+        sp.add(s);
+        this.torso.add(sp);
+        this.ribbons.push(sp);
+      });
     } else {
-      // Boss (Kurogane): Antique-gold headband + twin whipping ribbons + tattered ink cape
+      // Kurogane (default): Antique-gold headband + twin whipping ribbons + tattered ink cape
       const headband = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.024, 8, 18), accentMat);
       headband.rotation.x = Math.PI / 2;
       headband.position.y = 0.21;
@@ -592,6 +773,29 @@ export class Fighter {
       this.weapon.add(this.odachi.group);
 
       this.setWeapon('twinBlades');
+    } else if (this.weaponType === 'spear') {
+      this.bossWeapon = this._buildSpearMesh({ accentMat, inkMat });
+      this.weapon.add(this.bossWeapon.group);
+      this.bladeBaseAnchor = this.bossWeapon.baseAnchor;
+      this.bladeTipAnchor = this.bossWeapon.tipAnchor;
+      this.offhandBaseAnchor = null;
+      this.offhandTipAnchor = null;
+    } else if (this.weaponType === 'staff') {
+      this.bossWeapon = this._buildStaffMesh({ accentMat, inkMat });
+      this.weapon.add(this.bossWeapon.group);
+      this.bladeBaseAnchor = this.bossWeapon.baseAnchor;
+      this.bladeTipAnchor = this.bossWeapon.tipAnchor;
+      this.offhandBaseAnchor = null;
+      this.offhandTipAnchor = null;
+    } else if (this.weaponType === 'sickles') {
+      this.bossWeapon = this._buildSickleMesh({ accentMat, inkMat });
+      this.bossOffhand = this._buildSickleMesh({ accentMat, inkMat });
+      this.weapon.add(this.bossWeapon.group);
+      this.offhandWeapon.add(this.bossOffhand.group);
+      this.bladeBaseAnchor = this.bossWeapon.baseAnchor;
+      this.bladeTipAnchor = this.bossWeapon.tipAnchor;
+      this.offhandBaseAnchor = this.bossOffhand.baseAnchor;
+      this.offhandTipAnchor = this.bossOffhand.tipAnchor;
     } else {
       this.bossBlade = this._buildBladeMesh({
         length: p.bladeLength,

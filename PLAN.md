@@ -68,8 +68,10 @@
 - **PBZ / Elden Ring Controls (`InputManager.js`)**: Canvas right-click `contextmenu` suppressed; **Right-Click Tap (`<200ms`)** = Light Combo, **Right-Click Hold (`>=200ms`)** = automatic Heavy Attack with blade charge glint, **Left-Click** = Deflect / Ghoststep / Guard, **`Space` Tap (`<220ms`)** = Dodge / Perfect Dodge, **`Space` Hold / `Shift`** = Sprint, **`Wheel`/`Q`** = Weapon Switch / Switch-Strike, **`MMB`/`Tab`** = Lock-On toggle, **`E`** = Interact (Wayfarer Shrine heal & ready for chests/NPCs), plus full matching Gamepad layout (`RB`/`X` Tap, `RT`/Hold `RB`, `LB`, `B`/`A` Tap, Hold `B`, `D-Pad`/`Y`, `R3`, `Start`).
 - **Title Screen Sparring Dojo Quick-Launch**: Jump straight into Kurogane's Courtyard or explore the full 260×260 Sumi-e Open World from the Central Wayfarer Shrine.
 
-### M9: 4 Unique Open-World Bosses & Encounter Leashes (Planned)
-- Populate the 260×260 open world with 4 distinct regional bosses (Misty Courtyard Ruins, Shan Shui Mountain Overlook, Autumn Bamboo Crossing, Ink-Span Gorge) with independent encounter leashes, unique weapon silhouettes, and custom Blue/Red Flash patterns.
+### M9: 4 Unique Open-World Bosses, Landmark Encounters & Encounter Leash System ✅ Complete
+- **4 Regional 3D Stickman Bosses (`BossRoster.js`, `Fighter.js`, `BossAI.js`, `CombatSystem.js`)**:
+  - **Kurogane, The Rain-Forged** (*North — Misty Courtyard Ruins*, Odachi), **Lady Vermilion, Lotus Spearman** (*East — Autumn Bamboo Crossing*, Ink-Steel Spear + backstep hops + leaping Red Flash dive), **Master Zenkō, Mountain Hermit** (*South-West Peak — Shan Shui Mountain Summit*, Sage Hat + prayer beads + Iron Bo Staff + shockwave slams), and **Kageyama, Mirage Assassin** (*West — Shadow River Gorge*, Hooded + Dual Shadow Sickles + ink-decoy lateral blink-dashes).
+- **Encounter Leash, Persistence & Dojo Selector**: Proximity engagement with dynamic Boss HUD seal/name/Phase 2 banners, automatic disengage & leash reset when retreating outside landmark bounds, `localStorage` slain progression with Wayfarer Shrine `[E]` reset & Minimap markers, open-world `BOSS VANQUISHED` banner, and a 4-boss selector in **Sparring Dojo**.
 
 ### M10: Treasure Chests, Weapon Arsenal & Blacksmith Upgrades (Planned)
 - Interactive open-world Treasure Chests (`E` prompt), expanded weapon arsenal (Twin Blades, Heavy Odachi, Ink Naginata, Crescent Dao), and a Wayfarer Blacksmith upgrade system.

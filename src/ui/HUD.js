@@ -8,6 +8,8 @@ export function formatDuelTime(seconds) {
 export class HUD {
   constructor() {
     this.bossHud = document.getElementById('boss-hud');
+    this.bossNameEl = document.getElementById('boss-name-label');
+    this.bossSealEl = document.getElementById('boss-seal-stamp');
     this.bossHpFill = document.getElementById('boss-hp-fill');
     this.bossHpTrail = document.getElementById('boss-hp-trail');
     this.bossPostureFill = document.getElementById('boss-posture-fill');
@@ -15,6 +17,10 @@ export class HUD {
     this.bossStatus = document.getElementById('boss-status');
     this.pip1 = document.getElementById('boss-pip-1');
     this.pip2 = document.getElementById('boss-pip-2');
+
+    this.phaseBanner = document.getElementById('phase-banner');
+    this.phaseBannerTitle = document.getElementById('phase-banner-title');
+    this.phaseBannerSub = document.getElementById('phase-banner-sub');
 
     this.playerHud = document.getElementById('player-hud');
     this.playerHpFill = document.getElementById('player-hp-fill');
@@ -32,7 +38,6 @@ export class HUD {
     this.statPerfectDodges = document.getElementById('counter-pdodges');
 
     this.calloutEl = document.getElementById('combat-callout');
-    this.phaseBanner = document.getElementById('phase-banner');
 
     // Delayed white/gold damage-trail percentages
     this._bossHpTrailPct = 100;
@@ -77,10 +82,31 @@ export class HUD {
     if (this.pip2) this.pip2.classList.toggle('active', isP2);
   }
 
-  showPhase2Banner() {
+  setBossMeta(bossConfig) {
+    if (!bossConfig) return;
+    if (this.bossNameEl) this.bossNameEl.textContent = bossConfig.name;
+    if (this.bossSealEl) this.bossSealEl.textContent = bossConfig.seal;
+  }
+
+  showPhase2Banner(bossConfig = null) {
     this.setBossPhase(2);
+    if (this.phaseBannerTitle) {
+      this.phaseBannerTitle.textContent =
+        (bossConfig && bossConfig.phase2Title) || 'PHASE II · ASHEN BLADE';
+    }
+    if (this.phaseBannerSub) {
+      this.phaseBannerSub.textContent =
+        (bossConfig && bossConfig.phase2Sub) || 'CRIMSON INK AWAKENING';
+    }
     this.phaseBanner.classList.add('visible');
     this._phaseBannerTimer = 2.4;
+  }
+
+  showBanner(title, subtitle = '', duration = 2.6) {
+    if (this.phaseBannerTitle) this.phaseBannerTitle.textContent = title;
+    if (this.phaseBannerSub) this.phaseBannerSub.textContent = subtitle;
+    this.phaseBanner.classList.add('visible');
+    this._phaseBannerTimer = duration;
   }
 
   showCallout(text, tone = 'neutral') {

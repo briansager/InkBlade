@@ -421,7 +421,7 @@ const ATTACKS = {
     name: 'bossP2Feint',
     style: 'slashLeftToRight',
     windup: 0.26,
-    activeEnd: 0.28, // Non-damaging feint flick
+    activeEnd: 0.28,
     duration: 0.32,
     hpDamage: 0,
     postureDamage: 0,
@@ -433,6 +433,320 @@ const ATTACKS = {
     isExecution: false,
     flashType: null,
     nextAttack: 'bossRedKiller',
+  },
+
+  // === LADY VERMILION (LOTUS SPEARMAN) ===
+  vermilionThrust1: {
+    name: 'vermilionThrust1',
+    style: 'execution',
+    windup: 0.34,
+    activeEnd: 0.46,
+    duration: 0.64,
+    hpDamage: 14,
+    postureDamage: 20,
+    range: 4.1,
+    lungeSpeed: 7.4,
+    hitstop: 0.045,
+    trauma: 0.26,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'vermilionThrust2',
+  },
+  vermilionThrust2: {
+    name: 'vermilionThrust2',
+    style: 'slashLeftToRight',
+    windup: 0.28,
+    activeEnd: 0.4,
+    duration: 0.74,
+    hpDamage: 16,
+    postureDamage: 24,
+    range: 4.15,
+    lungeSpeed: 6.8,
+    hitstop: 0.05,
+    trauma: 0.3,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: null,
+  },
+  vermilionBlue1: {
+    name: 'vermilionBlue1',
+    style: 'blueBrutal',
+    windup: 0.48,
+    activeEnd: 0.62,
+    duration: 0.74,
+    hpDamage: 18,
+    postureDamage: 30,
+    range: 4.35,
+    lungeSpeed: 10.6,
+    hitstop: 0.055,
+    trauma: 0.35,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: 'vermilionBlue2',
+  },
+  vermilionBlue2: {
+    name: 'vermilionBlue2',
+    style: 'execution',
+    windup: 0.2,
+    activeEnd: 0.34,
+    duration: 0.78,
+    hpDamage: 20,
+    postureDamage: 34,
+    range: 4.45,
+    lungeSpeed: 11.4,
+    hitstop: 0.07,
+    trauma: 0.42,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: null,
+  },
+  vermilionRedDive: {
+    name: 'vermilionRedDive',
+    style: 'redKiller',
+    windup: 0.58,
+    activeEnd: 0.74,
+    duration: 1.12,
+    hpDamage: 34,
+    postureDamage: 62,
+    range: 4.65,
+    lungeSpeed: 13.2,
+    hitstop: 0.095,
+    trauma: 0.58,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'red',
+    nextAttack: null,
+  },
+  vermilionP2Feint: {
+    name: 'vermilionP2Feint',
+    style: 'slashRightToLeft',
+    windup: 0.22,
+    activeEnd: 0.24,
+    duration: 0.28,
+    hpDamage: 0,
+    postureDamage: 0,
+    range: 0,
+    lungeSpeed: 5.5,
+    hitstop: 0,
+    trauma: 0,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'vermilionBlue1',
+  },
+
+  // === MASTER ZENKŌ (MOUNTAIN HERMIT — IRON BO STAFF) ===
+  zenkoSweep1: {
+    name: 'zenkoSweep1',
+    style: 'slashRightToLeft',
+    windup: 0.44,
+    activeEnd: 0.58,
+    duration: 0.8,
+    hpDamage: 18,
+    postureDamage: 28,
+    range: 3.7,
+    lungeSpeed: 5.2,
+    hitstop: 0.055,
+    trauma: 0.34,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'zenkoSweep2',
+  },
+  zenkoSweep2: {
+    name: 'zenkoSweep2',
+    style: 'slashLeftToRight',
+    windup: 0.36,
+    activeEnd: 0.5,
+    duration: 0.9,
+    hpDamage: 20,
+    postureDamage: 32,
+    range: 3.75,
+    lungeSpeed: 5.6,
+    hitstop: 0.065,
+    trauma: 0.38,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+    nextAttack: null,
+  },
+  zenkoBlue1: {
+    name: 'zenkoBlue1',
+    style: 'slashRightToLeft',
+    windup: 0.32,
+    activeEnd: 0.42,
+    duration: 0.52,
+    hpDamage: 12,
+    postureDamage: 20,
+    range: 3.6,
+    lungeSpeed: 5.8,
+    hitstop: 0.04,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'zenkoBlue2',
+  },
+  zenkoBlue2: {
+    name: 'zenkoBlue2',
+    style: 'blueBrutal',
+    windup: 0.46,
+    activeEnd: 0.62,
+    duration: 0.92,
+    hpDamage: 24,
+    postureDamage: 40,
+    range: 3.85,
+    lungeSpeed: 8.6,
+    hitstop: 0.075,
+    trauma: 0.46,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: null,
+  },
+  zenkoRedSlam: {
+    name: 'zenkoRedSlam',
+    style: 'redKiller',
+    windup: 0.68,
+    activeEnd: 0.84,
+    duration: 1.28,
+    hpDamage: 40,
+    postureDamage: 72,
+    range: 4.35,
+    lungeSpeed: 6.2,
+    hitstop: 0.11,
+    trauma: 0.68,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'red',
+    shockwaveOnActive: true,
+    nextAttack: null,
+  },
+  zenkoP2Slam1: {
+    name: 'zenkoP2Slam1',
+    style: 'heavyCleave',
+    windup: 0.46,
+    activeEnd: 0.6,
+    duration: 0.82,
+    hpDamage: 24,
+    postureDamage: 38,
+    range: 4.1,
+    lungeSpeed: 5.8,
+    hitstop: 0.08,
+    trauma: 0.5,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+    shockwaveOnActive: true,
+    nextAttack: 'zenkoRedSlam',
+  },
+
+  // === KAGEYAMA (MIRAGE ASSASSIN — DUAL SHADOW SICKLES) ===
+  kageSlash1: {
+    name: 'kageSlash1',
+    style: 'twinCross',
+    windup: 0.3,
+    activeEnd: 0.42,
+    duration: 0.56,
+    hpDamage: 13,
+    postureDamage: 18,
+    range: 3.15,
+    lungeSpeed: 7.4,
+    hitstop: 0.04,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'kageSlash2',
+  },
+  kageSlash2: {
+    name: 'kageSlash2',
+    style: 'slashLeftToRight',
+    windup: 0.24,
+    activeEnd: 0.36,
+    duration: 0.64,
+    hpDamage: 15,
+    postureDamage: 22,
+    range: 3.2,
+    lungeSpeed: 7.8,
+    hitstop: 0.045,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: null,
+  },
+  kageBlueCross: {
+    name: 'kageBlueCross',
+    style: 'blueBrutal',
+    windup: 0.46,
+    activeEnd: 0.62,
+    duration: 0.88,
+    hpDamage: 22,
+    postureDamage: 36,
+    range: 3.7,
+    lungeSpeed: 12.2,
+    hitstop: 0.07,
+    trauma: 0.42,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: null,
+  },
+  kageRedHook: {
+    name: 'kageRedHook',
+    style: 'redKiller',
+    windup: 0.6,
+    activeEnd: 0.76,
+    duration: 1.14,
+    hpDamage: 35,
+    postureDamage: 62,
+    range: 3.85,
+    lungeSpeed: 9.4,
+    hitstop: 0.095,
+    trauma: 0.58,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'red',
+    nextAttack: null,
+  },
+  kageP2Flank1: {
+    name: 'kageP2Flank1',
+    style: 'twinCross',
+    windup: 0.24,
+    activeEnd: 0.34,
+    duration: 0.44,
+    hpDamage: 13,
+    postureDamage: 20,
+    range: 3.25,
+    lungeSpeed: 8.6,
+    hitstop: 0.035,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'kageP2Flank2',
+  },
+  kageP2Flank2: {
+    name: 'kageP2Flank2',
+    style: 'slashRightToLeft',
+    windup: 0.2,
+    activeEnd: 0.3,
+    duration: 0.42,
+    hpDamage: 14,
+    postureDamage: 22,
+    range: 3.3,
+    lungeSpeed: 8.8,
+    hitstop: 0.035,
+    trauma: 0.26,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'kageBlueCross',
   },
 };
 
@@ -448,6 +762,7 @@ export class CombatSystem {
     onSwitchStrike = null,
     onPhase2 = null,
     onDuelEnd = null,
+    onBossDefeated = null,
   }) {
     this.player = player;
     this.boss = boss;
@@ -459,6 +774,8 @@ export class CombatSystem {
     this.onSwitchStrike = onSwitchStrike;
     this.onPhase2 = onPhase2;
     this.onDuelEnd = onDuelEnd;
+    this.onBossDefeated = onBossDefeated;
+    this.isOpenWorld = true;
 
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
@@ -475,6 +792,17 @@ export class CombatSystem {
       boss: this.boss,
       player: this.player,
       onStartAttack: (fighter, key) => this._startAttack(fighter, key),
+      onMirageDash: (b, dir) => {
+        // Kageyama lateral shadow blink-dash with ink-decoy afterimages
+        const startPos = b.position.clone();
+        const rightX = Math.cos(b.facingYaw) * dir;
+        const rightZ = -Math.sin(b.facingYaw) * dir;
+        const endPos = startPos.clone().add(new THREE.Vector3(rightX * 3.2, 0, rightZ * 3.2));
+        resolveWorldCollision(endPos, b.radius);
+        this.impactVfx.spawnAfterimages(startPos, endPos, b.facingYaw, 3);
+        b.position.copy(endPos);
+        this.audio.playWhoosh(false);
+      },
     });
 
     this._tempDiff = new THREE.Vector3();
@@ -491,6 +819,13 @@ export class CombatSystem {
       executions: 0,
       damageTaken: 0,
     };
+  }
+
+  setActiveBoss(bossFighter) {
+    if (this.boss === bossFighter) return;
+    this.boss = bossFighter;
+    this._phase2BurstDone = bossFighter ? bossFighter.phase >= 2 : false;
+    this.bossAI.setBoss(bossFighter);
   }
 
   reset() {
@@ -588,7 +923,7 @@ export class CombatSystem {
       this.camera.addTrauma(0.78);
 
       if (this.onPhase2) {
-        this.onPhase2();
+        this.onPhase2(b);
       }
     }
 
@@ -745,6 +1080,13 @@ export class CombatSystem {
       if (!atk.whooshPlayed) {
         atk.whooshPlayed = true;
         this.audio.playWhoosh(atk.isHeavy);
+        if (atk.shockwaveOnActive) {
+          this.impactVfx.spawnPostureBreak(
+            attacker.position.clone().setY(0.25),
+            0x181c24
+          );
+          this.camera.addTrauma(0.42);
+        }
       }
       if (!atk.hasHit && atk.range > 0) {
         this._checkHit(attacker, defender, atk);
@@ -997,8 +1339,7 @@ export class CombatSystem {
   }
 
   _triggerDeath(fighter) {
-    if (this.duelEnded) return;
-    this.duelEnded = true;
+    if (fighter.isDead) return;
 
     fighter.hp = 0;
     fighter.isDead = true;
@@ -1008,12 +1349,19 @@ export class CombatSystem {
 
     const isVictory = fighter.role === 'boss';
     if (isVictory) {
-      // Dramatic slow-mo final blow (0.18x for 1.2s)
-      this.triggerSlowMo(0.18, 1.2);
+      this.triggerSlowMo(0.18, this.isOpenWorld ? 0.9 : 1.2);
       this.audio.playExecution();
       this.camera.addTrauma(0.85);
+
+      if (this.isOpenWorld && this.onBossDefeated) {
+        // Open World: allow seamless continued exploration toward remaining bosses!
+        this.onBossDefeated(fighter, { ...this.stats });
+        return;
+      }
     }
 
+    if (this.duelEnded) return;
+    this.duelEnded = true;
     if (this.onDuelEnd) {
       this.onDuelEnd(isVictory ? 'victory' : 'defeat', { ...this.stats });
     }
