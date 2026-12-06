@@ -13,24 +13,23 @@ export class ImpactVFX {
     const inkGeo = new THREE.OctahedronGeometry(0.065, 0);
 
     this.sparkMat = new THREE.MeshBasicMaterial({
-      color: 0xffd678,
+      color: 0xe69c1c,
       transparent: true,
       opacity: 1,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
     this.inkDarkMat = new THREE.MeshBasicMaterial({
-      color: 0x0b0c10,
+      color: 0x08090d,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.96,
       depthWrite: false,
     });
 
     this.inkCrimsonMat = new THREE.MeshBasicMaterial({
-      color: 0xc9262e,
+      color: 0xd92028,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
       depthWrite: false,
     });
 
@@ -69,14 +68,13 @@ export class ImpactVFX {
     this.flashDuration = 0.14;
     this.flashMaxIntensity = 0;
 
-    // Expanding shockwave / Blue Flash calligraphy ring
-    const ringGeo = new THREE.RingGeometry(0.22, 0.38, 36);
+    // Expanding shockwave / Blue Flash calligraphy ring (NormalBlending for crisp parchment contrast)
+    const ringGeo = new THREE.RingGeometry(0.24, 0.42, 36);
     this.ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffd275,
+      color: 0xd99b26,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this.ringMesh = new THREE.Mesh(ringGeo, this.ringMat);
@@ -87,13 +85,12 @@ export class ImpactVFX {
     this.ringMaxScale = 5.5;
 
     // Red Flash pulsing ground warning arc (sector in front of Boss)
-    const arcGeo = new THREE.RingGeometry(0.6, 3.5, 32, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const arcGeo = new THREE.RingGeometry(0.6, 3.55, 32, 1, -Math.PI * 0.42, Math.PI * 0.84);
     this.redArcMat = new THREE.MeshBasicMaterial({
-      color: 0xff2832,
+      color: 0xe61c24,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this.redArcMesh = new THREE.Mesh(arcGeo, this.redArcMat);
@@ -108,29 +105,27 @@ export class ImpactVFX {
   }
 
   _buildAfterimagePool() {
-    const torsoGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.72, 7);
-    const cloakGeo = new THREE.BoxGeometry(0.46, 0.88, 0.18);
-    const hatGeo = new THREE.ConeGeometry(0.52, 0.2, 12);
+    const torsoGeo = new THREE.CylinderGeometry(0.11, 0.08, 0.65, 8);
+    const headGeo = new THREE.SphereGeometry(0.16, 10, 8);
+    const hatGeo = new THREE.ConeGeometry(0.54, 0.22, 14);
 
     for (let i = 0; i < MAX_AFTERIMAGES; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x38b6ff,
+        color: 0x0084e6,
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
 
       const root = new THREE.Group();
       const torso = new THREE.Mesh(torsoGeo, mat);
-      torso.position.y = 1.15;
-      const cloak = new THREE.Mesh(cloakGeo, mat);
-      cloak.position.set(0, 0.75, -0.14);
-      cloak.rotation.x = 0.25;
+      torso.position.y = 1.2;
+      const head = new THREE.Mesh(headGeo, mat);
+      head.position.y = 1.72;
       const hat = new THREE.Mesh(hatGeo, mat);
-      hat.position.y = 1.82;
+      hat.position.y = 1.88;
 
-      root.add(torso, cloak, hat);
+      root.add(torso, head, hat);
       root.visible = false;
       this.group.add(root);
 

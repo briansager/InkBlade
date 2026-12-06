@@ -12,6 +12,7 @@ import { EndScreen } from './ui/EndScreen.js';
 import { TitleScreen } from './ui/TitleScreen.js';
 import { PauseMenu } from './ui/PauseMenu.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
+import { setInkOutlinesEnabled } from './vfx/InkStyle.js';
 
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
@@ -38,7 +39,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.42;
+renderer.toneMappingExposure = 1.04;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 // Scene, Arena & Entities
@@ -175,6 +176,7 @@ const pauseMenu = new PauseMenu({
     audio.setVolumes({ master: s.master, sfx: s.sfx, music: s.music });
     flowMedia.setMusicMix(s.master * s.music);
     applyQuality(s.quality);
+    setInkOutlinesEnabled(scene, s.style === 'sumie');
   },
 });
 

@@ -53,9 +53,10 @@
 - **HTML5 Gamepad API**: Full controller polling (`Left Stick`, `X/RB`, `Y/RT`, `LB`, `B/A`, `LT/D-Pad`, `Start`), `GAMEPAD CONNECTED` toast, and dynamic control-hint switching.
 - **PWA & Deployment**: Standalone `manifest.json`, offline-ready `sw.js`, SVG icons, relative `./` Vite base config, GitHub Pages workflow (`.github/workflows/deploy.yml`), and portfolio `README.md`.
 
-### M6: GLSL Ink-Outline Shader & Mixamo `.glb` Asset Pipeline (Planned)
-- Custom inverted-hull / screen-space sumi-e ink-outline post-pass shader.
-- Modular `GLTFLoader` pipeline for swapping procedural rigs with Mixamo `.glb` animated wuxia characters while preserving blade anchors and combat state timing.
+### M6: 3D Sumi-e Ink Stickman Art Direction Overhaul & Mixamo `.glb` Pipeline ✅ Complete
+- **3D Ink-Brush Stickman Fighters**: Pitch-black tapered ink-brush stickman anatomy with glowing eye-slit accents, Player conical straw hat + dynamic 4-segment flowing crimson scarf, and Boss broader-shouldered ink silhouette + tattered cape strips + whipping antique-gold headband ribbons + oversized ink-steel odachi.
+- **Bright Rice-Paper 3D Diorama**: Luminous parchment sky/fog (`#e6e1d6`) shifting to Crimson Ink Dusk (`#d9b5ac`) in Phase 2, hand-brushed Ensō calligraphy courtyard floor, swaying ink-wash bamboo groves, crimson paper lanterns, Shan Shui ink mountain ridges, diagonal ink-rain strokes, and wind-blown crimson maple leaves.
+- **GLSL Ink-Outline & Mixamo `.glb` Pipeline**: Inverted-hull GLSL sumi-e ink outlines with live `SUMI-E INK` / `MOONLIT REALISM` Pause toggle, plus zero-error `GLTFLoader` + `AnimationMixer` pipeline (`public/models/player.glb`, `boss.glb`) with silent procedural stickman fallback.
 
 ### M7: Second Boss, Arena Selector & Sparring Dojo (Planned)
 - Second unique boss encounter with distinct weapon archetype and Flash cadence.

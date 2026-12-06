@@ -84,7 +84,7 @@ body.victory-vignette::after {
   transform: translateY(-1px);
 }
 
-/* === Atmospheric Title Screen === */
+/* === Atmospheric Title Screen (Sumi-e Ink over Rice Paper) === */
 .title-screen-overlay {
   position: fixed;
   inset: 0;
@@ -92,7 +92,7 @@ body.victory-vignette::after {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at center, rgba(10, 15, 24, 0.18) 0%, rgba(7, 10, 16, 0.76) 100%);
+  background: radial-gradient(circle at center, rgba(16, 18, 24, 0.25) 0%, rgba(12, 14, 18, 0.62) 100%);
   opacity: 0;
   transition: opacity 420ms ease;
 }
@@ -106,9 +106,14 @@ body.victory-vignette::after {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 28px 36px;
+  padding: 30px 40px;
   max-width: 720px;
   width: 92vw;
+  background: rgba(10, 12, 16, 0.78);
+  border: 1px solid rgba(232, 222, 204, 0.22);
+  border-top: 2px solid #d4323a;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 20px 56px rgba(8, 10, 14, 0.45);
 }
 
 .title-seal {
@@ -388,24 +393,31 @@ body.victory-vignette::after {
   background: rgba(20, 22, 28, 0.88);
 }
 
-/* === Sumi-e Calligraphy Combat HUD === */
+/* === Sumi-e Calligraphy Combat HUD (High-Contrast Ink Panels on Parchment) === */
 .hud-panel {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 12;
+  padding: 10px 16px 11px;
+  background: rgba(11, 13, 18, 0.82);
+  border: 1px solid rgba(226, 214, 192, 0.2);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(10, 12, 16, 0.34);
   transition: opacity 320ms ease;
 }
 
 .boss-hud {
-  top: 20px;
-  width: min(560px, 80vw);
+  top: 18px;
+  width: min(580px, 82vw);
+  border-top: 2px solid #c92c34;
 }
 
 .player-hud {
-  bottom: 58px;
-  width: min(370px, 68vw);
+  bottom: 54px;
+  width: min(390px, 70vw);
+  border-bottom: 2px solid rgba(226, 206, 172, 0.38);
 }
 
 .hud-header {
@@ -605,14 +617,15 @@ body.victory-vignette::after {
 /* === Top-Right Duel Timer & Style Tracker === */
 .style-tracker {
   position: fixed;
-  top: 20px;
-  right: 22px;
-  min-width: 146px;
+  top: 18px;
+  right: 20px;
+  min-width: 148px;
   padding: 9px 12px;
-  background: rgba(8, 10, 14, 0.64);
-  border: 1px solid rgba(215, 206, 186, 0.16);
-  border-right: 2px solid rgba(201, 44, 52, 0.6);
+  background: rgba(11, 13, 18, 0.84);
+  border: 1px solid rgba(215, 206, 186, 0.2);
+  border-right: 2px solid #c92c34;
   backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(10, 12, 16, 0.32);
   pointer-events: none;
   z-index: 12;
   transition: opacity 320ms ease;
@@ -690,14 +703,18 @@ body.victory-vignette::after {
 
 .combat-callout {
   position: fixed;
-  top: 22%;
+  top: 24%;
   left: 50%;
   transform: translate(-50%, -50%) scale(0.96);
-  font-size: 17px;
-  font-weight: 700;
+  padding: 6px 20px;
+  background: rgba(10, 12, 16, 0.82);
+  border-top: 1px solid rgba(232, 222, 204, 0.24);
+  border-bottom: 1px solid rgba(232, 222, 204, 0.24);
+  font-size: 16px;
+  font-weight: 800;
   letter-spacing: 0.28em;
   color: #f4ebd8;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
   opacity: 0;
   transition: opacity 180ms ease, transform 180ms ease;
   pointer-events: none;
@@ -887,15 +904,15 @@ body.victory-vignette::after {
 .controls-hint {
   position: fixed;
   left: 20px;
-  bottom: 16px;
+  bottom: 14px;
   padding: 7px 14px;
-  border-radius: 4px;
-  background: rgba(8, 10, 14, 0.62);
-  border: 1px solid rgba(215, 206, 186, 0.16);
+  border-radius: 3px;
+  background: rgba(11, 13, 18, 0.84);
+  border: 1px solid rgba(215, 206, 186, 0.22);
   backdrop-filter: blur(6px);
   font-size: 11.5px;
   letter-spacing: 0.05em;
-  color: rgba(232, 226, 214, 0.78);
+  color: rgba(238, 232, 220, 0.86);
   pointer-events: none;
   z-index: 10;
   transition: opacity 320ms ease;

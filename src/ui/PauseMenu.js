@@ -5,6 +5,7 @@ const DEFAULT_SETTINGS = {
   sfx: 0.85,
   music: 0.7,
   quality: 'high', // 'high' | 'performance'
+  style: 'sumie', // 'sumie' | 'realism'
 };
 
 export class PauseMenu {
@@ -20,6 +21,7 @@ export class PauseMenu {
     this.masterVal = document.getElementById('val-master');
     this.sfxVal = document.getElementById('val-sfx');
     this.musicVal = document.getElementById('val-music');
+    this.styleBtn = document.getElementById('toggle-style-btn');
     this.qualityBtn = document.getElementById('toggle-quality-btn');
 
     this.isPaused = false;
@@ -51,6 +53,14 @@ export class PauseMenu {
     bindSlider(this.sfxSlider, 'sfx');
     bindSlider(this.musicSlider, 'music');
 
+    if (this.styleBtn) {
+      this.styleBtn.addEventListener('click', () => {
+        this.settings.style = this.settings.style === 'sumie' ? 'realism' : 'sumie';
+        this._syncControlsFromSettings();
+        this._saveAndEmit();
+      });
+    }
+
     if (this.qualityBtn) {
       this.qualityBtn.addEventListener('click', () => {
         this.settings.quality = this.settings.quality === 'high' ? 'performance' : 'high';
@@ -75,6 +85,7 @@ export class PauseMenu {
         sfx: typeof parsed.sfx === 'number' ? parsed.sfx : DEFAULT_SETTINGS.sfx,
         music: typeof parsed.music === 'number' ? parsed.music : DEFAULT_SETTINGS.music,
         quality: parsed.quality === 'performance' ? 'performance' : 'high',
+        style: parsed.style === 'realism' ? 'realism' : 'sumie',
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -103,6 +114,12 @@ export class PauseMenu {
     if (this.masterVal) this.masterVal.textContent = `${m}%`;
     if (this.sfxVal) this.sfxVal.textContent = `${s}%`;
     if (this.musicVal) this.musicVal.textContent = `${mu}%`;
+
+    if (this.styleBtn) {
+      this.styleBtn.textContent =
+        this.settings.style === 'sumie' ? 'SUMI-E INK' : 'MOONLIT REALISM';
+      this.styleBtn.classList.toggle('perf', this.settings.style === 'realism');
+    }
 
     if (this.qualityBtn) {
       this.qualityBtn.textContent =

@@ -1,67 +1,67 @@
 import * as THREE from 'three';
+import { applyInkOutline } from '../vfx/InkStyle.js';
+import { loadOptionalRig } from './ModelLoader.js';
 
 const PALETTES = {
   player: {
-    robe: 0x222733,
-    robeDark: 0x161a24,
-    rimColor: 0x8ec2ff,
-    accent: 0xc92a32,
-    accentEmissive: 0x4a0c10,
-    trim: 0xd6c7aa,
-    hat: 0x3b352e,
-    blade: 0xe6edf5,
-    guard: 0xa62a30,
-    odachiGuard: 0xdba84c,
-    iframeGlow: 0xe8424a,
-    staggerColor: 0xff424a,
+    ink: 0x090a0e,
+    inkSecondary: 0x14171f,
+    accent: 0xd9262e, // Vivid crimson scarf & hat trim
+    eyeGlow: 0xff3b42,
+    blade: 0x181c24,
+    bladeEdge: 0xd9262e,
+    guard: 0xd9262e,
+    odachiGuard: 0xdba33b,
+    iframeGlow: 0xe62e36,
+    staggerColor: 0xe62e36,
     scale: 1.0,
+    shoulderHalfWidth: 0.21,
     bladeLength: 1.18,
     maxHp: 100,
     maxPosture: 100,
   },
   boss: {
-    robe: 0x1c202b,
-    robeDark: 0x12151e,
-    rimColor: 0xf0c26c,
-    accent: 0xdfb152,
-    accentEmissive: 0x4d370e,
-    trim: 0xa3874c,
-    hat: 0x26231f,
-    blade: 0xe2e8f0,
-    guard: 0xdfb152,
-    iframeGlow: 0xf2c568,
-    staggerColor: 0xffc04f,
-    scale: 1.14,
-    bladeLength: 1.5,
+    ink: 0x07080c,
+    inkSecondary: 0x12141c,
+    accent: 0xdba33b, // Antique imperial gold headband & ribbons
+    eyeGlow: 0xffc445,
+    blade: 0x151820,
+    bladeEdge: 0xdba33b,
+    guard: 0xdba33b,
+    iframeGlow: 0xe6b24c,
+    staggerColor: 0xd99b26,
+    scale: 1.18,
+    shoulderHalfWidth: 0.28,
+    bladeLength: 1.68,
     maxHp: 280,
     maxPosture: 130,
   },
 };
-
-function applyFresnelRim(material, rimHex, strength = 0.55) {
-  const rimColor = new THREE.Color(rimHex);
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = { value: rimColor };
-    shader.uniforms.uRimStrength = { value: strength };
-    shader.fragmentShader =
-      `uniform vec3 uRimColor;\nuniform float uRimStrength;\n` +
-      shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
-        `
-        vec3 rimViewDir = normalize(vViewPosition);
-        float rimFactor = pow(1.0 - clamp(abs(dot(normalize(normal), rimViewDir)), 0.0, 1.0), 2.4);
-        gl_FragColor.rgb += uRimColor * rimFactor * uRimStrength;
-        #include <dithering_fragment>
-        `
-      );
-  };
-}
 
 function shortestAngleDiff(current, target) {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (diff < -Math.PI) diff += Math.PI * 2;
   return diff;
 }
+
+function createContactShadowTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
+  g.addColorStop(0, 'rgba(10, 12, 16, 0.48)');
+  g.addColorStop(0.55, 'rgba(10, 12, 16, 0.18)');
+  g.addColorStop(1, 'rgba(10, 12, 16, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const sharedContactShadowTex = createContactShadowTexture();
 
 export class Fighter {
   constructor({ role = 'player', position = new THREE.Vector3() } = {}) {
@@ -124,7 +124,28 @@ export class Fighter {
     this.localMoveZ = 0;
 
     this._iframeMaterials = [];
+    this.scarfSegments = [];
+    this.cloakPanels = [];
+    this.ribbons = [];
+    this.externalRig = null;
+
     this._buildRig();
+    this._tryAttachExternalRig();
+  }
+
+  _tryAttachExternalRig() {
+    loadOptionalRig(this.role, 1.82).then((rig) => {
+      if (!rig) return;
+      this.externalRig = rig;
+      this.body.visible = false;
+      this.root.add(rig.model);
+
+      if (rig.rightHandBone) {
+        this.weapon.position.set(0, 0, 0);
+        this.weapon.rotation.set(Math.PI * 0.5, 0, 0);
+        rig.rightHandBone.add(this.weapon);
+      }
+    });
   }
 
   reset() {
@@ -153,33 +174,35 @@ export class Fighter {
     }
   }
 
-  _buildBladeMesh({ length, width = 0.052, hiltLength = 0.3, guardColor, robeDarkMat }) {
+  _buildBladeMesh({ length, width = 0.056, hiltLength = 0.3, guardColor, inkMat }) {
     const group = new THREE.Group();
 
     const hilt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.022, 0.025, hiltLength, 8),
-      robeDarkMat
+      inkMat
     );
     hilt.position.y = -hiltLength * 0.25;
     group.add(hilt);
 
     const guardMat = new THREE.MeshStandardMaterial({
       color: guardColor,
-      roughness: 0.32,
-      metalness: 0.78,
+      roughness: 0.38,
+      metalness: 0.45,
     });
-    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.024, 10), guardMat);
+    const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.026, 10), guardMat);
     tsuba.position.y = hiltLength * 0.28;
     group.add(tsuba);
 
     const bladeStart = hiltLength * 0.28 + 0.02;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, length, width), this.bladeMat);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.024, length, width), this.bladeMat);
     blade.position.y = bladeStart + length * 0.5;
     blade.castShadow = true;
+    blade.userData.skipInkOutline = true;
     group.add(blade);
 
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(width * 0.55, 0.16, 4), this.bladeMat);
-    tip.position.y = bladeStart + length + 0.08;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(width * 0.56, 0.18, 4), this.bladeMat);
+    tip.position.y = bladeStart + length + 0.09;
+    tip.userData.skipInkOutline = true;
     group.add(tip);
 
     const baseAnchor = new THREE.Object3D();
@@ -187,7 +210,7 @@ export class Fighter {
     group.add(baseAnchor);
 
     const tipAnchor = new THREE.Object3D();
-    tipAnchor.position.set(0, bladeStart + length + 0.14, 0);
+    tipAnchor.position.set(0, bladeStart + length + 0.16, 0);
     group.add(tipAnchor);
 
     return { group, baseAnchor, tipAnchor };
@@ -196,235 +219,257 @@ export class Fighter {
   _buildRig() {
     const p = this.palette;
 
-    const robeMat = new THREE.MeshStandardMaterial({
-      color: p.robe,
-      roughness: 0.65,
-      metalness: 0.16,
+    // Razor-sharp pitch-black sumi-e ink material
+    const inkMat = new THREE.MeshStandardMaterial({
+      color: p.ink,
+      roughness: 0.92,
+      metalness: 0.04,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-    applyFresnelRim(robeMat, p.rimColor, 0.58);
 
-    const robeDarkMat = new THREE.MeshStandardMaterial({
-      color: p.robeDark,
-      roughness: 0.72,
-      metalness: 0.14,
+    const inkDarkMat = new THREE.MeshStandardMaterial({
+      color: p.inkSecondary,
+      roughness: 0.88,
+      metalness: 0.05,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-    applyFresnelRim(robeDarkMat, p.rimColor, 0.48);
 
     const accentMat = new THREE.MeshStandardMaterial({
       color: p.accent,
-      roughness: 0.45,
-      metalness: 0.35,
-      emissive: p.accentEmissive,
-      emissiveIntensity: 0.35,
-    });
-
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0x262428,
-      roughness: 0.78,
-      metalness: 0.08,
+      roughness: 0.48,
+      metalness: 0.18,
+      emissive: p.accent,
+      emissiveIntensity: 0.16,
     });
 
     this.bladeMat = new THREE.MeshStandardMaterial({
       color: p.blade,
-      roughness: 0.16,
-      metalness: 0.92,
-      emissive: 0x1a222d,
-      emissiveIntensity: 0.18,
+      roughness: 0.25,
+      metalness: 0.72,
+      emissive: 0x0c0e14,
+      emissiveIntensity: 0.12,
     });
 
-    this._iframeMaterials.push(robeMat, robeDarkMat);
+    this._iframeMaterials.push(inkMat, inkDarkMat);
+
+    // Soft grounded contact shadow beneath stickman feet
+    const shadowDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.45, 1.45),
+      new THREE.MeshBasicMaterial({
+        map: sharedContactShadowTex,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.02;
+    shadowDisc.userData.skipInkOutline = true;
+    this.root.add(shadowDisc);
 
     // Body pivot
     this.body = new THREE.Group();
     this.root.add(this.body);
 
-    // Pelvis
+    // Pelvis (sleek ink joint)
     this.pelvis = new THREE.Group();
     this.pelvis.position.y = 0.96;
     this.body.add(this.pelvis);
 
-    const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.26), robeDarkMat);
-    pelvisMesh.castShadow = true;
-    this.pelvis.add(pelvisMesh);
+    const pelvisBall = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), inkMat);
+    pelvisBall.castShadow = true;
+    this.pelvis.add(pelvisBall);
 
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.16, 10), accentMat);
-    sash.position.y = 0.08;
+    // Minimalist waist sash accent
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.09, 10), accentMat);
+    sash.position.y = 0.05;
     sash.castShadow = true;
     this.pelvis.add(sash);
 
-    // Torso
+    // Torso (tapered ink-brush stickman spine + expressive shoulder crossbar)
     this.torso = new THREE.Group();
-    this.torso.position.y = 0.12;
+    this.torso.position.y = 0.08;
     this.pelvis.add(this.torso);
 
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.21, 0.56, 8), robeMat);
-    chest.position.y = 0.28;
-    chest.scale.set(1.08, 1, 0.78);
-    chest.castShadow = true;
-    chest.receiveShadow = true;
-    this.torso.add(chest);
+    const torsoTopR = this.role === 'boss' ? 0.125 : 0.095;
+    const torsoBotR = this.role === 'boss' ? 0.085 : 0.07;
+    const spine = new THREE.Mesh(
+      new THREE.CylinderGeometry(torsoTopR, torsoBotR, 0.6, 10),
+      inkMat
+    );
+    spine.position.y = 0.3;
+    spine.castShadow = true;
+    this.torso.add(spine);
 
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.24), accentMat);
-    lapel.position.set(0.02, 0.28, 0.11);
-    lapel.rotation.z = -0.22;
-    this.torso.add(lapel);
+    // Expressive shoulder crossbar
+    const shoulderBar = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.058, p.shoulderHalfWidth * 1.75, 6, 10),
+      inkMat
+    );
+    shoulderBar.rotation.z = Math.PI / 2;
+    shoulderBar.position.y = 0.56;
+    shoulderBar.castShadow = true;
+    this.torso.add(shoulderBar);
 
-    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.29, 0.14, 8), robeDarkMat);
-    mantle.position.y = 0.52;
-    mantle.scale.set(1.18, 1, 0.82);
-    mantle.castShadow = true;
-    this.torso.add(mantle);
-
-    if (this.role === 'boss') {
-      const pauldronGeo = new THREE.BoxGeometry(0.24, 0.12, 0.28);
-      const leftPauldron = new THREE.Mesh(pauldronGeo, accentMat);
-      leftPauldron.position.set(-0.36, 0.54, 0);
-      leftPauldron.rotation.z = 0.3;
-      const rightPauldron = new THREE.Mesh(pauldronGeo, accentMat);
-      rightPauldron.position.set(0.36, 0.54, 0);
-      rightPauldron.rotation.z = -0.3;
-      this.torso.add(leftPauldron, rightPauldron);
-    }
-
-    // Cloak panels
-    this.cloakPanels = [];
-    const backCloakPivot = new THREE.Group();
-    backCloakPivot.position.set(0, 0.48, -0.17);
-    const backCloak = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.96, 0.04), robeDarkMat);
-    backCloak.position.y = -0.48;
-    backCloak.castShadow = true;
-    backCloakPivot.add(backCloak);
-
-    const cloakHem = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.11, 0.045), accentMat);
-    cloakHem.position.y = -0.92;
-    backCloakPivot.add(cloakHem);
-    this.torso.add(backCloakPivot);
-    this.cloakPanels.push(backCloakPivot);
-
-    [-1, 1].forEach((side) => {
-      const sidePivot = new THREE.Group();
-      sidePivot.position.set(side * 0.23, 0.02, -0.02);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.58, 0.34), robeMat);
-      tail.position.y = -0.29;
-      tail.castShadow = true;
-      sidePivot.add(tail);
-      this.pelvis.add(sidePivot);
-      this.cloakPanels.push(sidePivot);
-    });
-
-    // Head
+    // Head (clean spherical ink-brush head + minimalist glowing eye slit)
     this.headGroup = new THREE.Group();
-    this.headGroup.position.y = 0.62;
+    this.headGroup.position.y = 0.64;
     this.torso.add(this.headGroup);
 
-    const headMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 2), skinMat);
-    headMesh.position.y = 0.14;
-    headMesh.scale.set(0.92, 1.08, 0.96);
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 14), inkMat);
+    headMesh.position.y = 0.16;
     headMesh.castShadow = true;
     this.headGroup.add(headMesh);
 
-    this.ribbons = [];
+    const eyeMat = new THREE.MeshBasicMaterial({ color: p.eyeGlow });
+    const eyeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.026, 0.04), eyeMat);
+    eyeSlit.position.set(0, 0.165, 0.155);
+    eyeSlit.userData.skipInkOutline = true;
+    this.headGroup.add(eyeSlit);
+
     if (this.role === 'player') {
-      const hatMat = new THREE.MeshStandardMaterial({
-        color: p.hat,
-        roughness: 0.82,
-        metalness: 0.08,
-      });
-      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.22, 16), hatMat);
-      hat.position.y = 0.26;
+      // Iconic ink-black conical straw hat (douli) with crimson trim
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.22, 18), inkMat);
+      hat.position.y = 0.31;
       hat.castShadow = true;
       this.headGroup.add(hat);
 
-      const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.02, 8, 16), accentMat);
+      const hatRim = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.016, 8, 24), accentMat);
+      hatRim.rotation.x = Math.PI / 2;
+      hatRim.position.y = 0.21;
+      this.headGroup.add(hatRim);
+
+      const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 8, 16), accentMat);
       hatBand.rotation.x = Math.PI / 2;
-      hatBand.position.y = 0.22;
+      hatBand.position.y = 0.27;
       this.headGroup.add(hatBand);
+
+      // Multi-segment dynamic flowing crimson scarf trailing from neck
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.036, 8, 14), accentMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.6;
+      this.torso.add(collar);
+
+      let parentNode = this.torso;
+      for (let s = 0; s < 4; s++) {
+        const segPivot = new THREE.Group();
+        if (s === 0) {
+          segPivot.position.set(0.03, 0.58, -0.12);
+        } else {
+          segPivot.position.set(0, -0.25, 0);
+        }
+        const width = 0.12 - s * 0.018;
+        const segMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(width, 0.27, 0.022),
+          accentMat
+        );
+        segMesh.position.y = -0.135;
+        segMesh.castShadow = true;
+        segPivot.add(segMesh);
+        parentNode.add(segPivot);
+        this.scarfSegments.push(segPivot);
+        parentNode = segPivot;
+      }
     } else {
-      const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.06, 12), accentMat);
-      headband.position.y = 0.19;
+      // Boss (Kurogane): Antique-gold headband + twin whipping ribbons + tattered ink cape
+      const headband = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.024, 8, 18), accentMat);
+      headband.rotation.x = Math.PI / 2;
+      headband.position.y = 0.21;
       this.headGroup.add(headband);
 
-      const crownCrest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 4), accentMat);
-      crownCrest.position.set(0, 0.28, 0.13);
-      crownCrest.rotation.x = 0.28;
-      this.headGroup.add(crownCrest);
-
-      const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
-      const eyeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.04), eyeGlowMat);
-      eyeSlit.position.set(0, 0.15, 0.135);
-      this.headGroup.add(eyeSlit);
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 4), accentMat);
+      crest.position.set(0, 0.3, 0.14);
+      crest.rotation.x = 0.28;
+      this.headGroup.add(crest);
 
       [-0.06, 0.06].forEach((offsetX) => {
         const ribPivot = new THREE.Group();
-        ribPivot.position.set(offsetX, 0.19, -0.15);
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.68, 0.015), accentMat);
-        rib.position.y = -0.34;
+        ribPivot.position.set(offsetX, 0.21, -0.16);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.85, 0.016), accentMat);
+        rib.position.y = -0.425;
+        rib.castShadow = true;
         ribPivot.add(rib);
         this.headGroup.add(ribPivot);
         this.ribbons.push(ribPivot);
       });
+
+      // Tattered flowing ink cloak/cape strips (3 dynamic strips)
+      [-0.2, 0, 0.2].forEach((offsetX, idx) => {
+        const capePivot = new THREE.Group();
+        capePivot.position.set(offsetX, 0.56, -0.12);
+        const len = idx === 1 ? 1.08 : 0.92;
+        const w = idx === 1 ? 0.2 : 0.14;
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.024), inkDarkMat);
+        strip.position.y = -len * 0.5;
+        strip.castShadow = true;
+        capePivot.add(strip);
+
+        if (idx === 1) {
+          const hem = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.09, 0.028), accentMat);
+          hem.position.y = -len + 0.045;
+          capePivot.add(hem);
+        }
+
+        this.torso.add(capePivot);
+        this.cloakPanels.push(capePivot);
+      });
     }
 
-    // Arms
-    this.leftArm = this._createArm(-1, robeMat, robeDarkMat);
-    this.rightArm = this._createArm(1, robeMat, robeDarkMat);
+    // Tapered Ink-Brush Arms
+    this.leftArm = this._createArm(-1, p.shoulderHalfWidth, inkMat);
+    this.rightArm = this._createArm(1, p.shoulderHalfWidth, inkMat);
     this.torso.add(this.leftArm.shoulder, this.rightArm.shoulder);
 
     // Weapon Mounts
     this.weapon = new THREE.Group();
-    this.weapon.position.set(0, -0.34, 0.05);
+    this.weapon.position.set(0, -0.34, 0.04);
     this.weapon.rotation.x = Math.PI * 0.44;
     this.rightArm.forearm.add(this.weapon);
 
     this.offhandWeapon = new THREE.Group();
-    this.offhandWeapon.position.set(0, -0.34, 0.05);
+    this.offhandWeapon.position.set(0, -0.34, 0.04);
     this.offhandWeapon.rotation.x = Math.PI * 0.44;
     this.leftArm.forearm.add(this.offhandWeapon);
 
     if (this.role === 'player') {
-      // 1. Twin Ink Blades (Right + Left short blades)
       this.twinRight = this._buildBladeMesh({
-        length: 0.86,
-        width: 0.044,
+        length: 0.9,
+        width: 0.046,
         hiltLength: 0.24,
         guardColor: p.guard,
-        robeDarkMat,
+        inkMat,
       });
       this.weapon.add(this.twinRight.group);
 
       this.twinLeft = this._buildBladeMesh({
-        length: 0.82,
-        width: 0.042,
+        length: 0.86,
+        width: 0.044,
         hiltLength: 0.24,
         guardColor: p.guard,
-        robeDarkMat,
+        inkMat,
       });
       this.offhandWeapon.add(this.twinLeft.group);
 
-      // 2. Heavy Odachi (Long two-handed greatsword)
       this.odachi = this._buildBladeMesh({
-        length: 1.72,
-        width: 0.068,
+        length: 1.78,
+        width: 0.072,
         hiltLength: 0.44,
         guardColor: p.odachiGuard,
-        robeDarkMat,
+        inkMat,
       });
       this.odachi.group.visible = false;
       this.weapon.add(this.odachi.group);
 
       this.setWeapon('twinBlades');
     } else {
-      // Boss Imperial Nodachi
       this.bossBlade = this._buildBladeMesh({
         length: p.bladeLength,
-        width: 0.058,
-        hiltLength: 0.36,
+        width: 0.074,
+        hiltLength: 0.42,
         guardColor: p.guard,
-        robeDarkMat,
+        inkMat,
       });
       this.weapon.add(this.bossBlade.group);
       this.bladeBaseAnchor = this.bossBlade.baseAnchor;
@@ -433,20 +478,19 @@ export class Fighter {
       this.offhandTipAnchor = null;
     }
 
-    // Legs
-    this.leftLeg = this._createLeg(-1, robeDarkMat, robeMat);
-    this.rightLeg = this._createLeg(1, robeDarkMat, robeMat);
+    // Tapered Ink-Brush Legs
+    this.leftLeg = this._createLeg(-1, inkMat);
+    this.rightLeg = this._createLeg(1, inkMat);
     this.pelvis.add(this.leftLeg.hip, this.rightLeg.hip);
 
-    // Status ground ring (dodge i-frames & stagger indicator)
-    const ringGeo = new THREE.RingGeometry(0.55, 0.82, 32);
+    // Status ground ring (NormalBlending so it reads crisply on bright rice-paper!)
+    const ringGeo = new THREE.RingGeometry(0.56, 0.84, 32);
     this._statusRingMat = new THREE.MeshBasicMaterial({
       color: p.iframeGlow,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     });
     this._statusRing = new THREE.Mesh(ringGeo, this._statusRingMat);
     this._statusRing.rotation.x = -Math.PI / 2;
@@ -454,18 +498,76 @@ export class Fighter {
     this.root.add(this._statusRing);
 
     // Floating execution reticle diamond (shown when staggered)
-    const crestGeo = new THREE.OctahedronGeometry(0.18, 0);
+    const crestGeo = new THREE.OctahedronGeometry(0.2, 0);
     this._staggerCrestMat = new THREE.MeshBasicMaterial({
-      color: 0xff3b3f,
+      color: 0xe6242c,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this._staggerCrest = new THREE.Mesh(crestGeo, this._staggerCrestMat);
-    this._staggerCrest.position.set(0, 1.35, 0.25);
+    this._staggerCrest.position.set(0, 1.4, 0.25);
     this._staggerCrest.visible = false;
     this.root.add(this._staggerCrest);
+
+    // Subtle crisp ink outline for SUMI-E INK mode
+    applyInkOutline(this.body, { thickness: 0.012 });
+  }
+
+  _createArm(side, shoulderHalfWidth, inkMat) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * shoulderHalfWidth, 0.55, 0);
+
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), inkMat);
+    shoulder.add(joint);
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.34, 8), inkMat);
+    upperArm.position.y = -0.17;
+    upperArm.castShadow = true;
+    shoulder.add(upperArm);
+
+    const forearm = new THREE.Group();
+    forearm.position.y = -0.34;
+
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), inkMat);
+    forearm.add(elbow);
+
+    const foreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.33, 8), inkMat);
+    foreMesh.position.y = -0.165;
+    foreMesh.castShadow = true;
+    forearm.add(foreMesh);
+    shoulder.add(forearm);
+
+    return { shoulder, forearm };
+  }
+
+  _createLeg(side, inkMat) {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.115, -0.04, 0);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.05, 0.45, 8), inkMat);
+    thigh.position.y = -0.225;
+    thigh.castShadow = true;
+    hip.add(thigh);
+
+    const shin = new THREE.Group();
+    shin.position.y = -0.45;
+
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), inkMat);
+    shin.add(knee);
+
+    const shinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.036, 0.46, 8), inkMat);
+    shinMesh.position.y = -0.23;
+    shinMesh.castShadow = true;
+    shin.add(shinMesh);
+
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.2), inkMat);
+    foot.position.set(0, -0.45, 0.05);
+    foot.castShadow = true;
+    shin.add(foot);
+
+    hip.add(shin);
+    return { hip, shin };
   }
 
   setWeapon(weaponKey) {
@@ -495,51 +597,6 @@ export class Fighter {
 
   toggleWeapon() {
     return this.setWeapon(this.weaponType === 'twinBlades' ? 'odachi' : 'twinBlades');
-  }
-
-  _createArm(side, upperMat, lowerMat) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.33, 0.48, 0);
-
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.34, 8), upperMat);
-    upperArm.position.y = -0.17;
-    upperArm.castShadow = true;
-    shoulder.add(upperArm);
-
-    const forearm = new THREE.Group();
-    forearm.position.y = -0.34;
-    const foreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.05, 0.32, 8), lowerMat);
-    foreMesh.position.y = -0.16;
-    foreMesh.castShadow = true;
-    forearm.add(foreMesh);
-    shoulder.add(forearm);
-
-    return { shoulder, forearm };
-  }
-
-  _createLeg(side, thighMat, shinMat) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.14, -0.06, 0);
-
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.088, 0.44, 8), thighMat);
-    thigh.position.y = -0.22;
-    thigh.castShadow = true;
-    hip.add(thigh);
-
-    const shin = new THREE.Group();
-    shin.position.y = -0.44;
-    const shinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.055, 0.44, 8), shinMat);
-    shinMesh.position.y = -0.22;
-    shinMesh.castShadow = true;
-    shin.add(shinMesh);
-
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.22), thighMat);
-    foot.position.set(0, -0.44, 0.05);
-    foot.castShadow = true;
-    shin.add(foot);
-
-    hip.add(shin);
-    return { hip, shin };
   }
 
   get position() {
@@ -701,7 +758,56 @@ export class Fighter {
     this.localMoveX = this.velocity.x * cosY - this.velocity.z * sinY;
 
     this._updateAnimation(dt, sprint);
+    this._updateFlowingCloth(dt);
+    this._updateExternalRig(dt);
     this._updateStatusVisuals();
+  }
+
+  _updateFlowingCloth() {
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const dodgeBoost = this.isDodging ? 0.65 : 0;
+
+    // Multi-segment Player crimson scarf whipping behind motion & wind
+    for (let i = 0; i < this.scarfSegments.length; i++) {
+      const seg = this.scarfSegments[i];
+      const wave = Math.sin(this.animTime * 6.2 - i * 0.85) * (0.14 + i * 0.05);
+      const sideWave = Math.cos(this.animTime * 4.4 - i * 0.7) * 0.12;
+      const lift = (i === 0 ? 0.42 : 0.14) + speed * 0.075 + dodgeBoost * 0.35;
+      seg.rotation.x = Math.min(1.35, lift + wave);
+      seg.rotation.z = sideWave - this.localMoveX * 0.04;
+    }
+
+    // Boss tattered ink cape strips
+    for (let i = 0; i < this.cloakPanels.length; i++) {
+      const strip = this.cloakPanels[i];
+      strip.rotation.x =
+        0.24 + Math.sin(this.animTime * 3.8 + i * 1.1) * 0.1 + speed * 0.055;
+      strip.rotation.z = (i - 1) * 0.12 + Math.cos(this.animTime * 2.9 + i) * 0.06;
+    }
+
+    // Boss antique-gold headband ribbons
+    for (let i = 0; i < this.ribbons.length; i++) {
+      this.ribbons[i].rotation.x =
+        0.52 + Math.sin(this.animTime * 5.6 + i * 1.4) * 0.18 + speed * 0.06;
+      this.ribbons[i].rotation.z = Math.cos(this.animTime * 3.8 + i * 1.7) * 0.16;
+    }
+  }
+
+  _updateExternalRig(dt) {
+    if (!this.externalRig) return;
+
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    let state = 'idle';
+    if (this.isDead) state = 'death';
+    else if (this.isStaggered) state = 'stagger';
+    else if (this.hitstunTimer > 0) state = 'hitstun';
+    else if (this.isDodging) state = 'dodge';
+    else if (this.attack) state = this.attack.isHeavy ? 'heavy' : 'light';
+    else if (this.isGuarding) state = 'guard';
+    else if (speed > 0.35) state = 'move';
+
+    this.externalRig.playState(state);
+    this.externalRig.update(dt);
   }
 
   _updateAnimation(dt, sprint) {
@@ -712,33 +818,30 @@ export class Fighter {
     const breathSlow = Math.sin(this.animTime * 1.2);
     const lerpT = 1 - Math.exp(-16 * dt);
 
-    // Reset blade glint & offhand rotation (Phase 2 Boss keeps smoldering gold-crimson blade aura)
     if (this.role === 'boss' && this.phase >= 2) {
-      const auraPulse = 0.55 + 0.35 * Math.sin(this.animTime * 6.5);
-      this.bladeMat.emissive.setHex(0xff5e24);
+      const auraPulse = 0.65 + 0.35 * Math.sin(this.animTime * 6.5);
+      this.bladeMat.emissive.setHex(0xe8421e);
       this.bladeMat.emissiveIntensity = auraPulse;
     } else {
-      this.bladeMat.emissive.setHex(0x1a222d);
-      this.bladeMat.emissiveIntensity = 0.18;
+      this.bladeMat.emissive.setHex(0x0c0e14);
+      this.bladeMat.emissiveIntensity = 0.12;
     }
     this.offhandWeapon.rotation.set(Math.PI * 0.44, 0, 0);
 
     if (this.isTransitioning) {
       const p = 1 - this.transitionTimer / Math.max(0.01, this.transitionDuration);
       if (p < 0.48) {
-        // Kneel and gather crimson-gold ink energy
         this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.36, lerpT);
         this.torso.rotation.set(0.45, 0, 0);
         this.rightArm.shoulder.rotation.set(-0.6, 0, -0.35);
         this.leftArm.shoulder.rotation.set(-0.6, 0, 0.35);
       } else {
-        // Erupt skyward in Phase 2 awakening!
         this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, 0.06, lerpT);
         this.torso.rotation.set(-0.22, 0, 0);
         this.rightArm.shoulder.rotation.set(-2.65, 0, -0.35);
         this.rightArm.forearm.rotation.set(-0.2, 0, 0);
         this.leftArm.shoulder.rotation.set(-1.9, 0, 0.55);
-        this.bladeMat.emissive.setHex(0xff5a24);
+        this.bladeMat.emissive.setHex(0xff4a20);
         this.bladeMat.emissiveIntensity = 2.0;
       }
       return;
@@ -799,7 +902,6 @@ export class Fighter {
       return;
     }
 
-    // Locomotion + Guard / Weapon Stance
     if (speed > 0.15) {
       this.gaitPhase += dt * (6.2 + speed * 1.15);
     }
@@ -824,11 +926,11 @@ export class Fighter {
     this.headGroup.rotation.y = -this.torso.rotation.y * 0.85;
     this.headGroup.rotation.x = -forwardLean * 0.45;
 
-    const legAmp = 0.52 + sprintFactor * 0.25;
+    const legAmp = 0.56 + sprintFactor * 0.26;
     this.leftLeg.hip.rotation.x = stride * legAmp;
-    this.leftLeg.shin.rotation.x = Math.max(0, -stride) * 0.65 + (this.isGuarding ? 0.24 : 0.08);
+    this.leftLeg.shin.rotation.x = Math.max(0, -stride) * 0.7 + (this.isGuarding ? 0.24 : 0.08);
     this.rightLeg.hip.rotation.x = oppStride * legAmp;
-    this.rightLeg.shin.rotation.x = Math.max(0, -oppStride) * 0.65 + (this.isGuarding ? 0.24 : 0.08);
+    this.rightLeg.shin.rotation.x = Math.max(0, -oppStride) * 0.7 + (this.isGuarding ? 0.24 : 0.08);
 
     if (this.isGuarding) {
       this.rightArm.shoulder.rotation.set(-1.05, 0.35, 0.55);
@@ -839,7 +941,6 @@ export class Fighter {
       this.leftArm.forearm.rotation.set(-1.1, 0, 0);
       this.offhandWeapon.rotation.set(Math.PI * 0.22, 0, -0.58);
     } else if (this.weaponType === 'odachi') {
-      // Heavy two-handed Odachi shoulder/low-guard carry
       this.rightArm.shoulder.rotation.set(-0.62 + oppStride * 0.2 + breath * 0.03, 0.22, -0.12);
       this.rightArm.forearm.rotation.set(-0.78 + breath * 0.03, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.32, 0, 0.16);
@@ -847,29 +948,13 @@ export class Fighter {
       this.leftArm.shoulder.rotation.set(-0.68 + stride * 0.18, -0.45, 0.32);
       this.leftArm.forearm.rotation.set(-0.92, 0, 0);
     } else {
-      // Agile Twin Blades / Boss stance
-      this.rightArm.shoulder.rotation.set(-0.35 + oppStride * 0.28 + breath * 0.03, 0, -0.2);
+      this.rightArm.shoulder.rotation.set(-0.35 + oppStride * 0.28 + breath * 0.03, 0, -0.22);
       this.rightArm.forearm.rotation.set(-0.52 + breath * 0.03, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
 
       this.leftArm.shoulder.rotation.set(-0.32 + stride * 0.32 - breath * 0.03, 0, 0.24);
       this.leftArm.forearm.rotation.set(-0.62, 0, 0);
       this.offhandWeapon.rotation.set(Math.PI * 0.46, 0, 0);
-    }
-
-    const wind = 0.18 + Math.sin(this.animTime * 3.1) * 0.06 + speed * 0.045;
-    this.cloakPanels[0].rotation.x = wind;
-    if (this.cloakPanels[1]) {
-      this.cloakPanels[1].rotation.z = -0.06 - moveFactor * 0.08;
-      this.cloakPanels[1].rotation.x = stride * 0.18;
-    }
-    if (this.cloakPanels[2]) {
-      this.cloakPanels[2].rotation.z = 0.06 + moveFactor * 0.08;
-      this.cloakPanels[2].rotation.x = oppStride * 0.18;
-    }
-    for (let i = 0; i < this.ribbons.length; i++) {
-      this.ribbons[i].rotation.x = 0.35 + Math.sin(this.animTime * 4.5 + i) * 0.14 + speed * 0.05;
-      this.ribbons[i].rotation.z = Math.cos(this.animTime * 3.2 + i * 1.4) * 0.12;
     }
   }
 
@@ -879,27 +964,26 @@ export class Fighter {
       const p = atk.timer / Math.max(0.01, atk.windup);
       swing = -0.5 * Math.sin(p * Math.PI * 0.5);
 
-      // Blue Flash / Red Flash / Standard blade windup glint
       if (atk.flashType === 'blue') {
-        this.bladeMat.emissive.setHex(0x38b6ff);
-        this.bladeMat.emissiveIntensity = 1.1 + p * 1.4;
+        this.bladeMat.emissive.setHex(0x0099ff);
+        this.bladeMat.emissiveIntensity = 1.4 + p * 1.6;
       } else if (atk.flashType === 'red') {
-        this.bladeMat.emissive.setHex(0xff222c);
-        this.bladeMat.emissiveIntensity = 1.2 + p * 1.5;
+        this.bladeMat.emissive.setHex(0xff1a24);
+        this.bladeMat.emissiveIntensity = 1.5 + p * 1.7;
       } else {
-        const glintColor = this.role === 'boss' ? 0xffc857 : 0xe8484f;
+        const glintColor = this.role === 'boss' ? 0xe6a82e : 0xe62e36;
         this.bladeMat.emissive.setHex(glintColor);
-        this.bladeMat.emissiveIntensity = 0.35 + p * 0.85;
+        this.bladeMat.emissiveIntensity = 0.55 + p * 0.9;
       }
     } else if (atk.phase === 'active') {
       const p = (atk.timer - atk.windup) / Math.max(0.01, atk.activeEnd - atk.windup);
       swing = THREE.MathUtils.lerp(-0.5, 1.0, Math.min(1, p * 1.15));
       if (atk.flashType === 'blue') {
-        this.bladeMat.emissive.setHex(0x38b6ff);
-        this.bladeMat.emissiveIntensity = 1.5;
+        this.bladeMat.emissive.setHex(0x0099ff);
+        this.bladeMat.emissiveIntensity = 1.8;
       } else if (atk.flashType === 'red') {
-        this.bladeMat.emissive.setHex(0xff222c);
-        this.bladeMat.emissiveIntensity = 1.6;
+        this.bladeMat.emissive.setHex(0xff1a24);
+        this.bladeMat.emissiveIntensity = 1.9;
       }
     } else {
       const p = (atk.timer - atk.activeEnd) / Math.max(0.01, atk.duration - atk.activeEnd);
@@ -928,7 +1012,6 @@ export class Fighter {
       this.leftArm.shoulder.rotation.set(-1.2, THREE.MathUtils.lerp(-0.9, 1.1, t), 0.45);
       this.leftArm.forearm.rotation.set(-0.25, 0, 0);
     } else if (atk.style === 'twinCross') {
-      // Simultaneous X-slash with both Twin Blades
       this.torso.rotation.set(0.32, 0, 0);
       this.rightArm.shoulder.rotation.set(-1.35, THREE.MathUtils.lerp(0.9, -1.1, t), -0.35);
       this.rightArm.forearm.rotation.set(-0.2, 0, 0);
@@ -951,7 +1034,6 @@ export class Fighter {
       this.weapon.rotation.set(Math.PI * 0.46, 0, 0);
       this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.55, -0.32, t), -0.2, 0.15);
     } else if (atk.style === 'switchStrike') {
-      // Crisp fluid draw-slash during mid-combo weapon swap
       this.torso.rotation.set(0.28, THREE.MathUtils.lerp(-1.05, 1.05, t), 0);
       this.rightArm.shoulder.rotation.set(-1.4, THREE.MathUtils.lerp(-1.2, 1.35, t), -0.4);
       this.rightArm.forearm.rotation.set(-0.18, 0, 0);
@@ -964,35 +1046,33 @@ export class Fighter {
       this.weapon.rotation.set(Math.PI * 0.52, 0, 0);
       this.leftArm.shoulder.rotation.set(-0.7, 0, 0.6);
     }
-
-    this.cloakPanels[0].rotation.x = 0.55;
   }
 
   _updateStatusVisuals() {
     if (this.hitFlashTimer > 0) {
       for (const mat of this._iframeMaterials) {
-        mat.emissive.setHex(0xd93036);
-        mat.emissiveIntensity = 0.9;
+        mat.emissive.setHex(0xe02830);
+        mat.emissiveIntensity = 1.0;
       }
     } else if (this.attack && this.attack.phase === 'windup' && this.attack.flashType === 'blue') {
-      const pulse = 0.6 + 0.4 * Math.sin(this.animTime * 28);
+      const pulse = 0.65 + 0.35 * Math.sin(this.animTime * 28);
       for (const mat of this._iframeMaterials) {
-        mat.emissive.setHex(0x38b6ff);
-        mat.emissiveIntensity = 0.35 * pulse;
+        mat.emissive.setHex(0x0088ff);
+        mat.emissiveIntensity = 0.55 * pulse;
       }
-      this._statusRingMat.color.setHex(0x38b6ff);
-      this._statusRingMat.opacity = 0.65 * pulse;
+      this._statusRingMat.color.setHex(0x0099ff);
+      this._statusRingMat.opacity = 0.85 * pulse;
       this._statusRing.scale.setScalar(1.35 + pulse * 0.2);
       this._staggerCrest.visible = false;
       return;
     } else if (this.attack && this.attack.phase === 'windup' && this.attack.flashType === 'red') {
-      const pulse = 0.6 + 0.4 * Math.sin(this.animTime * 24);
+      const pulse = 0.65 + 0.35 * Math.sin(this.animTime * 24);
       for (const mat of this._iframeMaterials) {
-        mat.emissive.setHex(0xff222c);
-        mat.emissiveIntensity = 0.4 * pulse;
+        mat.emissive.setHex(0xff1a24);
+        mat.emissiveIntensity = 0.6 * pulse;
       }
-      this._statusRingMat.color.setHex(0xff222c);
-      this._statusRingMat.opacity = 0.72 * pulse;
+      this._statusRingMat.color.setHex(0xff1a24);
+      this._statusRingMat.opacity = 0.88 * pulse;
       this._statusRing.scale.setScalar(1.4 + pulse * 0.25);
       this._staggerCrest.visible = false;
       return;
@@ -1001,10 +1081,10 @@ export class Fighter {
       const pulse = Math.sin(p * Math.PI);
       for (const mat of this._iframeMaterials) {
         mat.emissive.setHex(this.palette.iframeGlow);
-        mat.emissiveIntensity = 0.45 + pulse * 0.65;
+        mat.emissiveIntensity = 0.55 + pulse * 0.65;
       }
       this._statusRingMat.color.setHex(this.palette.iframeGlow);
-      this._statusRingMat.opacity = pulse * 0.72;
+      this._statusRingMat.opacity = pulse * 0.82;
       this._statusRing.scale.setScalar(0.85 + p * 0.75);
       this._staggerCrest.visible = false;
       return;
@@ -1012,16 +1092,16 @@ export class Fighter {
       const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 10);
       for (const mat of this._iframeMaterials) {
         mat.emissive.setHex(this.palette.staggerColor);
-        mat.emissiveIntensity = 0.25 + pulse * 0.4;
+        mat.emissiveIntensity = 0.35 + pulse * 0.45;
       }
       this._statusRingMat.color.setHex(this.palette.staggerColor);
-      this._statusRingMat.opacity = 0.45 + pulse * 0.4;
+      this._statusRingMat.opacity = 0.6 + pulse * 0.35;
       this._statusRing.scale.setScalar(1.25 + pulse * 0.25);
 
       this._staggerCrest.visible = true;
       this._staggerCrest.rotation.y = this.animTime * 3.5;
-      this._staggerCrest.position.y = 1.35 + Math.sin(this.animTime * 6) * 0.08;
-      this._staggerCrestMat.opacity = 0.65 + pulse * 0.35;
+      this._staggerCrest.position.y = 1.45 + Math.sin(this.animTime * 6) * 0.08;
+      this._staggerCrestMat.opacity = 0.8 + pulse * 0.2;
       return;
     } else {
       for (const mat of this._iframeMaterials) {

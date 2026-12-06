@@ -8,26 +8,18 @@ varying float vSide;
 void main() {
   // vAge: 0.0 at newest blade edge, 1.0 at oldest faded tail
   // vSide: 0.0 at blade base, 1.0 at blade tip
+  float lifeFade = pow(clamp(1.0 - vAge, 0.0, 1.0), 1.45);
 
-  float lifeFade = pow(clamp(1.0 - vAge, 0.0, 1.0), 1.55);
+  // Sumi-e calligraphy brush bristle texture
+  float brushNoise = 0.84 + 0.16 * sin(vSide * 28.0 + vAge * 14.0) * cos(vAge * 19.0);
+  float widthFade = smoothstep(0.0, 0.24, vSide);
 
-  // Subtle sumi-e ink brush streak texture along the blade length
-  float brushNoise = 0.85 + 0.15 * sin(vSide * 26.0 + vAge * 14.0) * cos(vAge * 19.0);
+  // Deep wet-ink black core transitioning cleanly into vivid crimson/gold/blue/red edge
+  float edgeGlow = smoothstep(0.56, 0.94, vSide);
+  vec3 color = mix(uCoreColor, uEdgeColor, edgeGlow);
 
-  // Fade softly near hilt (vSide ~ 0) and keep crisp bright edge near tip (vSide ~ 1)
-  float widthFade = smoothstep(0.0, 0.28, vSide);
+  float alpha = lifeFade * widthFade * brushNoise * uIntensity * 0.96;
+  if (alpha < 0.015) discard;
 
-  // Glowing crimson/gold outer blade edge + dark ink-black core
-  float edgeGlow = smoothstep(0.58, 0.96, vSide);
-  float leadingTip = smoothstep(0.28, 0.0, vAge) * 0.55;
-
-  vec3 color = mix(uCoreColor, uEdgeColor * (1.25 + leadingTip), edgeGlow);
-  // Subtle hot white-accent glint right at the sharpest tip edge
-  float sharpEdge = smoothstep(0.90, 1.0, vSide) * (1.0 - vAge * 0.7);
-  color += uEdgeColor * sharpEdge * 0.65;
-
-  float alpha = lifeFade * widthFade * brushNoise * uIntensity;
-  if (alpha < 0.01) discard;
-
-  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.92));
+  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.96));
 }

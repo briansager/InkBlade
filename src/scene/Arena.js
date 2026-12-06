@@ -1,160 +1,149 @@
 import * as THREE from 'three';
 import rainVert from '../shaders/rain.vert.glsl?raw';
 import rainFrag from '../shaders/rain.frag.glsl?raw';
+import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
 
 export const ARENA_RADIUS = 13.5;
 
-function createCourtyardTextures() {
+function createRicePaperFloorTexture() {
   const size = 1024;
-
-  const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
-  const cCtx = colorCanvas.getContext('2d');
-
-  const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = size;
-  roughCanvas.height = size;
-  const rCtx = roughCanvas.getContext('2d');
-
-  const cx = size / 2;
-  const cy = size / 2;
-
-  // Brighter moonlit wet slate stone for crisp fighter contrast
-  const baseGrad = cCtx.createRadialGradient(cx, cy, 20, cx, cy, size * 0.5);
-  baseGrad.addColorStop(0, '#363f4e');
-  baseGrad.addColorStop(0.62, '#272e3a');
-  baseGrad.addColorStop(1, '#1a202b');
-  cCtx.fillStyle = baseGrad;
-  cCtx.fillRect(0, 0, size, size);
-
-  // Damp stone base roughness (more reflective for moon & lantern sheen)
-  rCtx.fillStyle = '#4a4a4a';
-  rCtx.fillRect(0, 0, size, size);
-
-  // Glossy rainwater puddles
-  for (let i = 0; i < 46; i++) {
-    const angle = (i * 2.39996) % (Math.PI * 2);
-    const dist = (0.07 + ((i * 37) % 100) / 118) * (size * 0.44);
-    const px = cx + Math.cos(angle) * dist;
-    const py = cy + Math.sin(angle) * dist;
-    const pr = 28 + ((i * 53) % 82);
-
-    const pGrad = rCtx.createRadialGradient(px, py, 2, px, py, pr);
-    pGrad.addColorStop(0, '#0e0e0e');
-    pGrad.addColorStop(0.65, '#1e1e1e');
-    pGrad.addColorStop(1, 'rgba(74, 74, 74, 0)');
-    rCtx.fillStyle = pGrad;
-    rCtx.beginPath();
-    rCtx.arc(px, py, pr, 0, Math.PI * 2);
-    rCtx.fill();
-
-    const cPuddle = cCtx.createRadialGradient(px, py, 2, px, py, pr);
-    cPuddle.addColorStop(0, 'rgba(18, 28, 42, 0.34)');
-    cPuddle.addColorStop(1, 'rgba(18, 28, 42, 0)');
-    cCtx.fillStyle = cPuddle;
-    cCtx.beginPath();
-    cCtx.arc(px, py, pr, 0, Math.PI * 2);
-    cCtx.fill();
-  }
-
-  // Concentric stone slab rings
-  const ringRadii = [85, 165, 250, 335, 420, 488];
-  ringRadii.forEach((r, idx) => {
-    cCtx.strokeStyle = 'rgba(10, 14, 20, 0.72)';
-    cCtx.lineWidth = idx === ringRadii.length - 1 ? 5 : 3;
-    cCtx.beginPath();
-    cCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    cCtx.stroke();
-
-    rCtx.strokeStyle = '#929292';
-    rCtx.lineWidth = 3;
-    rCtx.beginPath();
-    rCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    rCtx.stroke();
-
-    const segments = 12 + idx * 6;
-    const prevR = idx === 0 ? 22 : ringRadii[idx - 1];
-    for (let s = 0; s < segments; s++) {
-      const a = (s / segments) * Math.PI * 2 + idx * 0.21;
-      const x1 = cx + Math.cos(a) * prevR;
-      const y1 = cy + Math.sin(a) * prevR;
-      const x2 = cx + Math.cos(a) * r;
-      const y2 = cy + Math.sin(a) * r;
-
-      cCtx.strokeStyle = 'rgba(10, 14, 20, 0.58)';
-      cCtx.lineWidth = 2;
-      cCtx.beginPath();
-      cCtx.moveTo(x1, y1);
-      cCtx.lineTo(x2, y2);
-      cCtx.stroke();
-    }
-  });
-
-  // Brighter engraved wuxia rune rings for clear spatial landmarks
-  const drawEngravedRing = (radius, color, width) => {
-    cCtx.strokeStyle = color;
-    cCtx.lineWidth = width;
-    cCtx.beginPath();
-    cCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-    cCtx.stroke();
-  };
-
-  drawEngravedRing(118, 'rgba(226, 208, 170, 0.48)', 2.6);
-  drawEngravedRing(132, 'rgba(226, 208, 170, 0.28)', 1.5);
-  drawEngravedRing(440, 'rgba(232, 212, 172, 0.56)', 3.2);
-  drawEngravedRing(456, 'rgba(218, 72, 68, 0.44)', 2.0);
-
-  // Bagua trigrams around perimeter
-  for (let i = 0; i < 8; i++) {
-    const angle = (i / 8) * Math.PI * 2;
-    cCtx.save();
-    cCtx.translate(cx, cy);
-    cCtx.rotate(angle);
-    cCtx.strokeStyle = 'rgba(232, 214, 174, 0.54)';
-    cCtx.lineWidth = 3;
-    for (let bar = 0; bar < 3; bar++) {
-      const y = -410 + bar * 9;
-      const broken = ((i >> bar) & 1) === 1;
-      cCtx.beginPath();
-      if (broken) {
-        cCtx.moveTo(-18, y);
-        cCtx.lineTo(-4, y);
-        cCtx.moveTo(4, y);
-        cCtx.lineTo(18, y);
-      } else {
-        cCtx.moveTo(-18, y);
-        cCtx.lineTo(18, y);
-      }
-      cCtx.stroke();
-    }
-    cCtx.restore();
-  }
-
-  drawEngravedRing(46, 'rgba(230, 212, 174, 0.42)', 2.4);
-
-  const colorMap = new THREE.CanvasTexture(colorCanvas);
-  colorMap.colorSpace = THREE.SRGBColorSpace;
-  colorMap.anisotropy = 8;
-
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.anisotropy = 8;
-
-  return { colorMap, roughnessMap };
-}
-
-function createWarmPoolTexture() {
-  const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(255, 176, 86, 0.48)');
-  g.addColorStop(0.45, 'rgba(255, 138, 52, 0.18)');
-  g.addColorStop(1, 'rgba(255, 120, 40, 0)');
-  ctx.fillStyle = g;
+
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Pale weathered rice-paper / warm alabaster stone base
+  const baseGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.5);
+  baseGrad.addColorStop(0, '#ebe6dc');
+  baseGrad.addColorStop(0.68, '#dfd9cc');
+  baseGrad.addColorStop(1, '#cfc8b9');
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
+
+  // Subtle rice-paper fiber & sumi-e ink-wash speckles
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 197.3) % size;
+    const y = (i * 353.7) % size;
+    const r = 0.8 + (i % 4) * 0.6;
+    ctx.fillStyle = i % 5 === 0 ? 'rgba(20, 22, 28, 0.06)' : 'rgba(130, 120, 102, 0.08)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft ink-wash clouds on the floor
+  for (let i = 0; i < 18; i++) {
+    const angle = (i * 2.39996) % (Math.PI * 2);
+    const dist = (0.12 + ((i * 41) % 75) / 100) * (size * 0.42);
+    const px = cx + Math.cos(angle) * dist;
+    const py = cy + Math.sin(angle) * dist;
+    const pr = 40 + ((i * 53) % 85);
+    const wash = ctx.createRadialGradient(px, py, 2, px, py, pr);
+    wash.addColorStop(0, 'rgba(28, 32, 40, 0.075)');
+    wash.addColorStop(1, 'rgba(28, 32, 40, 0)');
+    ctx.fillStyle = wash;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle flagstone ring seams
+  const seamRadii = [160, 305, 420];
+  seamRadii.forEach((r) => {
+    ctx.strokeStyle = 'rgba(34, 36, 42, 0.14)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Bold hand-brushed black ink Ensō / Calligraphy combat ring
+  for (let pass = 0; pass < 3; pass++) {
+    ctx.strokeStyle =
+      pass === 0 ? 'rgba(14, 16, 22, 0.84)' : 'rgba(18, 20, 26, 0.32)';
+    ctx.lineWidth = pass === 0 ? 12 : 4 + pass * 3;
+    ctx.beginPath();
+    ctx.arc(cx + (pass - 1) * 2, cy + (pass - 1) * 1.5, 462 - pass * 4, 0.08, Math.PI * 1.94);
+    ctx.stroke();
+  }
+
+  // Inner ink calligraphy ring + subtle crimson vermilion accent ring
+  ctx.strokeStyle = 'rgba(16, 18, 24, 0.55)';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(206, 42, 48, 0.48)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 444, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Hand-brushed bagua trigrams in sumi-e ink
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.strokeStyle = 'rgba(16, 18, 24, 0.58)';
+    ctx.lineWidth = 3.8;
+    for (let bar = 0; bar < 3; bar++) {
+      const y = -408 + bar * 10;
+      const broken = ((i >> bar) & 1) === 1;
+      ctx.beginPath();
+      if (broken) {
+        ctx.moveTo(-20, y);
+        ctx.lineTo(-4, y);
+        ctx.moveTo(4, y);
+        ctx.lineTo(20, y);
+      } else {
+        ctx.moveTo(-20, y);
+        ctx.lineTo(20, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Center ink-wash circle
+  ctx.strokeStyle = 'rgba(18, 20, 26, 0.35)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createMistTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  for (let i = 0; i < 6; i++) {
+    const cx = size * (0.3 + ((i * 29) % 40) / 100);
+    const cy = size * (0.3 + ((i * 47) % 40) / 100);
+    const r = size * (0.28 + (i % 3) * 0.08);
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, 'rgba(248, 245, 238, 0.34)');
+    g.addColorStop(0.6, 'rgba(235, 230, 220, 0.14)');
+    g.addColorStop(1, 'rgba(235, 230, 220, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -164,31 +153,41 @@ export class Arena {
   constructor(scene) {
     this.scene = scene;
     this.group = new THREE.Group();
-    this.lanternLights = [];
     this.lanternCores = [];
-    this.lanternPools = [];
+    this.bambooStalks = [];
+    this.mistPlanes = [];
+    this.ripples = [];
+    this.leafMesh = null;
+    this.leafData = [];
+    this.totalLeafCount = 96;
+    this._leafDummy = new THREE.Object3D();
     this.rainMaterial = null;
     this.rainGeometry = null;
-    this.totalRainCount = 2600;
+    this.totalRainCount = 2200;
 
-    // Phase 1 -> Phase 2 atmosphere interpolation (brighter, readable moonlit mist)
+    // Phase 1 (Bright Rice-Paper Parchment) -> Phase 2 (Crimson Ink Dusk)
     this.targetPhase2 = 0;
     this.phase2Blend = 0;
-    this._fogColorP1 = new THREE.Color(0x16202e);
-    this._fogColorP2 = new THREE.Color(0x28131a);
-    this._moonColorP1 = new THREE.Color(0xeef5ff);
-    this._moonColorP2 = new THREE.Color(0xff8e78);
-    this._keyColorP1 = new THREE.Color(0xd8e8ff);
-    this._keyColorP2 = new THREE.Color(0xf2a596);
-    this._hemiSkyP1 = new THREE.Color(0x8fb4dc);
-    this._hemiSkyP2 = new THREE.Color(0xb8757d);
+    this._fogColorP1 = new THREE.Color(0xe6e1d6);
+    this._fogColorP2 = new THREE.Color(0xd9b5ac);
+    this._sunColorP1 = new THREE.Color(0xd43832);
+    this._sunColorP2 = new THREE.Color(0xa6161c);
+    this._keyColorP1 = new THREE.Color(0xfffaf0);
+    this._keyColorP2 = new THREE.Color(0xffd2c4);
+    this._hemiSkyP1 = new THREE.Color(0xfffcf5);
+    this._hemiSkyP2 = new THREE.Color(0xf2c5ba);
 
     this._setupAtmosphere();
     this._buildFloor();
-    this._buildPerimeterLanterns();
-    this._buildDistantArchitecture();
+    this._buildCrimsonLanterns();
+    this._buildBambooGroves();
+    this._buildInkBackdrop();
+    this._buildGroundMist();
+    this._buildMapleLeaves();
+    this._buildRainRipples();
     this._buildRain();
 
+    syncInkOutlineFog(this.scene);
     this.scene.add(this.group);
   }
 
@@ -199,9 +198,12 @@ export class Arena {
   setQuality(mode) {
     const isPerf = mode === 'performance';
     if (this.rainGeometry) {
-      this.rainGeometry.setDrawRange(0, isPerf ? 1100 : this.totalRainCount);
+      this.rainGeometry.setDrawRange(0, isPerf ? 900 : this.totalRainCount);
     }
-    this.moonLight.castShadow = !isPerf;
+    if (this.leafMesh) {
+      this.leafMesh.count = isPerf ? 40 : this.totalLeafCount;
+    }
+    this.keyLight.castShadow = !isPerf;
   }
 
   reset() {
@@ -212,83 +214,62 @@ export class Arena {
 
   _setupAtmosphere() {
     this.scene.background = this._fogColorP1.clone();
-    // Reduced fog density so paifang gate, pillars, and mountains remain crisp silhouettes
-    this.scene.fog = new THREE.FogExp2(0x16202e, 0.0145);
+    this.scene.fog = new THREE.FogExp2(0xe6e1d6, 0.0155);
 
-    // Rich silver-blue moonlit sky + warm lantern ground bounce
-    this.hemiLight = new THREE.HemisphereLight(0x8fb4dc, 0x3c2c22, 1.25);
+    // Bright, even parchment overcast lighting so pitch-black stickmen pop with 100% clarity
+    this.hemiLight = new THREE.HemisphereLight(0xfffcf5, 0xc7bfb0, 1.38);
     this.group.add(this.hemiLight);
 
-    // Strong, crisp moonlight key light casting clear shadows across the courtyard
-    this.moonLight = new THREE.DirectionalLight(0xd8e8ff, 2.35);
-    this.moonLight.position.set(-14, 26, -18);
-    this.moonLight.castShadow = true;
-    this.moonLight.shadow.mapSize.set(2048, 2048);
-    this.moonLight.shadow.camera.near = 2;
-    this.moonLight.shadow.camera.far = 68;
+    // Crisp soft-shadow directional sun casting clean ground shadows under fighters
+    this.keyLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
+    this.keyLight.position.set(-14, 28, -16);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.camera.near = 2;
+    this.keyLight.shadow.camera.far = 68;
     const d = 18;
-    this.moonLight.shadow.camera.left = -d;
-    this.moonLight.shadow.camera.right = d;
-    this.moonLight.shadow.camera.top = d;
-    this.moonLight.shadow.camera.bottom = -d;
-    this.moonLight.shadow.bias = -0.0004;
-    this.moonLight.shadow.normalBias = 0.025;
-    this.group.add(this.moonLight);
+    this.keyLight.shadow.camera.left = -d;
+    this.keyLight.shadow.camera.right = d;
+    this.keyLight.shadow.camera.top = d;
+    this.keyLight.shadow.camera.bottom = -d;
+    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.normalBias = 0.025;
+    this.group.add(this.keyLight);
 
-    // Dedicated cool-silver rim backlight so fighters pop sharply against the floor
-    this.rimLight = new THREE.DirectionalLight(0x9ec6f5, 1.35);
-    this.rimLight.position.set(16, 12, 18);
-    this.group.add(this.rimLight);
-
-    // Luminous misty full moon + atmospheric halo behind the temple gate
-    const moonGeo = new THREE.CircleGeometry(5.8, 36);
-    this.moonMat = new THREE.MeshBasicMaterial({
-      color: 0xeef5ff,
+    // Iconic vermilion seal sun/moon disc hanging in the misty parchment sky
+    const sunGeo = new THREE.CircleGeometry(7.2, 40);
+    this.sunMat = new THREE.MeshBasicMaterial({
+      color: 0xd43832,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.72,
       fog: false,
     });
-    const moon = new THREE.Mesh(moonGeo, this.moonMat);
-    moon.position.set(-14, 24, -62);
-    moon.lookAt(0, 2, 0);
-    this.group.add(moon);
-
-    const haloGeo = new THREE.RingGeometry(5.7, 11.5, 36);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xaac8eb,
-      transparent: true,
-      opacity: 0.12,
-      side: THREE.DoubleSide,
-      fog: false,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.copy(moon.position);
-    halo.lookAt(0, 2, 0);
-    this.group.add(halo);
+    const sun = new THREE.Mesh(sunGeo, this.sunMat);
+    sun.position.set(-12, 22, -62);
+    sun.lookAt(0, 2, 0);
+    this.group.add(sun);
   }
 
   _buildFloor() {
-    const { colorMap, roughnessMap } = createCourtyardTextures();
+    const floorMap = createRicePaperFloorTexture();
 
-    const ringGeo = new THREE.CircleGeometry(ARENA_RADIUS + 0.6, 72);
+    const ringGeo = new THREE.CircleGeometry(ARENA_RADIUS + 0.7, 72);
     const ringMat = new THREE.MeshStandardMaterial({
-      map: colorMap,
-      roughnessMap,
-      roughness: 0.58,
-      metalness: 0.28,
+      map: floorMap,
+      roughness: 0.88,
+      metalness: 0.04,
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
     ringMesh.receiveShadow = true;
     this.group.add(ringMesh);
 
-    const outerGeo = new THREE.RingGeometry(ARENA_RADIUS + 0.55, 72, 72);
+    // Outer rice-paper expanse blending seamlessly into horizon fog
+    const outerGeo = new THREE.RingGeometry(ARENA_RADIUS + 0.65, 80, 72);
     const outerMat = new THREE.MeshStandardMaterial({
-      color: 0x18202c,
-      roughness: 0.34,
-      metalness: 0.22,
+      color: 0xdcd6c9,
+      roughness: 0.94,
+      metalness: 0.02,
     });
     const outerMesh = new THREE.Mesh(outerGeo, outerMat);
     outerMesh.rotation.x = -Math.PI / 2;
@@ -296,38 +277,29 @@ export class Arena {
     outerMesh.receiveShadow = true;
     this.group.add(outerMesh);
 
-    const curbGeo = new THREE.TorusGeometry(ARENA_RADIUS + 0.55, 0.17, 10, 72);
+    // Minimalist dark-ink stone ring border
+    const curbGeo = new THREE.TorusGeometry(ARENA_RADIUS + 0.65, 0.12, 8, 72);
     const curbMat = new THREE.MeshStandardMaterial({
-      color: 0x353c4a,
-      roughness: 0.5,
-      metalness: 0.18,
+      color: 0x1b1e26,
+      roughness: 0.85,
+      metalness: 0.05,
     });
     const curb = new THREE.Mesh(curbGeo, curbMat);
     curb.rotation.x = Math.PI / 2;
-    curb.position.y = 0.06;
+    curb.position.y = 0.04;
     curb.receiveShadow = true;
-    curb.castShadow = true;
     this.group.add(curb);
   }
 
-  _buildPerimeterLanterns() {
+  _buildCrimsonLanterns() {
     const lanternCount = 8;
-    const radius = ARENA_RADIUS + 1.35;
-    const poolTex = createWarmPoolTexture();
+    const radius = ARENA_RADIUS + 1.45;
 
-    const stoneMat = new THREE.MeshStandardMaterial({
-      color: 0x363d4a,
-      roughness: 0.68,
-      metalness: 0.12,
+    const inkMat = new THREE.MeshStandardMaterial({
+      color: 0x14171e,
+      roughness: 0.88,
+      metalness: 0.06,
     });
-
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0x262c38,
-      roughness: 0.58,
-      metalness: 0.2,
-    });
-
-    const poolGeo = new THREE.PlaneGeometry(5.6, 5.6);
 
     for (let i = 0; i < lanternCount; i++) {
       const angle = (i / lanternCount) * Math.PI * 2 + Math.PI / 8;
@@ -338,140 +310,262 @@ export class Arena {
       lantern.position.set(lx, 0, lz);
       lantern.rotation.y = -angle;
 
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.36, 6), stoneMat);
-      base.position.y = 0.18;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.3, 6), inkMat);
+      base.position.y = 0.15;
       base.castShadow = true;
-      base.receiveShadow = true;
       lantern.add(base);
 
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.35, 6), stoneMat);
-      shaft.position.y = 1.02;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.5, 6), inkMat);
+      shaft.position.y = 1.05;
       shaft.castShadow = true;
-      shaft.receiveShadow = true;
       lantern.add(shaft);
 
-      const ledge = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 0.18, 6), stoneMat);
-      ledge.position.y = 1.76;
-      ledge.castShadow = true;
-      lantern.add(ledge);
-
-      // Glowing paper-lantern core
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffbc68 });
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.46, 6), coreMat);
-      core.position.y = 2.06;
+      // Glowing crimson paper lantern core
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xe63a32 });
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.52, 8), coreMat);
+      core.position.y = 2.08;
+      core.userData.skipInkOutline = true;
       lantern.add(core);
-      this.lanternCores.push({ mesh: core, material: coreMat, phase: i * 1.73 });
+      this.lanternCores.push({ material: coreMat, phase: i * 1.73 });
 
-      for (let c = 0; c < 4; c++) {
-        const ca = (c / 4) * Math.PI * 2 + Math.PI / 4;
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.06), stoneMat);
-        strut.position.set(Math.cos(ca) * 0.29, 2.08, Math.sin(ca) * 0.29);
-        lantern.add(strut);
-      }
-
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.42, 6), roofMat);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.36, 6), inkMat);
       roof.position.y = 2.52;
       roof.castShadow = true;
       lantern.add(roof);
 
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), stoneMat);
-      finial.position.y = 2.76;
-      lantern.add(finial);
-
-      // Warm ground bounce pool beneath each lantern
-      const poolMat = new THREE.MeshBasicMaterial({
-        map: poolTex,
-        transparent: true,
-        opacity: 0.72,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const pool = new THREE.Mesh(poolGeo, poolMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(-0.6, 0.03, 0);
-      lantern.add(pool);
-      this.lanternPools.push({ material: poolMat, phase: i * 1.73 });
-
-      // Boosted warm flickering point light
-      const light = new THREE.PointLight(0xff9e44, 8.5, 22, 1.45);
-      light.position.set(0, 2.15, 0);
-      lantern.add(light);
-      this.lanternLights.push({
-        light,
-        baseIntensity: 8.5,
-        phase: i * 1.73,
-      });
-
+      applyInkOutline(lantern, { thickness: 0.02 });
       this.group.add(lantern);
     }
   }
 
-  _buildDistantArchitecture() {
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0x262e3c,
-      roughness: 0.8,
-      metalness: 0.12,
+  _buildBambooGroves() {
+    const bambooMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1e26,
+      roughness: 0.88,
+      metalness: 0.04,
     });
 
-    const silhouetteMat = new THREE.MeshStandardMaterial({
-      color: 0x1d2533,
-      roughness: 0.9,
-      metalness: 0.08,
+    const leafMat = new THREE.MeshBasicMaterial({
+      color: 0x181c24,
+      side: THREE.DoubleSide,
     });
 
-    const pillarCount = 14;
-    for (let i = 0; i < pillarCount; i++) {
-      const angle = (i / pillarCount) * Math.PI * 2;
-      if (Math.abs(Math.sin(angle + Math.PI / 2)) < 0.25 && Math.cos(angle) < 0) continue;
+    // Place 28 ink-wash bamboo stalks in clusters around the courtyard perimeter
+    const clusterAngles = [0.22, 0.95, 1.65, 2.35, 3.05, 3.75, 4.45, 5.2, 5.85];
+    clusterAngles.forEach((baseAngle, cIdx) => {
+      const stalksInCluster = 3 + (cIdx % 2);
+      for (let s = 0; s < stalksInCluster; s++) {
+        const angle = baseAngle + (s - 1) * 0.09 + (cIdx % 3) * 0.02;
+        const dist = 16.5 + (s % 3) * 2.2 + (cIdx % 2) * 1.4;
+        const height = 6.5 + ((cIdx * 3 + s * 2) % 5) * 1.4;
 
-      const dist = 21 + (i % 3) * 3.2;
-      const height = 5.5 + (i % 4) * 1.9;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.54, height, 8), pillarMat);
-      pillar.position.set(Math.cos(angle) * dist, height * 0.5, Math.sin(angle) * dist);
-      this.group.add(pillar);
+        const pivot = new THREE.Group();
+        pivot.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
 
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.26, 1.3), pillarMat);
-      cap.position.set(pillar.position.x, height + 0.12, pillar.position.z);
-      this.group.add(cap);
-    }
+        const stalk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065, 0.1, height, 6),
+          bambooMat
+        );
+        stalk.position.y = height * 0.5;
+        stalk.castShadow = true;
+        pivot.add(stalk);
 
-    // Grand misty Wuxia paifang gate behind the boss
+        // Bamboo node rings & ink leaf tufts near upper half
+        const nodes = 4;
+        for (let n = 1; n <= nodes; n++) {
+          const ny = (n / (nodes + 0.5)) * height;
+          const nodeRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.095, 0.018, 5, 8),
+            bambooMat
+          );
+          nodeRing.rotation.x = Math.PI / 2;
+          nodeRing.position.y = ny;
+          pivot.add(nodeRing);
+
+          if (n >= 2) {
+            for (let l = 0; l < 2; l++) {
+              const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.65), leafMat);
+              const la = n * 2.1 + l * Math.PI + s;
+              leaf.position.set(Math.cos(la) * 0.25, ny + 0.12, Math.sin(la) * 0.25);
+              leaf.rotation.set(0.65, la, 0.45);
+              leaf.userData.skipInkOutline = true;
+              pivot.add(leaf);
+            }
+          }
+        }
+
+        this.group.add(pivot);
+        this.bambooStalks.push({
+          pivot,
+          phase: cIdx * 1.1 + s * 0.7,
+          baseLeanX: (Math.random() - 0.5) * 0.06,
+          baseLeanZ: (Math.random() - 0.5) * 0.06,
+        });
+      }
+    });
+  }
+
+  _buildInkBackdrop() {
+    const gateMat = new THREE.MeshStandardMaterial({
+      color: 0x14171e,
+      roughness: 0.92,
+      metalness: 0.04,
+    });
+
+    // Minimalist ink-silhouette Paifang temple gate behind the Boss
     const gate = new THREE.Group();
     gate.position.set(0, 0, -24);
 
-    const postGeo = new THREE.CylinderGeometry(0.48, 0.6, 10.5, 10);
-    const leftPost = new THREE.Mesh(postGeo, silhouetteMat);
-    leftPost.position.set(-5.2, 5.25, 0);
-    const rightPost = new THREE.Mesh(postGeo, silhouetteMat);
-    rightPost.position.set(5.2, 5.25, 0);
+    const postGeo = new THREE.CylinderGeometry(0.44, 0.56, 10.6, 10);
+    const leftPost = new THREE.Mesh(postGeo, gateMat);
+    leftPost.position.set(-5.2, 5.3, 0);
+    const rightPost = new THREE.Mesh(postGeo, gateMat);
+    rightPost.position.set(5.2, 5.3, 0);
     gate.add(leftPost, rightPost);
 
-    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.72, 0.85), silhouetteMat);
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.68, 0.8), gateMat);
     lowerBeam.position.set(0, 8.2, 0);
-    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.9, 1.15), silhouetteMat);
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.88, 1.1), gateMat);
     upperBeam.position.set(0, 10.2, 0);
     gate.add(lowerBeam, upperBeam);
 
-    const eaveLeft = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 1.3), silhouetteMat);
-    eaveLeft.position.set(-8.6, 10.65, 0);
+    const eaveLeft = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
+    eaveLeft.position.set(-8.7, 10.65, 0);
     eaveLeft.rotation.z = -0.24;
-    const eaveRight = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 1.3), silhouetteMat);
-    eaveRight.position.set(8.6, 10.65, 0);
+    const eaveRight = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
+    eaveRight.position.set(8.7, 10.65, 0);
     eaveRight.rotation.z = 0.24;
     gate.add(eaveLeft, eaveRight);
 
     this.group.add(gate);
 
-    // Distant misty mountains / pagodas
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + 0.12;
-      const dist = 42 + (i % 3) * 6;
-      const h = 15 + (i % 5) * 6.5;
-      const r = 6.0 + (i % 3) * 2.5;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), silhouetteMat);
-      spire.position.set(Math.cos(a) * dist, h * 0.45, Math.sin(a) * dist);
-      spire.rotation.y = i * 0.9;
-      this.group.add(spire);
+    // Distant layered Shan Shui ink-wash mountain ridges
+    const nearMtnMat = new THREE.MeshStandardMaterial({
+      color: 0x3b404c,
+      roughness: 0.96,
+      metalness: 0.02,
+    });
+    const farMtnMat = new THREE.MeshStandardMaterial({
+      color: 0x6f747f,
+      roughness: 0.98,
+      metalness: 0.01,
+    });
+
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.14;
+      const isFar = i % 2 === 1;
+      const dist = isFar ? 48 + (i % 3) * 6 : 36 + (i % 3) * 5;
+      const h = isFar ? 20 + (i % 5) * 6 : 12 + (i % 4) * 5;
+      const r = isFar ? 10 + (i % 3) * 3 : 6.5 + (i % 3) * 2.5;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), isFar ? farMtnMat : nearMtnMat);
+      peak.position.set(Math.cos(a) * dist, h * 0.44, Math.sin(a) * dist);
+      peak.rotation.y = i * 0.85;
+      this.group.add(peak);
+    }
+  }
+
+  _buildGroundMist() {
+    const mistTex = createMistTexture();
+    const mistGeo = new THREE.PlaneGeometry(15, 15);
+
+    for (let i = 0; i < 8; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: mistTex,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(mistGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      const angle = (i / 8) * Math.PI * 2;
+      const dist = 4.2 + (i % 3) * 4.5;
+      mesh.position.set(Math.cos(angle) * dist, 0.2 + (i % 3) * 0.22, Math.sin(angle) * dist);
+      mesh.rotation.z = i * 0.9;
+      this.group.add(mesh);
+
+      this.mistPlanes.push({
+        mesh,
+        mat,
+        baseX: mesh.position.x,
+        baseZ: mesh.position.z,
+        speed: 0.18 + (i % 4) * 0.05,
+        phase: i * 1.37,
+      });
+    }
+  }
+
+  _buildMapleLeaves() {
+    const count = this.totalLeafCount;
+    const leafGeo = new THREE.PlaneGeometry(0.18, 0.26);
+    const leafMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+    });
+
+    this.leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, count);
+    this.leafMesh.frustumCulled = false;
+
+    // Vivid crimson maple + vermilion + ink-black accent leaves popping on rice-paper
+    const leafPalette = [
+      new THREE.Color(0xd6242c),
+      new THREE.Color(0xe64632),
+      new THREE.Color(0xb81a24),
+      new THREE.Color(0x181a20),
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(Math.random()) * 20;
+      const theta = Math.random() * Math.PI * 2;
+      this.leafData.push({
+        x: Math.cos(theta) * r,
+        y: 0.4 + Math.random() * 11,
+        z: Math.sin(theta) * r,
+        vx: 1.5 + Math.random() * 1.3,
+        vy: -(0.7 + Math.random() * 0.75),
+        vz: 0.55 + Math.random() * 0.85,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        spin: 1.8 + Math.random() * 2.4,
+        swayPhase: Math.random() * Math.PI * 2,
+        scale: 0.75 + Math.random() * 0.65,
+      });
+      this.leafMesh.setColorAt(i, leafPalette[i % leafPalette.length]);
+    }
+    this.leafMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.leafMesh);
+  }
+
+  _buildRainRipples() {
+    const rippleGeo = new THREE.RingGeometry(0.14, 0.18, 24);
+    const count = 24;
+
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x242832,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(rippleGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.025;
+      this.group.add(mesh);
+
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.sqrt(Math.random()) * (ARENA_RADIUS - 0.6);
+      mesh.position.x = Math.cos(angle) * dist;
+      mesh.position.z = Math.sin(angle) * dist;
+
+      this.ripples.push({
+        mesh,
+        mat,
+        age: Math.random(),
+        duration: 0.65 + Math.random() * 0.55,
+      });
     }
   }
 
@@ -511,7 +605,7 @@ export class Arena {
       },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     });
 
     const rainPoints = new THREE.Points(this.rainGeometry, this.rainMaterial);
@@ -522,16 +616,17 @@ export class Arena {
   _applyPhaseAtmosphere(b) {
     this.scene.background.lerpColors(this._fogColorP1, this._fogColorP2, b);
     this.scene.fog.color.lerpColors(this._fogColorP1, this._fogColorP2, b);
-    this.scene.fog.density = THREE.MathUtils.lerp(0.0145, 0.019, b);
+    this.scene.fog.density = THREE.MathUtils.lerp(0.0155, 0.0195, b);
 
-    this.moonMat.color.lerpColors(this._moonColorP1, this._moonColorP2, b);
-    this.moonMat.opacity = THREE.MathUtils.lerp(0.48, 0.56, b);
+    this.sunMat.color.lerpColors(this._sunColorP1, this._sunColorP2, b);
+    this.sunMat.opacity = THREE.MathUtils.lerp(0.72, 0.86, b);
 
-    this.moonLight.color.lerpColors(this._keyColorP1, this._keyColorP2, b);
+    this.keyLight.color.lerpColors(this._keyColorP1, this._keyColorP2, b);
     this.hemiLight.color.lerpColors(this._hemiSkyP1, this._hemiSkyP2, b);
+    syncInkOutlineFog(this.scene);
 
     if (this.rainMaterial) {
-      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 27.5, b);
+      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 28.0, b);
     }
   }
 
@@ -549,27 +644,79 @@ export class Arena {
       this.rainMaterial.uniforms.uTime.value = elapsedTime;
     }
 
-    const lanternBoost = 1 + this.phase2Blend * 0.45;
-    for (let i = 0; i < this.lanternLights.length; i++) {
-      const item = this.lanternLights[i];
-      const flicker =
-        Math.sin(elapsedTime * 7.3 + item.phase) * 0.45 +
-        Math.sin(elapsedTime * 13.7 + item.phase * 1.9) * 0.25 +
-        Math.sin(elapsedTime * 23.1 + item.phase * 0.7) * 0.12;
-      item.light.intensity = (item.baseIntensity + flicker) * lanternBoost;
-
+    // Subtle flicker on crimson paper lanterns
+    for (let i = 0; i < this.lanternCores.length; i++) {
       const core = this.lanternCores[i];
-      const glow = (0.95 + flicker * 0.08) * (1 + this.phase2Blend * 0.18);
+      const pulse = 0.9 + Math.sin(elapsedTime * 6.4 + core.phase) * 0.1;
       core.material.color.setRGB(
-        Math.min(1, 1.0 * glow),
-        Math.min(1, (0.72 - this.phase2Blend * 0.12) * glow),
-        Math.min(1, (0.38 - this.phase2Blend * 0.1) * glow)
+        Math.min(1, 0.92 * pulse),
+        Math.min(1, 0.22 * pulse),
+        Math.min(1, 0.19 * pulse)
       );
+    }
 
-      const pool = this.lanternPools[i];
-      if (pool) {
-        pool.material.opacity = (0.68 + flicker * 0.06) * lanternBoost;
+    // Gentle wind sway on perimeter bamboo stalks
+    const windStrength = 1 + this.phase2Blend * 0.75;
+    for (let i = 0; i < this.bambooStalks.length; i++) {
+      const b = this.bambooStalks[i];
+      b.pivot.rotation.z =
+        b.baseLeanZ + Math.sin(elapsedTime * 1.8 * windStrength + b.phase) * 0.055 * windStrength;
+      b.pivot.rotation.x =
+        b.baseLeanX + Math.cos(elapsedTime * 1.4 * windStrength + b.phase) * 0.035 * windStrength;
+    }
+
+    // Drift courtyard ground mist
+    for (let i = 0; i < this.mistPlanes.length; i++) {
+      const m = this.mistPlanes[i];
+      m.mesh.position.x = m.baseX + Math.sin(elapsedTime * m.speed + m.phase) * 2.8;
+      m.mesh.position.z = m.baseZ + Math.cos(elapsedTime * m.speed * 0.8 + m.phase) * 2.2;
+      m.mesh.rotation.z += dt * 0.03 * (i % 2 === 0 ? 1 : -1);
+      m.mat.opacity = 0.36 + 0.12 * Math.sin(elapsedTime * 0.6 + m.phase);
+    }
+
+    // Animate wind-blown crimson maple leaves
+    if (this.leafMesh) {
+      const activeLeaves = this.leafMesh.count;
+      const windMult = 1 + this.phase2Blend * 0.55;
+      for (let i = 0; i < activeLeaves; i++) {
+        const l = this.leafData[i];
+        l.x += (l.vx * windMult + Math.sin(elapsedTime * 2.2 + l.swayPhase) * 0.45) * dt;
+        l.y += l.vy * dt;
+        l.z += (l.vz * windMult + Math.cos(elapsedTime * 1.9 + l.swayPhase) * 0.35) * dt;
+
+        l.rx += l.spin * dt;
+        l.ry += l.spin * 0.75 * dt;
+        l.rz += l.spin * 0.5 * dt;
+
+        if (l.y < 0.08 || l.x > 21 || l.z > 21) {
+          l.x = -18 + Math.random() * 28;
+          l.y = 7 + Math.random() * 6;
+          l.z = -18 + Math.random() * 28;
+        }
+
+        this._leafDummy.position.set(l.x, l.y, l.z);
+        this._leafDummy.rotation.set(l.rx, l.ry, l.rz);
+        this._leafDummy.scale.setScalar(l.scale);
+        this._leafDummy.updateMatrix();
+        this.leafMesh.setMatrixAt(i, this._leafDummy.matrix);
       }
+      this.leafMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Expanding ink-wash rain ripples on rice-paper courtyard floor
+    for (let i = 0; i < this.ripples.length; i++) {
+      const r = this.ripples[i];
+      r.age += dt / r.duration;
+      if (r.age >= 1) {
+        r.age -= 1;
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.sqrt(Math.random()) * (ARENA_RADIUS - 0.6);
+        r.mesh.position.x = Math.cos(angle) * dist;
+        r.mesh.position.z = Math.sin(angle) * dist;
+      }
+      const scale = 0.25 + r.age * 3.1;
+      r.mesh.scale.setScalar(scale);
+      r.mat.opacity = (1 - r.age) * (1 - r.age) * 0.24;
     }
   }
 }
