@@ -1,0 +1,53 @@
+# InkBlade — Development Plan
+
+**InkBlade** is a 3D Wuxia boss-rush action game inspired by *Phantom Blade Zero*, built 100% client-side with **Vanilla JavaScript (ES Modules)**, **Three.js**, **GLSL**, and **Vite** (no TypeScript, zero paid APIs or external runtime dependencies).
+
+---
+
+## Architecture & Technical Pillars
+- **Rendering**: Three.js `WebGLRenderer` with ACES Filmic tone mapping, soft shadows, clamped HiDPI (`<= 2`), exponential ink-wash fog, and custom GLSL shaders (rain, ink-wash trails, rune glow, hit/flash effects).
+- **Simulation**: Fixed-timestep game loop (`dt` clamped to prevent spiral of death) with clean separation between `scene`, `entities`, `camera`, `input`, `combat`, `audio`, and `ui`.
+- **Visual Direction**: Sumi-e ink-wash martial arts aesthetic — wet obsidian courtyard stone, warm flickering temple lanterns, mist-shrouded silhouettes, stark crimson/gold accents, and crisp silhouette readability.
+
+---
+
+## Milestones
+
+### M1: 3D Ink-Wash Arena, Articulated Fighters & Lock-On Camera ✅ Complete
+- **Project Scaffold**: Vite vanilla JS setup (`index.html`, `package.json`, `vite.config.js`, modular `src/`).
+- **Game Loop & Renderer (`src/main.js`)**: Fixed-timestep accumulator with clamped `dt`, `WebGLRenderer` (antialias, PCFSoftShadowMap, `ACESFilmicToneMapping`, HiDPI capped at 2), responsive resize handling, and `P` key FPS/frame-time stats overlay toggle.
+- **Rain-Soaked Wuxia Courtyard (`src/scene/Arena.js`)**:
+  - Reflective dark wet stone circular combat ring with engraved concentric runes/rings.
+  - Perimeter stone temple lanterns with warm flickering point lights and glowing cores.
+  - Distant misty torii/pillar silhouettes and dense `THREE.FogExp2` atmosphere.
+  - Falling 3D rain streaks (`THREE.Points`) with continuous looping and wind slant.
+- **Articulated Procedural Fighters (`src/entities/Fighter.js`)**:
+  - Hierarchical 3D humanoid rigs (pelvis, torso, head, straw hat / headband, flowing cloak panels, articulated shoulders/arms/legs, held katana/blade).
+  - Distinct ink-black + crimson (Player) and ink-black + antique gold (Boss) palettes.
+  - Procedural idle breathing, walk/strafe/sprint limb cycles, dodge-roll animation with invulnerability visual cue, and smooth lock-on facing.
+- **Lock-On Camera (`src/camera/LockOnCamera.js`)**: Third-person action camera framing both Player and Boss simultaneously, smoothly orbiting as the player strafes and shifting dynamically during dodges.
+- **Input & Bounds (`src/input/InputManager.js`)**: Camera-relative `WASD` movement, `Shift` sprint/dash, `Space` dodge roll with i-frames, circular arena radius constraint, and minimal bottom-left control hint overlay.
+
+### M2: Combat Core, Sha-Chi Posture, 3D Sword Trails & Web Audio SFX ✅ Complete
+- **Melee Combo System**: Light/heavy attack chains with startup, active hit, and recovery frames, hitstop freeze-frames, and root-motion lunges.
+- **Sha-Chi (Posture) & Guard System**: Guarding, posture bar buildup/decay, guard breaks, and high-damage riposte/execution windows.
+- **3D Ink-Wash Sword Trails**: Ribbon/mesh blade trails driven by custom GLSL shaders (sumi-e brush ink streaks with crimson/gold edge highlights).
+- **Procedural Web Audio SFX**: Synthesized steel clashes, wind whooshes, rain ambience, footsteps on wet stone, and heavy posture-break resonance using Web Audio API.
+
+### M3: Boss AI, Blue/Red Flash Tells, Ghoststep Parry & Weapon Switching
+- **Boss State Machine**: Spacing, circling, multi-hit combos, gap-closers, and punish windows.
+- **Blue/Red Flash Tells**:
+  - **Blue Flash** (deflectable/parryable heavy strikes) with crisp visual/audio glint.
+  - **Red Flash** (unblockable perilous attacks) requiring timed Ghoststep dodge.
+- **Ghoststep Parry & Perfect Dodge**: Time-dilation micro-slowmo, ink-burst afterimage, and instant counter-slash behind the boss.
+- **Weapon Switching (Phantom Edges)**: Instant mid-combo swap between dual fast ink-blades and heavy crescent broadsword with distinct movesets and trail shaders.
+
+### M4: Calligraphy HUD, Phase 2 Boss & Google Flow Intro Video/Audio Integration
+- **Calligraphy HUD**: Sumi-e ink-brush health & Sha-Chi bars, boss title calligraphy banner, subtle phase/stance indicators, and damage/parry feedback.
+- **Phase 2 Boss Transformation**: Mid-fight arena lighting shift (crimson moon/storm intensification), new aerial/ink-wave attack patterns, and heightened aggression.
+- **Intro Cinematics & Audio Integration**: Optional client-side Google Flow-generated intro video/audio playback seamlessly transitioning into the live 3D arena with skip support.
+
+### M5: Gamepad Support, Polish & GitHub Pages/Vercel Deployment
+- **Gamepad API Support**: Full dual-stick controller mapping (Xbox/PlayStation layouts), lock-on/dodge/parry bindings, and dynamic keyboard/gamepad prompt switching.
+- **Visual & Performance Polish**: Screen-space ink vignette on low health, camera shake tuning, particle pooling, and 60fps optimization pass.
+- **Deployment**: Static production build configuration for GitHub Pages and Vercel (`vite.config.js` base path support, clean asset bundling, and deployment docs).

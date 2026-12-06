@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InkBlade — Wuxia Boss Rush</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="InkBlade 3D Arena"></canvas>
+
+    <!-- Boss HUD (Top Center) -->
+    <div id="boss-hud" class="hud-panel boss-hud">
+      <div class="hud-header">
+        <span class="hud-title">LORD OF THE RAIN COURTYARD</span>
+        <span id="boss-status" class="hud-status"></span>
+      </div>
+      <div class="bar-track hp-track">
+        <div id="boss-hp-fill" class="bar-fill boss-hp-fill"></div>
+      </div>
+      <div class="bar-track posture-track">
+        <div id="boss-posture-fill" class="bar-fill boss-posture-fill"></div>
+      </div>
+    </div>
+
+    <!-- Transient Combat Callout -->
+    <div id="combat-callout" class="combat-callout" aria-live="polite"></div>
+
+    <!-- Player HUD (Bottom Center) -->
+    <div id="player-hud" class="hud-panel player-hud">
+      <div class="hud-header">
+        <span class="hud-title">INKBLADE</span>
+        <span id="player-status" class="hud-status">SHA-CHI</span>
+      </div>
+      <div class="bar-track hp-track">
+        <div id="player-hp-fill" class="bar-fill player-hp-fill"></div>
+      </div>
+      <div class="bar-track posture-track">
+        <div id="player-posture-fill" class="bar-fill player-posture-fill"></div>
+      </div>
+    </div>
+
+    <!-- Debug Stats Overlay (Top Left, toggled with P) -->
+    <div id="stats-overlay" class="stats-overlay hidden" aria-live="polite">
+      <div class="stats-row"><span>FPS</span><span id="stat-fps">--</span></div>
+      <div class="stats-row"><span>FRAME</span><span id="stat-ms">-- ms</span></div>
+      <div class="stats-row"><span>DRAW</span><span id="stat-calls">--</span></div>
+      <div class="stats-row"><span>TRIS</span><span id="stat-tris">--</span></div>
+    </div>
+
+    <!-- Bottom-Left Control Hint -->
+    <div id="controls-hint" class="controls-hint">
+      <span>WASD</span> Move &middot;
+      <span>J / LMB</span> Light Combo &middot;
+      <span>K / RMB</span> Heavy &middot;
+      <span>L / F</span> Guard / Deflect &middot;
+      <span>Space</span> Dodge &middot;
+      <span>R</span> Reset &middot;
+      <span>M</span> Mute &middot;
+      <span>P</span> Stats
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
