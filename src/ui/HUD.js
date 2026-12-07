@@ -84,9 +84,10 @@ export class HUD {
     this._playerPostureTrailPct = 100;
     this._calloutTimer = 0;
     this._phaseBannerTimer = 0;
-    this.calloutEl.classList.remove('visible');
-    this.phaseBanner.classList.remove('visible');
-    this.bossHud.classList.remove('phase-2');
+    if (this.calloutEl) this.calloutEl.classList.remove('visible');
+    if (this.kanjiCalloutEl) this.kanjiCalloutEl.classList.remove('visible');
+    if (this.phaseBanner) this.phaseBanner.classList.remove('visible');
+    if (this.bossHud) this.bossHud.classList.remove('phase-2');
     this.setBossPhase(1);
   }
 
@@ -176,8 +177,10 @@ export class HUD {
       return;
     }
 
-    this.calloutEl.textContent = text;
-    this.calloutEl.className = `combat-callout visible ${tone}`;
+    if (this.calloutEl) {
+      this.calloutEl.textContent = text;
+      this.calloutEl.className = `combat-callout visible ${tone}`;
+    }
     this._calloutTimer = 1.2;
   }
 

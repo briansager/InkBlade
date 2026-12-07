@@ -209,10 +209,11 @@ const inventory = new Inventory();
 world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
+let pauseMenu = null;
 const flowMedia = new FlowMediaManager({
   audioEngine: audio,
   onTrackChange: (info) => {
-    if (typeof pauseMenu !== 'undefined' && pauseMenu) {
+    if (pauseMenu) {
       pauseMenu.updateNowPlaying(info);
     }
   },
@@ -575,10 +576,6 @@ function selectDojoBoss(bossId) {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
-  inventory.refillGourd();
-  hud.updateGourd(inventory);
-  respawnAllRoamingEnemies();
-  setRoamingVisible(true);
   const px = target.bossConfig.arenaCenter.x;
   const pz = target.bossConfig.arenaCenter.z + 7.5;
   player.position.set(px, getTerrainHeight(px, pz), pz);
@@ -746,7 +743,7 @@ const endScreen = new EndScreen({
 });
 
 // Pause & Settings Menu
-const pauseMenu = new PauseMenu({
+pauseMenu = new PauseMenu({
   onResume: () => {
     pauseMenu.close();
     input.clearBuffers();
@@ -1750,8 +1747,9 @@ function animate(now) {
   updateStatsUI(rawDt);
 }
 
-// Hydrate active save slot at startup
+// Hydrate active save slot at startup & sync initial Now Playing display
 loadActiveSaveSlot();
 titleScreen.renderSaveSlots();
+flowMedia._emitTrackChange();
 
 requestAnimationFrame(animate);
