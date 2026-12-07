@@ -632,6 +632,182 @@ const ATTACKS = {
     nextAttack: null,
   },
 
+  // === SOVEREIGN OF THE UNWRITTEN SCROLL (3-PHASE FINAL BOSS) ===
+  sovGlaive1: {
+    name: 'sovGlaive1',
+    style: 'slashRightToLeft',
+    windup: 0.38,
+    activeEnd: 0.52,
+    duration: 0.68,
+    hpDamage: 18,
+    postureDamage: 26,
+    range: 4.1,
+    lungeSpeed: 7.4,
+    hitstop: 0.05,
+    trauma: 0.32,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'sovGlaive2',
+  },
+  sovGlaive2: {
+    name: 'sovGlaive2',
+    style: 'slashLeftToRight',
+    windup: 0.28,
+    activeEnd: 0.42,
+    duration: 0.82,
+    hpDamage: 22,
+    postureDamage: 32,
+    range: 4.25,
+    lungeSpeed: 8.2,
+    hitstop: 0.065,
+    trauma: 0.4,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+    nextAttack: null,
+  },
+  sovBlueDash: {
+    name: 'sovBlueDash',
+    style: 'blueBrutal',
+    windup: 0.48,
+    activeEnd: 0.64,
+    duration: 0.92,
+    hpDamage: 26,
+    postureDamage: 42,
+    range: 4.5,
+    lungeSpeed: 13.5,
+    hitstop: 0.08,
+    trauma: 0.48,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'blue',
+    nextAttack: null,
+  },
+  sovRedCleave: {
+    name: 'sovRedCleave',
+    style: 'redKiller',
+    windup: 0.6,
+    activeEnd: 0.78,
+    duration: 1.15,
+    hpDamage: 38,
+    postureDamage: 68,
+    range: 4.5,
+    lungeSpeed: 9.8,
+    hitstop: 0.1,
+    trauma: 0.64,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'red',
+    shockwaveOnActive: true,
+    nextAttack: null,
+  },
+  sovP2Feint: {
+    name: 'sovP2Feint',
+    style: 'slashLeftToRight',
+    windup: 0.24,
+    activeEnd: 0.26,
+    duration: 0.3,
+    hpDamage: 0,
+    postureDamage: 0,
+    range: 0,
+    lungeSpeed: 5.5,
+    hitstop: 0,
+    trauma: 0,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'sovBlueDash',
+  },
+  sovP2WaveSlam: {
+    name: 'sovP2WaveSlam',
+    style: 'heavyCleave',
+    windup: 0.46,
+    activeEnd: 0.62,
+    duration: 0.98,
+    hpDamage: 28,
+    postureDamage: 46,
+    range: 4.8,
+    lungeSpeed: 7.2,
+    hitstop: 0.09,
+    trauma: 0.56,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+    shockwaveOnActive: true,
+    nextAttack: null,
+  },
+  sovP3Cataclysm1: {
+    name: 'sovP3Cataclysm1',
+    style: 'slashRightToLeft',
+    windup: 0.28,
+    activeEnd: 0.38,
+    duration: 0.46,
+    hpDamage: 16,
+    postureDamage: 22,
+    range: 4.15,
+    lungeSpeed: 8.4,
+    hitstop: 0.04,
+    trauma: 0.26,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'sovP3Cataclysm2',
+  },
+  sovP3Cataclysm2: {
+    name: 'sovP3Cataclysm2',
+    style: 'slashLeftToRight',
+    windup: 0.2,
+    activeEnd: 0.3,
+    duration: 0.4,
+    hpDamage: 18,
+    postureDamage: 24,
+    range: 4.2,
+    lungeSpeed: 8.8,
+    hitstop: 0.04,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+    nextAttack: 'sovP3Cataclysm3',
+  },
+  sovP3Cataclysm3: {
+    name: 'sovP3Cataclysm3',
+    style: 'heavyCleave',
+    windup: 0.28,
+    activeEnd: 0.4,
+    duration: 0.5,
+    hpDamage: 22,
+    postureDamage: 32,
+    range: 4.4,
+    lungeSpeed: 9.2,
+    hitstop: 0.055,
+    trauma: 0.38,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+    shockwaveOnActive: true,
+    nextAttack: 'sovBlueDash',
+  },
+  sovP3ChainRed: {
+    name: 'sovP3ChainRed',
+    style: 'redKiller',
+    windup: 0.56,
+    activeEnd: 0.72,
+    duration: 0.88,
+    hpDamage: 36,
+    postureDamage: 64,
+    range: 4.5,
+    lungeSpeed: 10.4,
+    hitstop: 0.09,
+    trauma: 0.6,
+    isHeavy: true,
+    isExecution: false,
+    flashType: 'red',
+    shockwaveOnActive: true,
+    nextAttack: 'sovBlueDash',
+  },
+
   // === BOSS PHASE 2: FEINT-INTO-RED-FLASH KILLER STRIKE ===
   bossP2Feint: {
     name: 'bossP2Feint',
@@ -979,6 +1155,7 @@ export class CombatSystem {
     onWeaponChange = null,
     onSwitchStrike = null,
     onPhase2 = null,
+    onPhase3 = null,
     onDuelEnd = null,
     onBossDefeated = null,
   }) {
@@ -993,6 +1170,7 @@ export class CombatSystem {
     this.onWeaponChange = onWeaponChange;
     this.onSwitchStrike = onSwitchStrike;
     this.onPhase2 = onPhase2;
+    this.onPhase3 = onPhase3;
     this.onDuelEnd = onDuelEnd;
     this.onBossDefeated = onBossDefeated;
     this.isOpenWorld = true;
@@ -1102,25 +1280,33 @@ export class CombatSystem {
 
   _checkPhase2Trigger() {
     const b = this.boss;
-    if (b.phase >= 2 || b.isDead || b.isTransitioning) return;
+    if (b.isDead || b.isTransitioning) return;
 
-    if (b.hp <= b.maxHp * 0.5 || this.stats.executions >= 1) {
-      b.phase = 2;
-      b.isTransitioning = true;
-      b.transitionTimer = b.transitionDuration;
-      b.isStaggered = false;
-      b.staggerTimer = 0;
-      b.attack = null;
-      b.hitstunTimer = 0;
-      b.posture = b.maxPosture;
-      this._phase2BurstDone = false;
+    const isSovereign = b.bossId === 'sovereign';
+    const wantP3 = isSovereign && b.phase === 2 && b.hp <= b.maxHp * 0.3;
+    const wantP2 =
+      b.phase === 1 &&
+      (isSovereign ? b.hp <= b.maxHp * 0.65 : b.hp <= b.maxHp * 0.5 || this.stats.executions >= 1);
 
-      // Immediate radial ink-and-gold knockback pulse so player cannot spam inside boss
-      this._pushPlayerBackSafely(5.2, 13.0);
-      this.impactVfx.spawnPostureBreak(b.getCenterWorld(new THREE.Vector3()), 0xdba33b);
-      this.audio.playPostureBreak();
-      this.camera.addTrauma(0.55);
-    }
+    if (!wantP2 && !wantP3) return;
+
+    b.phase = wantP3 ? 3 : 2;
+    b.isTransitioning = true;
+    b.transitionTimer = b.transitionDuration;
+    b.isStaggered = false;
+    b.staggerTimer = 0;
+    b.attack = null;
+    b.hitstunTimer = 0;
+    b.posture = b.maxPosture;
+    this._phase2BurstDone = false;
+
+    this._pushPlayerBackSafely(5.4, 13.5);
+    this.impactVfx.spawnPostureBreak(
+      b.getCenterWorld(new THREE.Vector3()),
+      wantP3 ? 0xff2b38 : 0xdba33b
+    );
+    this.audio.playPostureBreak();
+    this.camera.addTrauma(wantP3 ? 0.72 : 0.55);
   }
 
   /**
@@ -1142,7 +1328,9 @@ export class CombatSystem {
       this.audio.playPhaseTransition();
       this.camera.addTrauma(0.78);
 
-      if (this.onPhase2) {
+      if (b.phase >= 3 && this.onPhase3) {
+        this.onPhase3(b);
+      } else if (this.onPhase2) {
         this.onPhase2(b);
       }
     }
@@ -1725,9 +1913,12 @@ export class CombatSystem {
       }
     }
 
+    const bossNgDmgMult = attacker.role === 'boss' ? attacker.ngDamageMult || 1.0 : 1.0;
     const defenderMit =
       defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
-    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * defenderMit);
+    const finalHpDmg = Math.round(
+      atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * bossNgDmgMult * defenderMit
+    );
     defender.hp = Math.max(0, defender.hp - finalHpDmg);
     if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
@@ -1987,7 +2178,7 @@ export class CombatSystem {
 
             // Direct hit on player
             const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
-            const dmg = Math.round(eAtk.damage * stoneMit);
+            const dmg = Math.round(eAtk.damage * (e.ngDamageMult || 1.0) * stoneMit);
             p.hp = Math.max(0, p.hp - dmg);
             p.posture = Math.max(0, p.posture - Math.round(eAtk.postureDamage * 0.65 * stoneMit));
             p.hitFlashTimer = 0.14;

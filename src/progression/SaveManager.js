@@ -76,6 +76,9 @@ export class SaveManager {
       progression: data.progression || null,
       inventory: data.inventory || null,
       slainBossIds: Array.isArray(data.slainBossIds) ? [...data.slainBossIds] : [],
+      ngPlusCycle: Math.max(0, Number(data.ngPlusCycle) || 0),
+      sovereignDefeated: Boolean(data.sovereignDefeated),
+      killCounts: data.killCounts && typeof data.killCounts === 'object' ? { ...data.killCounts } : {},
     };
     try {
       localStorage.setItem(this._slotKey(slotNum), JSON.stringify(payload));
@@ -124,6 +127,8 @@ export class SaveManager {
         level,
         bossesSlain,
         weaponsCount,
+        ngPlusCycle: Math.max(0, Number(data.ngPlusCycle) || 0),
+        sovereignDefeated: Boolean(data.sovereignDefeated),
         updatedAt: data.updatedAt || Date.now(),
       };
     });

@@ -25,6 +25,13 @@ const BOSS_DECKS = {
     gapCloser: 'kageBlueCross',
     engageRange: 3.55,
   },
+  sovereign: {
+    p1: ['sovGlaive1', 'sovBlueDash', 'sovGlaive1', 'sovRedCleave'],
+    p2: ['sovP2Feint', 'sovP2WaveSlam', 'sovBlueDash', 'sovGlaive1'],
+    p3: ['sovP3Cataclysm1', 'sovP2WaveSlam', 'sovP3ChainRed', 'sovP2Feint'],
+    gapCloser: 'sovBlueDash',
+    engageRange: 4.35,
+  },
 };
 
 export class BossAI {
@@ -66,7 +73,12 @@ export class BossAI {
 
   _pickNextPattern() {
     const cfg = this._getDeckConfig();
-    const list = this.boss.phase >= 2 ? cfg.p2 : cfg.p1;
+    const list =
+      this.boss.phase >= 3 && cfg.p3
+        ? cfg.p3
+        : this.boss.phase >= 2
+          ? cfg.p2
+          : cfg.p1;
     const move = list[this.deckIndex % list.length];
     this.deckIndex += 1;
     return move;

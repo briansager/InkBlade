@@ -338,6 +338,11 @@ export class Inventory {
     return this.state.openedChests.includes(chestId);
   }
 
+  resetChestsForNgPlus() {
+    this.state.openedChests = [];
+    this.save();
+  }
+
   openChest(chestDef) {
     if (this.isChestOpened(chestDef.id)) return null;
     this.state.openedChests.push(chestDef.id);

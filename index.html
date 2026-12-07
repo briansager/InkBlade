@@ -49,7 +49,7 @@
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
             <div class="bind-row"><span>Dodge / Sprint</span><span>Space Tap / Hold (or Shift)</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>Q / 1 / Mouse Wheel</span></div>
-            <div class="bind-row"><span>Cultivation / Armory</span><span>K / I</span></div>
+            <div class="bind-row"><span>Cultivation / Armory / Map</span><span>K / I / M</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
           </div>
@@ -61,6 +61,7 @@
             <div class="bind-row"><span>Dodge / Sprint</span><span>B / A Tap &middot; Hold B</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad Left / Right</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>D-Pad Up</span></div>
+            <div class="bind-row"><span>World Map / Chronicle</span><span>Select / View</span></div>
             <div class="bind-row"><span>Camera / Lock-On / Pause</span><span>R-Stick / R3 / Start</span></div>
           </div>
         </div>
@@ -231,6 +232,49 @@
       </div>
     </div>
 
+    <!-- Full-Screen Sumi-e World Map, Shrine Fast Travel & Chronicle Bestiary Overlay (M) -->
+    <div id="worldmap-overlay" class="pause-overlay hidden">
+      <div class="worldmap-card">
+        <div class="st-header">
+          <div>
+            <div class="armory-title">SUMI-E WORLD MAP &amp; CHRONICLE</div>
+            <div class="armory-sub">SHRINE FAST TRAVEL &middot; BESTIARY &middot; SEAL PROGRESS</div>
+          </div>
+          <div class="wm-tabs">
+            <button id="wm-tab-map" class="armory-btn active" type="button">WORLD MAP</button>
+            <button id="wm-tab-bestiary" class="armory-btn" type="button">INK CHRONICLE</button>
+          </div>
+        </div>
+
+        <div id="wm-stats-bar" class="wm-stats-bar"></div>
+
+        <div id="wm-pane-map" class="wm-pane-map">
+          <canvas id="worldmap-canvas" width="520" height="520" aria-label="Full-Screen Sumi-e World Map"></canvas>
+          <div class="wm-ft-panel">
+            <div class="st-section-label">SHRINE FAST TRAVEL</div>
+            <div class="wm-ft-hint">Click a landmark on the map or below to travel &amp; refill your Ink Gourd.</div>
+            <div id="wm-ft-list" class="wm-ft-list"></div>
+          </div>
+        </div>
+
+        <div id="wm-pane-bestiary" class="wm-pane-bestiary hidden">
+          <div id="wm-bestiary-grid" class="wm-bestiary-grid"></div>
+        </div>
+
+        <div class="armory-footer">
+          <button id="wm-ngplus-btn" class="secondary-btn hidden" type="button">
+            ASCEND TO NEW GAME+
+          </button>
+          <button id="wm-close-btn" class="primary-btn" type="button">
+            CLOSE [M / ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fast-Travel Ink-Brush Dissolve Transition Overlay -->
+    <div id="ink-dissolve-overlay" class="ink-dissolve-overlay" aria-hidden="true"></div>
+
     <!-- Pause & Settings Overlay -->
     <div id="pause-overlay" class="pause-overlay hidden">
       <div class="pause-card">
@@ -327,6 +371,7 @@
         <button type="button" class="dojo-btn" data-dojo-boss="vermilion">Vermilion</button>
         <button type="button" class="dojo-btn" data-dojo-boss="zenko">Zenkō</button>
         <button type="button" class="dojo-btn" data-dojo-boss="kageyama">Kageyama</button>
+        <button type="button" class="dojo-btn" data-dojo-boss="sovereign">Sovereign</button>
       </div>
     </div>
 
@@ -437,6 +482,7 @@
       <span>R</span> Ink Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
+      <span>M</span> Map &middot;
       <span>MMB / Tab</span> Lock-On &middot;
       <span>E</span> Interact
     </div>

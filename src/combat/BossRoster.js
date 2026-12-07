@@ -1,3 +1,5 @@
+export const REGIONAL_BOSS_IDS = ['kurogane', 'vermilion', 'zenko', 'kageyama'];
+
 export const BOSS_ROSTER = [
   {
     id: 'kurogane',
@@ -90,6 +92,33 @@ export const BOSS_ROSTER = [
     trailColor: 0x4b78ff,
     phase2TrailColor: 0x9b4dff,
     weaponArchetype: 'sickles',
+  },
+  {
+    id: 'sovereign',
+    isFinalBoss: true,
+    name: 'SOVEREIGN OF THE UNWRITTEN SCROLL',
+    shortName: 'INK SOVEREIGN',
+    seal: '墨帝',
+    phase2Title: 'PHASE II · ASTRAL INK TEMPEST',
+    phase2Sub: 'THE SCROLL UNFURLED',
+    phase3Title: 'PHASE III · UNWRITTEN CATACLYSM',
+    phase3Sub: 'SOVEREIGN GOLD & CRIMSON ECLIPSE',
+    landmarkName: 'Ancient Ink Seal Altar',
+    spawn: { x: 0, z: -27 },
+    arenaCenter: { x: 0, z: -25 },
+    arenaRadius: 15,
+    engageRadius: 0, // Summoned explicitly via Ancient Ink Seal Altar [E] or Sparring Dojo
+    leashRadius: 28,
+    maxHp: 460,
+    maxPosture: 185,
+    scale: 1.28,
+    shoulderHalfWidth: 0.3,
+    accent: 0xffc845,
+    eyeGlow: 0xffe082,
+    trailColor: 0xe6b347,
+    phase2TrailColor: 0x38b6ff,
+    phase3TrailColor: 0xff2b38,
+    weaponArchetype: 'glaive',
   },
 ];
 

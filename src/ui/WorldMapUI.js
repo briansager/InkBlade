@@ -1,0 +1,386 @@
+import {
+  WORLD_SIZE,
+  WORLD_LANDMARKS,
+  BRIDGES,
+  SEAL_ALTAR_POS,
+  getRiverCenterZ,
+} from '../world/OpenWorld.js';
+import { REGIONAL_BOSS_IDS } from '../combat/BossRoster.js';
+
+const FAST_TRAVEL_NODES = [
+  { id: 'shrine', name: 'Wayfarer Shrine', x: 0, z: 22, alwaysOpen: true },
+  { id: 'sealAltar', name: 'Ancient Ink Seal Altar', x: SEAL_ALTAR_POS.x, z: SEAL_ALTAR_POS.z + 3.5, alwaysOpen: true },
+  { id: 'bossArena', name: 'Misty Courtyard Ruins', x: 0, z: -34, bossId: 'kurogane' },
+  { id: 'bambooGrove', name: 'Autumn Bamboo Crossing', x: 38, z: 14, bossId: 'vermilion' },
+  { id: 'mountainSummit', name: 'Shan Shui Summit', x: -40, z: -6, bossId: 'zenko' },
+  { id: 'shadowGorge', name: 'Shadow River Gorge', x: -30, z: 26, bossId: 'kageyama' },
+];
+
+const BESTIARY_ENTRIES = [
+  {
+    id: 'kurogane',
+    category: 'BOSS',
+    seal: '黒鉄',
+    name: 'KUROGANE, THE RAIN-FORGED',
+    region: 'Misty Courtyard Ruins (North)',
+    lore: 'Once guardian of the northern courtyard, his oversized odachi drinks endless rain and ash.',
+    tactics: 'Blue Flash: Spinning Brutal Dash (Ghoststep with RMB tap). Red Flash: Overhead Killer Cleave (Perfect Dodge with Space).',
+  },
+  {
+    id: 'vermilion',
+    category: 'BOSS',
+    seal: '紅蓮',
+    name: 'LADY VERMILION, LOTUS SPEARMAN',
+    region: 'Autumn Bamboo Crossing (East)',
+    lore: 'Mistress of the scarlet bamboo wind who dances out of reach before skewering foes from mid-range.',
+    tactics: 'Blue Flash: Piercing Lotus Thrust (Ghoststep behind her). Red Flash: Leaping Crimson Dive (Perfect Dodge to punish).',
+  },
+  {
+    id: 'zenko',
+    category: 'BOSS',
+    seal: '禅剛',
+    name: 'MASTER ZENKŌ, MOUNTAIN HERMIT',
+    region: 'Shan Shui Mountain Summit (West Peak)',
+    lore: 'An unyielding ascetic whose iron bo-staff splits stone and shakes the mountain ridges.',
+    tactics: 'Blue Flash: Twin Staff Whirl (Ghoststep for heavy posture break). Red Flash: Seismic Ground Slam (Perfect Dodge the shockwave).',
+  },
+  {
+    id: 'kageyama',
+    category: 'BOSS',
+    seal: '影山',
+    name: 'KAGEYAMA, MIRAGE ASSASSIN',
+    region: 'Shadow River Gorge (South-West)',
+    lore: 'A phantom blade of the gorge who blinks laterally in ink smoke with twin shadow sickles.',
+    tactics: 'Blue Flash: Cross-Sickle Ambush (Ghoststep immediately). Red Flash: Mirage Hook Rend (Perfect Dodge on the crimson glint).',
+  },
+  {
+    id: 'sovereign',
+    category: 'FINAL BOSS',
+    seal: '墨帝',
+    name: 'SOVEREIGN OF THE UNWRITTEN SCROLL',
+    region: 'Ancient Ink Seal Altar (Break all 4 Regional Seals)',
+    lore: 'The immortal ink-emperor sealed beyond the four corners of the realm, wielding a celestial Brush-Glaive across 3 phases.',
+    tactics: 'Phase 1-3: Ghoststep his Blue Flash Calligraphy Dash; Perfect Dodge his Red Flash Imperial Cleave & Phase 3 Cataclysm chains.',
+  },
+  {
+    id: 'ashigaru',
+    category: 'ROAMING',
+    seal: '足軽',
+    name: 'INK ASHIGARU SWORDSMAN',
+    region: 'Roads & Riverbanks',
+    lore: 'Restless ink-forged patrolmen marching the misty roads between shrine and ruins.',
+    tactics: 'Deflect their 2-hit katana swings and Ghoststep their telegraphed Blue Flash lunge.',
+  },
+  {
+    id: 'wolf',
+    category: 'ROAMING',
+    seal: '影狼',
+    name: 'SHADOW INK WOLF',
+    region: 'Forest & Gorge Trails',
+    lore: 'Low quadruped beasts woven from spilled ink that circle and flank travelers in pairs.',
+    tactics: 'Watch for their Blue Flash pounce bite; fast Twin Blades or Sickles stagger them rapidly.',
+  },
+  {
+    id: 'ronin',
+    category: 'ROAMING',
+    seal: '浪人',
+    name: 'BAMBOO RONIN GUARDIAN',
+    region: 'Bridges & Mountain Passes',
+    lore: 'Armored straw-hat elites stationed at strategic crossings with crushing heavy cleaves.',
+    tactics: 'Evade their Red Flash heavy sweep with a Perfect Dodge, then counter-strike while staggered.',
+  },
+];
+
+export class WorldMapUI {
+  constructor({ onFastTravel, onClose }) {
+    this.onFastTravel = onFastTravel;
+    this.onClose = onClose;
+
+    this.overlay = document.getElementById('worldmap-overlay');
+    this.canvas = document.getElementById('worldmap-canvas');
+    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+    this.closeBtn = document.getElementById('wm-close-btn');
+    this.tabMapBtn = document.getElementById('wm-tab-map');
+    this.tabBestiaryBtn = document.getElementById('wm-tab-bestiary');
+    this.mapPane = document.getElementById('wm-pane-map');
+    this.bestiaryPane = document.getElementById('wm-pane-bestiary');
+    this.statsEl = document.getElementById('wm-stats-bar');
+    this.fastTravelListEl = document.getElementById('wm-ft-list');
+    this.bestiaryGridEl = document.getElementById('wm-bestiary-grid');
+    this.dissolveEl = document.getElementById('ink-dissolve-overlay');
+
+    this.isOpen = false;
+    this.activeTab = 'map';
+    this._lastState = null;
+
+    if (this.closeBtn) {
+      this.closeBtn.addEventListener('click', () => this.close());
+    }
+    if (this.tabMapBtn) {
+      this.tabMapBtn.addEventListener('click', () => this._switchTab('map'));
+    }
+    if (this.tabBestiaryBtn) {
+      this.tabBestiaryBtn.addEventListener('click', () => this._switchTab('bestiary'));
+    }
+    if (this.canvas) {
+      this.canvas.addEventListener('click', (e) => this._handleCanvasClick(e));
+    }
+  }
+
+  _switchTab(tab) {
+    this.activeTab = tab;
+    if (this.tabMapBtn) this.tabMapBtn.classList.toggle('active', tab === 'map');
+    if (this.tabBestiaryBtn) this.tabBestiaryBtn.classList.toggle('active', tab === 'bestiary');
+    if (this.mapPane) this.mapPane.classList.toggle('hidden', tab !== 'map');
+    if (this.bestiaryPane) this.bestiaryPane.classList.toggle('hidden', tab !== 'bestiary');
+    if (this._lastState) {
+      if (tab === 'map') this._drawMap(this._lastState);
+      else this._renderBestiary(this._lastState);
+    }
+  }
+
+  open(state) {
+    this.isOpen = true;
+    this._lastState = state;
+    this._renderHeaderStats(state);
+    this._renderFastTravelList(state);
+    this._switchTab(this.activeTab);
+    if (this.overlay) {
+      this.overlay.classList.remove('hidden');
+      this.overlay.classList.add('visible');
+    }
+  }
+
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    if (this.overlay) {
+      this.overlay.classList.remove('visible');
+      this.overlay.classList.add('hidden');
+    }
+    if (this.onClose) this.onClose();
+  }
+
+  triggerDissolve(onMidpoint) {
+    if (!this.dissolveEl) {
+      if (onMidpoint) onMidpoint();
+      return;
+    }
+    this.dissolveEl.classList.add('active');
+    setTimeout(() => {
+      if (onMidpoint) onMidpoint();
+      setTimeout(() => {
+        this.dissolveEl.classList.remove('active');
+      }, 240);
+    }, 240);
+  }
+
+  _worldToCanvas(wx, wz, size) {
+    const scale = size / (WORLD_SIZE * 0.88);
+    return {
+      x: size * 0.5 + wx * scale,
+      y: size * 0.5 + wz * scale,
+    };
+  }
+
+  _renderHeaderStats(state) {
+    if (!this.statsEl) return;
+    const regionalSlain = REGIONAL_BOSS_IDS.filter((id) => state.slainBossIds.has(id)).length;
+    const sealStatus = state.sovereignDefeated
+      ? 'SOVEREIGN VANQUISHED'
+      : regionalSlain >= 4
+        ? 'SEAL BROKEN · SUMMON READY'
+        : `SEALED (${regionalSlain}/4)`;
+    const cycleLabel = state.ngPlusCycle > 0 ? `NG+${state.ngPlusCycle}` : 'NG';
+    const chestsOpened = state.inventory ? state.inventory.state.openedChests.length : 0;
+
+    this.statsEl.innerHTML = `
+      <div class="res-pill">BOSSES SLAIN <span>${regionalSlain}/4</span></div>
+      <div class="res-pill gold">FINAL SEAL <span>${sealStatus}</span></div>
+      <div class="res-pill">CHESTS <span>${chestsOpened}/7</span></div>
+      <div class="res-pill crimson">CYCLE <span>${cycleLabel}</span></div>
+    `;
+  }
+
+  _renderFastTravelList(state) {
+    if (!this.fastTravelListEl) return;
+    this.fastTravelListEl.innerHTML = '';
+    const inBossFight = Boolean(state.inBossCombat);
+
+    FAST_TRAVEL_NODES.forEach((node) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wm-ft-btn';
+      btn.disabled = inBossFight;
+      btn.innerHTML = `
+        <span class="wm-ft-name">${node.name}</span>
+        <span class="wm-ft-tag">${inBossFight ? 'IN COMBAT' : 'FAST TRAVEL'}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (inBossFight || !this.onFastTravel) return;
+        this.close();
+        this.triggerDissolve(() => this.onFastTravel(node));
+      });
+      this.fastTravelListEl.appendChild(btn);
+    });
+  }
+
+  _handleCanvasClick(e) {
+    if (!this._lastState || this._lastState.inBossCombat || !this.canvas) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * this.canvas.width;
+    const cy = ((e.clientY - rect.top) / rect.height) * this.canvas.height;
+    const size = this.canvas.width;
+
+    for (const node of FAST_TRAVEL_NODES) {
+      const pt = this._worldToCanvas(node.x, node.z, size);
+      if (Math.hypot(cx - pt.x, cy - pt.y) <= 18) {
+        this.close();
+        if (this.onFastTravel) {
+          this.triggerDissolve(() => this.onFastTravel(node));
+        }
+        return;
+      }
+    }
+  }
+
+  _drawMap(state) {
+    if (!this.ctx || !this.canvas) return;
+    const ctx = this.ctx;
+    const size = this.canvas.width;
+
+    // Rice-paper cartography parchment background
+    ctx.fillStyle = '#e7e0d0';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle sumi-e grid & compass lines
+    ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 6; i++) {
+      const p = (size / 6) * i;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, size);
+      ctx.moveTo(0, p);
+      ctx.lineTo(size, p);
+      ctx.stroke();
+    }
+
+    // Winding Ink-Span River
+    ctx.strokeStyle = 'rgba(46, 72, 92, 0.72)';
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let wx = -120; wx <= 120; wx += 6) {
+      const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
+      if (wx === -120) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    // Arched Bridges
+    ctx.strokeStyle = '#a6242a';
+    ctx.lineWidth = 8;
+    BRIDGES.forEach((b) => {
+      const p1 = this._worldToCanvas(b.x, b.zCenter - b.halfLength, size);
+      const p2 = this._worldToCanvas(b.x, b.zCenter + b.halfLength, size);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    });
+
+    // Unopened Chests
+    (state.chests || []).forEach((c) => {
+      if (c.opened) return;
+      const pt = this._worldToCanvas(c.def.x, c.def.z, size);
+      ctx.fillStyle = '#e0a528';
+      ctx.fillRect(pt.x - 4, pt.y - 4, 8, 8);
+      ctx.strokeStyle = '#14171e';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pt.x - 4, pt.y - 4, 8, 8);
+    });
+
+    // Roaming Enemies
+    (state.roamingEnemies || []).forEach((e) => {
+      if (e.isDead) return;
+      const pt = this._worldToCanvas(e.position.x, e.position.z, size);
+      ctx.fillStyle = '#1d222c';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Fast-Travel Shrine & Landmark Nodes
+    FAST_TRAVEL_NODES.forEach((n) => {
+      const pt = this._worldToCanvas(n.x, n.z, size);
+      ctx.fillStyle = n.id === 'sealAltar' ? '#d9262e' : '#c89228';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#14171e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#14171e';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(n.name.toUpperCase(), pt.x, pt.y + 18);
+    });
+
+    // Boss Markers
+    (state.bosses || []).forEach((b) => {
+      if (b.bossId === 'sovereign' && REGIONAL_BOSS_IDS.some((id) => !state.slainBossIds.has(id))) {
+        return;
+      }
+      const pt = this._worldToCanvas(b.bossConfig.arenaCenter.x, b.bossConfig.arenaCenter.z, size);
+      ctx.strokeStyle = b.isDead ? 'rgba(40,44,52,0.35)' : '#c82028';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 13, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Player Position & Facing Arrow
+    if (state.playerPos) {
+      const pp = this._worldToCanvas(state.playerPos.x, state.playerPos.z, size);
+      ctx.save();
+      ctx.translate(pp.x, pp.y);
+      ctx.rotate(-(state.playerYaw || 0) + Math.PI);
+      ctx.fillStyle = '#0c0e14';
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(-6.5, 7);
+      ctx.lineTo(0, 3.5);
+      ctx.lineTo(6.5, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _renderBestiary(state) {
+    if (!this.bestiaryGridEl) return;
+    const kills = state.killCounts || {};
+    this.bestiaryGridEl.innerHTML = '';
+
+    BESTIARY_ENTRIES.forEach((entry) => {
+      const count = kills[entry.id] || 0;
+      const card = document.createElement('div');
+      card.className = `bestiary-card${entry.category === 'FINAL BOSS' ? ' final' : ''}`;
+      card.innerHTML = `
+        <div class="bestiary-head">
+          <span class="talisman-seal">${entry.seal}</span>
+          <div class="bestiary-titles">
+            <div class="bestiary-name">${entry.name}</div>
+            <div class="bestiary-meta">${entry.category} &middot; ${entry.region}</div>
+          </div>
+          <span class="bestiary-kills">SLAIN: ${count}</span>
+        </div>
+        <div class="bestiary-lore">${entry.lore}</div>
+        <div class="bestiary-tactics"><b>COUNTER TACTICS:</b> ${entry.tactics}</div>
+      `;
+      this.bestiaryGridEl.appendChild(card);
+    });
+  }
+}

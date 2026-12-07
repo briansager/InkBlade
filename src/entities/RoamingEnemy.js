@@ -82,6 +82,7 @@ export class RoamingEnemy {
     this.hp = this.maxHp;
     this.maxPosture = this.cfg.maxPosture;
     this.posture = this.maxPosture;
+    this.ngDamageMult = 1.0;
 
     this.isDead = false;
     this.isStaggered = false;
@@ -300,6 +301,17 @@ export class RoamingEnemy {
     ctx.fillRect(12, 22, (w - 24) * posRatio, 5);
 
     this.barTex.needsUpdate = true;
+  }
+
+  applyNgPlusScaling(cycle = 0) {
+    const c = Math.max(0, cycle);
+    this.ngDamageMult = 1 + c * 0.25;
+    this.maxHp = Math.round(this.cfg.maxHp * (1 + c * 0.4));
+    this.maxPosture = Math.round(this.cfg.maxPosture * (1 + c * 0.3));
+    if (!this.isDead) {
+      this.hp = this.maxHp;
+      this.posture = this.maxPosture;
+    }
   }
 
   respawn() {

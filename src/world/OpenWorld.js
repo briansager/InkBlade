@@ -10,6 +10,7 @@ export const WORLD_SIZE = 260;
 export const WORLD_BOUND = 108;
 export const RIVER_HALF_WIDTH = 7.2;
 export const BLACKSMITH_POS = { x: 4.8, z: 19.5 };
+export const SEAL_ALTAR_POS = { x: 0, z: -24 };
 
 export function getRiverCenterZ(x) {
   return -12 + Math.sin(x * 0.045) * 9.0;
@@ -17,6 +18,7 @@ export function getRiverCenterZ(x) {
 
 export const WORLD_LANDMARKS = {
   shrine: { name: 'Wayfarer Shrine', x: 0, z: 22, radius: 11 },
+  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -24, radius: 10 },
   bossArena: { name: 'Misty Courtyard Ruins', x: 0, z: -48, radius: 14.5 },
   mountainSummit: { name: 'Shan Shui Mountain Summit', x: -52, z: -12, radius: 13.5 },
   bambooGrove: { name: 'Autumn Bamboo Crossing', x: 50, z: 14, radius: 14.5 },
@@ -65,13 +67,15 @@ export function sampleBridgeHeight(x, z) {
  * Pure ground height (excluding bridge decks) used for terrain mesh generation & riverbanks.
  */
 export function getGroundOnlyHeight(x, z) {
-  // Flatten Central Wayfarer Shrine & all 4 Regional Boss Landmarks
+  // Flatten Central Wayfarer Shrine, Seal Altar & all 4 Regional Boss Landmarks
   const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
+  const dAltar = Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z);
   const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
   const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
   const flatMask =
     smoothstep(9.5, 19, dShrine) *
+    smoothstep(6.5, 13, dAltar) *
     smoothstep(14.5, 24, dBoss) *
     smoothstep(13.5, 22, dBamboo) *
     smoothstep(13.0, 21, dGorge);
@@ -250,12 +254,19 @@ export class OpenWorld {
     this._keyColorP2 = new THREE.Color(0xffd2c4);
     this._hemiSkyP1 = new THREE.Color(0xfffcf5);
     this._hemiSkyP2 = new THREE.Color(0xf2c5ba);
+    this._fogColorP3 = new THREE.Color(0x28141a);
+    this._sunColorP3 = new THREE.Color(0xffb838);
+    this._keyColorP3 = new THREE.Color(0xff9c66);
+    this._hemiSkyP3 = new THREE.Color(0x4a2028);
+    this.targetPhase3 = 0;
+    this.phase3Blend = 0;
 
     this._setupAtmosphere();
     this._buildTerrainMesh();
     this._buildRiverWater();
     this._buildArchedBridges();
     this._buildWayfarerShrine();
+    this._buildSealAltar();
     this._buildBlacksmithNPC();
     this._buildTreasureChests();
     this._buildBossCourtyard();
@@ -273,6 +284,64 @@ export class OpenWorld {
 
   setPhase(phase) {
     this.targetPhase2 = phase >= 2 ? 1 : 0;
+    this.targetPhase3 = phase >= 3 ? 1 : 0;
+  }
+
+  setSealAltarUnlocked(unlocked) {
+    if (!this.sealAltar) return;
+    this.sealAltar.unlocked = Boolean(unlocked);
+    this.sealAltar.runeMat.color.setHex(unlocked ? 0xffc845 : 0x5c6472);
+    this.sealAltar.beacon.visible = Boolean(unlocked);
+  }
+
+  _buildSealAltar() {
+    const g = new THREE.Group();
+    const y = getGroundOnlyHeight(SEAL_ALTAR_POS.x, SEAL_ALTAR_POS.z);
+    g.position.set(SEAL_ALTAR_POS.x, y, SEAL_ALTAR_POS.z);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.72, metalness: 0.15 });
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0x5c6472 });
+
+    // Octagonal ceremonial dais
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.25, 0.36, 8), stoneMat);
+    dais.position.y = 0.18;
+    dais.receiveShadow = true;
+    g.add(dais);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.06, 8, 32), runeMat);
+    ring.rotation.x = Math.PI * 0.5;
+    ring.position.y = 0.38;
+    g.add(ring);
+
+    // Pedestal & floating Unwritten Scroll tablet
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 1.15, 6), stoneMat);
+    ped.position.y = 0.92;
+    ped.castShadow = true;
+    g.add(ped);
+
+    const scrollGroup = new THREE.Group();
+    scrollGroup.position.set(0, 2.05, 0);
+    const scrollBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.05, 0.08), stoneMat);
+    const scrollBorder = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.035, 8, 24), runeMat);
+    scrollGroup.add(scrollBody, scrollBorder);
+    g.add(scrollGroup);
+
+    // Vertical golden-crimson beacon when all 4 regional seals are broken
+    const beaconMat = new THREE.MeshBasicMaterial({
+      color: 0xffb838,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.68, 16, 12, 1, true), beaconMat);
+    beacon.position.y = 8.4;
+    beacon.visible = false;
+    g.add(beacon);
+
+    applyInkOutline(g, { thickness: 0.03 });
+    this.group.add(g);
+    this.sealAltar = { group: g, scrollGroup, runeMat, beacon, beaconMat, unlocked: false };
   }
 
   setQuality(mode) {
@@ -289,7 +358,15 @@ export class OpenWorld {
   reset() {
     this.targetPhase2 = 0;
     this.phase2Blend = 0;
-    this._applyPhaseAtmosphere(0);
+    // Phase 3 Sovereign Gold & Crimson Eclipse palette
+    this._fogColorP3 = new THREE.Color(0x28141a);
+    this._sunColorP3 = new THREE.Color(0xffb838);
+    this._keyColorP3 = new THREE.Color(0xff9c66);
+    this._hemiSkyP3 = new THREE.Color(0x4a2028);
+    this.targetPhase3 = 0;
+    this.phase3Blend = 0;
+
+    this._applyPhaseAtmosphere(0, 0);
   }
 
   _setupAtmosphere() {
@@ -1091,16 +1168,24 @@ export class OpenWorld {
     this.group.add(this.rainPoints);
   }
 
-  _applyPhaseAtmosphere(b) {
+  _applyPhaseAtmosphere(b, b3 = 0) {
     this.scene.background.lerpColors(this._fogColorP1, this._fogColorP2, b);
-    this.scene.fog.color.lerpColors(this._fogColorP1, this._fogColorP2, b);
-    this.scene.fog.density = THREE.MathUtils.lerp(0.0082, 0.0115, b);
+    if (b3 > 0) this.scene.background.lerp(this._fogColorP3, b3);
+    this.scene.fog.color.copy(this.scene.background);
+    this.scene.fog.density = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.0082, 0.0115, b),
+      0.0135,
+      b3
+    );
 
     this.sunMat.color.lerpColors(this._sunColorP1, this._sunColorP2, b);
-    this.sunMat.opacity = THREE.MathUtils.lerp(0.72, 0.86, b);
+    if (b3 > 0) this.sunMat.color.lerp(this._sunColorP3, b3);
+    this.sunMat.opacity = THREE.MathUtils.lerp(0.72, 0.94, Math.max(b, b3));
 
     this.keyLight.color.lerpColors(this._keyColorP1, this._keyColorP2, b);
+    if (b3 > 0) this.keyLight.color.lerp(this._keyColorP3, b3);
     this.hemiLight.color.lerpColors(this._hemiSkyP1, this._hemiSkyP2, b);
+    if (b3 > 0) this.hemiLight.color.lerp(this._hemiSkyP3, b3);
 
     if (this.waterMaterial) {
       this.waterMaterial.uniforms.uFogColor.value.copy(this.scene.fog.color);
@@ -1110,18 +1195,38 @@ export class OpenWorld {
     syncInkOutlineFog(this.scene);
 
     if (this.rainMaterial) {
-      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 28.0, b);
+      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 32.0, Math.max(b, b3));
     }
   }
 
   update(elapsedTime, dt = 1 / 60, focusPos = null) {
+    let atmoDirty = false;
     if (Math.abs(this.phase2Blend - this.targetPhase2) > 0.001) {
       this.phase2Blend = THREE.MathUtils.lerp(
         this.phase2Blend,
         this.targetPhase2,
         1 - Math.exp(-2.2 * dt)
       );
-      this._applyPhaseAtmosphere(this.phase2Blend);
+      atmoDirty = true;
+    }
+    if (Math.abs(this.phase3Blend - this.targetPhase3) > 0.001) {
+      this.phase3Blend = THREE.MathUtils.lerp(
+        this.phase3Blend,
+        this.targetPhase3,
+        1 - Math.exp(-2.2 * dt)
+      );
+      atmoDirty = true;
+    }
+    if (atmoDirty) {
+      this._applyPhaseAtmosphere(this.phase2Blend, this.phase3Blend);
+    }
+
+    if (this.sealAltar) {
+      this.sealAltar.scrollGroup.position.y = 2.05 + Math.sin(elapsedTime * 2.4) * 0.14;
+      this.sealAltar.scrollGroup.rotation.y += dt * (this.sealAltar.unlocked ? 1.15 : 0.35);
+      if (this.sealAltar.unlocked) {
+        this.sealAltar.beaconMat.opacity = 0.24 + 0.14 * Math.sin(elapsedTime * 4.2);
+      }
     }
 
     if (this.rainMaterial) {

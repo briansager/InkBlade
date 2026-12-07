@@ -3,12 +3,13 @@ import {
   OpenWorld,
   WORLD_LANDMARKS,
   BLACKSMITH_POS,
+  SEAL_ALTAR_POS,
   resolveWorldCollision,
   getTerrainHeight,
 } from './world/OpenWorld.js';
 import { Fighter } from './entities/Fighter.js';
 import { RoamingEnemy, ROAMING_SPAWNS } from './entities/RoamingEnemy.js';
-import { BOSS_ROSTER } from './combat/BossRoster.js';
+import { BOSS_ROSTER, REGIONAL_BOSS_IDS } from './combat/BossRoster.js';
 import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
 import { ProgressionSystem } from './progression/ProgressionSystem.js';
 import { SaveManager } from './progression/SaveManager.js';
@@ -24,6 +25,7 @@ import { TitleScreen } from './ui/TitleScreen.js';
 import { PauseMenu } from './ui/PauseMenu.js';
 import { BlacksmithUI } from './ui/BlacksmithUI.js';
 import { SkillTreeUI } from './ui/SkillTreeUI.js';
+import { WorldMapUI } from './ui/WorldMapUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -91,8 +93,11 @@ function saveSlainSet(set) {
   }
 }
 const slainBossIds = loadSlainSet();
+let ngPlusCycle = 0;
+let sovereignDefeated = false;
+let killCounts = {};
 
-// Spawn all 4 unique regional Open-World Bosses at their landmarks
+// Spawn all 5 Open-World Bosses (4 Regional + Secret 5th Final Boss Sovereign hidden until summoned)
 const bosses = BOSS_ROSTER.map((cfg) => {
   const pos = new THREE.Vector3(
     cfg.spawn.x,
@@ -101,7 +106,7 @@ const bosses = BOSS_ROSTER.map((cfg) => {
   );
   const b = new Fighter({ role: 'boss', position: pos, bossConfig: cfg });
   b.facingYaw = 0;
-  if (slainBossIds.has(cfg.id)) {
+  if (cfg.isFinalBoss || slainBossIds.has(cfg.id)) {
     b.isDead = true;
     b.hp = 0;
     b.root.visible = false;
@@ -109,6 +114,7 @@ const bosses = BOSS_ROSTER.map((cfg) => {
   scene.add(b.root);
   return b;
 });
+const sovereignBoss = bosses.find((b) => b.bossId === 'sovereign');
 
 let activeBoss = bosses[0];
 let engagedBoss = null;
@@ -148,6 +154,19 @@ const flowMedia = new FlowMediaManager({ audioEngine: audio });
 flowMedia.init();
 
 let saveHydrated = false;
+function areAllRegionalBossesSlain() {
+  return REGIONAL_BOSS_IDS.every((id) => slainBossIds.has(id));
+}
+
+function syncSealAltar() {
+  world.setSealAltarUnlocked(areAllRegionalBossesSlain() && !sovereignDefeated);
+  const ngBtn = document.getElementById('wm-ngplus-btn');
+  if (ngBtn) {
+    ngBtn.classList.toggle('hidden', !sovereignDefeated);
+    ngBtn.textContent = `ASCEND TO NEW GAME+${ngPlusCycle + 1}`;
+  }
+}
+
 function autoSave() {
   if (!saveHydrated) return;
   saveSlainSet(slainBossIds);
@@ -156,6 +175,9 @@ function autoSave() {
     progression: progression.exportState(),
     inventory: inventory.exportState(),
     slainBossIds: [...slainBossIds],
+    ngPlusCycle,
+    sovereignDefeated,
+    killCounts,
   });
 }
 
@@ -215,6 +237,7 @@ function updateControlHints(mode) {
       '<span>R</span> Ink Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
+      '<span>M</span> Map &middot; ' +
       '<span>MMB / Tab</span> Lock-On &middot; ' +
       '<span>E</span> Interact';
   }
@@ -243,12 +266,72 @@ function reviveAllWorldBosses() {
   slainBossIds.clear();
   saveSlainSet(slainBossIds);
   bosses.forEach((b) => {
+    if (b.bossConfig.isFinalBoss) {
+      b.isDead = true;
+      b.hp = 0;
+      b.root.visible = false;
+      return;
+    }
     b.root.visible = true;
     b.reset();
+    b.applyNgPlusScaling(ngPlusCycle);
     b.position.y = getTerrainHeight(b.position.x, b.position.z);
   });
+  syncSealAltar();
   audio.playPerfectDodge();
-  hud.showCallout('ALL WORLD BOSSES REVIVED', 'gold');
+  hud.showCallout('ALL REGIONAL BOSSES REVIVED', 'gold');
+  autoSave();
+}
+
+function ascendNewGamePlus() {
+  ngPlusCycle += 1;
+  sovereignDefeated = false;
+  slainBossIds.clear();
+  inventory.resetChestsForNgPlus();
+  world.syncChestsFromInventory(inventory);
+  inventory.refillGourd();
+  hud.updateGourd(inventory);
+
+  bosses.forEach((b) => {
+    if (b.bossConfig.isFinalBoss) {
+      b.isDead = true;
+      b.hp = 0;
+      b.root.visible = false;
+    } else {
+      b.root.visible = true;
+      b.reset();
+      b.applyNgPlusScaling(ngPlusCycle);
+      b.position.y = getTerrainHeight(b.position.x, b.position.z);
+    }
+  });
+
+  roamingEnemies.forEach((e) => {
+    e.respawn();
+    e.applyNgPlusScaling(ngPlusCycle);
+  });
+
+  engagedBoss = null;
+  lockedRoamingEnemy = null;
+  lockOnCamera.setLockedOn(false);
+  world.setPhase(1);
+  if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+
+  player.position.set(
+    WORLD_LANDMARKS.shrine.x,
+    getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
+    WORLD_LANDMARKS.shrine.z
+  );
+  player.hp = player.maxHp;
+  player.posture = player.maxPosture;
+
+  syncSealAltar();
+  audio.playPhaseTransition();
+  impactVfx.spawnPerfectDodgeBurst(player.position);
+  hud.showBanner(
+    `NEW GAME+ ${ngPlusCycle}`,
+    'ALL SEALS & CHESTS RESET · ENEMIES EMPOWERED',
+    3.4
+  );
   autoSave();
 }
 
@@ -311,6 +394,52 @@ const skillTreeUI = new SkillTreeUI({
   },
 });
 
+const worldMapUI = new WorldMapUI({
+  onFastTravel: (node) => {
+    engagedBoss = null;
+    lockedRoamingEnemy = null;
+    lockOnCamera.setLockedOn(false);
+    world.setPhase(1);
+    if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+
+    player.position.set(node.x, getTerrainHeight(node.x, node.z), node.z);
+    player.hp = player.maxHp;
+    player.posture = player.maxPosture;
+    inventory.refillGourd();
+    hud.updateGourd(inventory);
+    audio.playGourdSip();
+    impactVfx.spawnHealSwirl(player.position);
+    hud.showCallout(`TRAVELED TO ${node.name.toUpperCase()}`, 'gold');
+    autoSave();
+    if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+  onClose: () => {
+    input.clearBuffers();
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
+      !combat.duelEnded
+    ) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
+
+const wmNgPlusBtn = document.getElementById('wm-ngplus-btn');
+if (wmNgPlusBtn) {
+  wmNgPlusBtn.addEventListener('click', () => {
+    if (!sovereignDefeated) return;
+    worldMapUI.close();
+    worldMapUI.triggerDissolve(() => ascendNewGamePlus());
+  });
+}
+
 function applyQuality(mode) {
   qualityMode = mode;
   const isPerf = mode === 'performance';
@@ -326,6 +455,7 @@ function updatePointerLockPill() {
     !pauseMenu.isPaused &&
     !blacksmithUI.isOpen &&
     !skillTreeUI.isOpen &&
+    !worldMapUI.isOpen &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
@@ -440,19 +570,33 @@ function loadActiveSaveSlot() {
   if (slotData && Array.isArray(slotData.slainBossIds)) {
     slotData.slainBossIds.forEach((id) => slainBossIds.add(id));
   }
+  ngPlusCycle = Math.max(0, Number(slotData?.ngPlusCycle) || 0);
+  sovereignDefeated = Boolean(slotData?.sovereignDefeated);
+  killCounts =
+    slotData && slotData.killCounts && typeof slotData.killCounts === 'object'
+      ? { ...slotData.killCounts }
+      : {};
   saveSlainSet(slainBossIds);
 
   bosses.forEach((b) => {
-    if (slainBossIds.has(b.bossId)) {
+    if (b.bossConfig.isFinalBoss || slainBossIds.has(b.bossId)) {
       b.isDead = true;
       b.hp = 0;
       b.root.visible = false;
     } else {
       b.root.visible = true;
       b.reset();
+      b.applyNgPlusScaling(ngPlusCycle);
       b.position.y = getTerrainHeight(b.position.x, b.position.z);
     }
   });
+
+  roamingEnemies.forEach((e) => {
+    e.respawn();
+    e.applyNgPlusScaling(ngPlusCycle);
+  });
+
+  syncSealAltar();
 
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
@@ -582,7 +726,37 @@ const combat = new CombatSystem({
     flowMedia.setPhase(2);
     hud.showPhase2Banner(b.bossConfig);
   },
+  onPhase3: (b) => {
+    world.setPhase(3);
+    flowMedia.setPhase(2);
+    hud.showPhase3Banner(b.bossConfig);
+  },
   onBossDefeated: (b) => {
+    killCounts[b.bossId] = (killCounts[b.bossId] || 0) + 1;
+    engagedBoss = null;
+    lockOnCamera.setLockedOn(false);
+    world.setPhase(1);
+    flowMedia.setPhase(1);
+    if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+
+    if (b.bossId === 'sovereign') {
+      sovereignDefeated = true;
+      b.root.visible = false;
+      const ngMult = 1 + ngPlusCycle * 0.35;
+      const xpGain = Math.round(600 * ngMult * (inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1));
+      const inkGain = inventory.awardSpiritInk(Math.round(1000 * ngMult), true);
+      progression.state.skillPoints += 2;
+      progression.addXp(xpGain);
+      syncSealAltar();
+      hud.showBanner(
+        'SOVEREIGN VANQUISHED',
+        `+${xpGain} XP · +${inkGain} INK · +2 SKILL SCROLLS · NEW GAME+ UNLOCKED AT SHRINE`,
+        4.4
+      );
+      autoSave();
+      return;
+    }
+
     slainBossIds.add(b.bossId);
     saveSlainSet(slainBossIds);
     const loot = inventory.awardBossKill(b.bossId);
@@ -593,19 +767,15 @@ const combat = new CombatSystem({
       progression.addXp(bonusXp);
       totalXp += bonusXp;
     }
-    engagedBoss = null;
-    lockOnCamera.setLockedOn(false);
-    world.setPhase(1);
-    flowMedia.setPhase(1);
-    if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
-    const remaining = bosses.filter((x) => !x.isDead).length;
+    syncSealAltar();
+    const regionalLeft = REGIONAL_BOSS_IDS.filter((id) => !slainBossIds.has(id)).length;
     const scrollTxt = progGain.skillScroll ? ' · +1 SKILL SCROLL' : '';
     const talismanTxt = loot.talisman ? ` · TALISMAN: ${loot.talisman.name}` : '';
     const dewTxt = loot.dew ? ` · +${loot.dew} GOURD DEW` : '';
     hud.showBanner(
       'BOSS VANQUISHED',
-      `+${totalXp} XP${scrollTxt}${talismanTxt}${dewTxt} · +${loot.stones} STONES · +${loot.ink} INK · ${remaining > 0 ? `${remaining} LEFT` : 'ALL FELLED'}`,
+      `+${totalXp} XP${scrollTxt}${talismanTxt}${dewTxt} · +${loot.stones} STONES · +${loot.ink} INK · ${regionalLeft > 0 ? `${regionalLeft} SEALS LEFT` : 'FINAL SEAL BROKEN!'}`,
       3.8
     );
     autoSave();
@@ -653,9 +823,38 @@ function toggleSkillTree() {
   updatePointerLockPill();
 }
 
+function toggleWorldMap() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  if (blacksmithUI.isOpen) blacksmithUI.close();
+  if (skillTreeUI.isOpen) skillTreeUI.close();
+  if (worldMapUI.isOpen) {
+    worldMapUI.close();
+  } else {
+    input.unlockPointer();
+    worldMapUI.open({
+      playerPos: player.position,
+      playerYaw: player.facingYaw,
+      bosses,
+      chests: world.chests,
+      roamingEnemies: isSparringDojo ? [] : roamingEnemies,
+      slainBossIds,
+      sovereignDefeated,
+      ngPlusCycle,
+      inventory,
+      killCounts,
+      inBossCombat: Boolean(engagedBoss && !engagedBoss.isDead),
+    });
+    updatePointerLockPill();
+  }
+}
+
 function togglePause() {
   if (appMode === 'creator') {
     characterCreator.close();
+    return;
+  }
+  if (worldMapUI.isOpen) {
+    worldMapUI.close();
     return;
   }
   if (skillTreeUI.isOpen) {
@@ -722,6 +921,7 @@ function handleInteract() {
     pauseMenu.isPaused ||
     blacksmithUI.isOpen ||
     skillTreeUI.isOpen ||
+    worldMapUI.isOpen ||
     combat.duelEnded
   ) {
     return;
@@ -775,12 +975,48 @@ function handleInteract() {
     return;
   }
 
-  // 4. Rest at Central Wayfarer Shrine (heals HP/Sha-Chi + revives slain bosses)
+  // 3.5. Ancient Ink Seal Altar (Summon Secret 5th Final Boss once 4 Regional Seals are broken)
+  const distAltar = Math.hypot(
+    player.position.x - SEAL_ALTAR_POS.x,
+    player.position.z - SEAL_ALTAR_POS.z
+  );
+  if (distAltar < 4.5 && !isSparringDojo && !engagedBoss) {
+    const regionalSlain = REGIONAL_BOSS_IDS.filter((id) => slainBossIds.has(id)).length;
+    if (sovereignDefeated) {
+      hud.showCallout('SOVEREIGN VANQUISHED · REST AT SHRINE FOR NG+', 'gold');
+    } else if (regionalSlain >= 4 && sovereignBoss) {
+      sovereignBoss.root.visible = true;
+      sovereignBoss.reset();
+      sovereignBoss.applyNgPlusScaling(ngPlusCycle);
+      sovereignBoss.position.set(
+        sovereignBoss.bossConfig.spawn.x,
+        getTerrainHeight(sovereignBoss.bossConfig.spawn.x, sovereignBoss.bossConfig.spawn.z),
+        sovereignBoss.bossConfig.spawn.z
+      );
+      engageBoss(sovereignBoss);
+      audio.playPhaseTransition();
+      impactVfx.spawnPostureBreak(sovereignBoss.position.clone().setY(1.2), 0xffc845);
+      hud.showBanner(
+        'SOVEREIGN OF THE UNWRITTEN SCROLL',
+        'ALL FOUR SEALS BROKEN · FINAL RECKONING',
+        3.2
+      );
+    } else {
+      hud.showCallout(`${regionalSlain} / 4 REGIONAL SEALS BROKEN`, 'crimson');
+    }
+    return;
+  }
+
+  // 4. Rest at Central Wayfarer Shrine (heals HP/Sha-Chi + revives bosses or ascends NG+)
   const distShrine = Math.hypot(
     player.position.x - WORLD_LANDMARKS.shrine.x,
     player.position.z - WORLD_LANDMARKS.shrine.z
   );
   if (distShrine < 10.5) {
+    if (sovereignDefeated) {
+      worldMapUI.triggerDissolve(() => ascendNewGamePlus());
+      return;
+    }
     player.hp = player.maxHp;
     player.posture = player.maxPosture;
     inventory.refillGourd();
@@ -850,6 +1086,7 @@ function returnToTitle() {
   pauseMenu.close();
   blacksmithUI.close();
   skillTreeUI.close();
+  worldMapUI.close();
   endScreen.hide();
   input.unlockPointer();
   isSparringDojo = false;
@@ -892,12 +1129,14 @@ const input = new InputManager({
   onInteract: handleInteract,
   onToggleArmory: toggleArmory,
   onToggleSkillTree: toggleSkillTree,
+  onToggleWorldMap: toggleWorldMap,
   onUseGourd: () => {
     if (
       appMode === 'playing' &&
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
       !combat.duelEnded
     ) {
       if (combat.useHealingGourd()) {
@@ -915,6 +1154,7 @@ const input = new InputManager({
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
       !combat.duelEnded
     ) {
       pauseMenu.open();
@@ -927,6 +1167,7 @@ const input = new InputManager({
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
       !combat.duelEnded &&
       !input.isPointerLocked()
     ) {
@@ -1023,7 +1264,7 @@ function fixedUpdate(dt) {
     return;
   }
 
-  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen) return;
+  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen || worldMapUI.isOpen) return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -1091,9 +1332,23 @@ function fixedUpdate(dt) {
     } else if (distSmith < 3.4 && !combat.duelEnded) {
       interactPrompt.textContent = '[E] INK BLACKSMITH & ARMORY (OR PRESS I)';
       interactPrompt.classList.remove('hidden');
+    } else if (
+      Math.hypot(player.position.x - SEAL_ALTAR_POS.x, player.position.z - SEAL_ALTAR_POS.z) < 4.5 &&
+      !isSparringDojo &&
+      !engagedBoss &&
+      !combat.duelEnded
+    ) {
+      const regSlain = REGIONAL_BOSS_IDS.filter((id) => slainBossIds.has(id)).length;
+      interactPrompt.textContent = sovereignDefeated
+        ? '[E] ANCIENT SEAL ALTAR · SOVEREIGN VANQUISHED'
+        : regSlain >= 4
+          ? '[E] BREAK FINAL SEAL · SUMMON SOVEREIGN'
+          : `[E] ANCIENT INK SEAL (${regSlain}/4 REGIONAL SEALS BROKEN)`;
+      interactPrompt.classList.remove('hidden');
     } else if (distShrine < 10.5 && !combat.duelEnded) {
-      interactPrompt.textContent =
-        slainBossIds.size > 0
+      interactPrompt.textContent = sovereignDefeated
+        ? `[E] ASCEND TO NEW GAME+${ngPlusCycle + 1} · [K] CULTIVATE`
+        : slainBossIds.size > 0
           ? '[E] REST & RESET BOSSES · [K] CULTIVATE'
           : '[E] REST AT WAYFARER SHRINE · [K] CULTIVATE';
       interactPrompt.classList.remove('hidden');
@@ -1173,13 +1428,15 @@ function fixedUpdate(dt) {
       }
     }
     combat.updateRoamingCombat(roamingEnemies, (slainEnemy) => {
+      killCounts[slainEnemy.archetype] = (killCounts[slainEnemy.archetype] || 0) + 1;
       if (lockedRoamingEnemy === slainEnemy) {
         lockedRoamingEnemy = null;
         if (!engagedBoss) lockOnCamera.setLockedOn(false);
       }
-      const xpMult = inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1.0;
+      const ngMult = 1 + ngPlusCycle * 0.3;
+      const xpMult = (inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1.0) * ngMult;
       const xpGained = Math.round(slainEnemy.cfg.xpReward * xpMult);
-      const inkGained = inventory.awardSpiritInk(slainEnemy.cfg.inkReward, true);
+      const inkGained = inventory.awardSpiritInk(Math.round(slainEnemy.cfg.inkReward * ngMult), true);
       progression.addXp(xpGained);
       hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
       autoSave();
@@ -1225,7 +1482,12 @@ function fixedUpdate(dt) {
     bossTrail.material.uniforms.uEdgeColor.value.setHex(0xff1a24);
     bossOffhandTrail.material.uniforms.uEdgeColor.value.setHex(0xff1a24);
   } else if (bTarget && bTarget.bossConfig) {
-    const col = bTarget.phase >= 2 ? bTarget.bossConfig.phase2TrailColor : bTarget.bossConfig.trailColor;
+    const col =
+      bTarget.phase >= 3 && bTarget.bossConfig.phase3TrailColor
+        ? bTarget.bossConfig.phase3TrailColor
+        : bTarget.phase >= 2
+          ? bTarget.bossConfig.phase2TrailColor
+          : bTarget.bossConfig.trailColor;
     bossTrail.material.uniforms.uEdgeColor.value.setHex(col);
     bossOffhandTrail.material.uniforms.uEdgeColor.value.setHex(col);
   }

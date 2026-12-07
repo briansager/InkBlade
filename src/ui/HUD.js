@@ -111,6 +111,20 @@ export class HUD {
     this._phaseBannerTimer = 2.4;
   }
 
+  showPhase3Banner(bossConfig = null) {
+    this.setBossPhase(3);
+    if (this.phaseBannerTitle) {
+      this.phaseBannerTitle.textContent =
+        (bossConfig && bossConfig.phase3Title) || 'PHASE III · UNWRITTEN CATACLYSM';
+    }
+    if (this.phaseBannerSub) {
+      this.phaseBannerSub.textContent =
+        (bossConfig && bossConfig.phase3Sub) || 'SOVEREIGN GOLD & CRIMSON ECLIPSE';
+    }
+    this.phaseBanner.classList.add('visible');
+    this._phaseBannerTimer = 2.8;
+  }
+
   showBanner(title, subtitle = '', duration = 2.6) {
     if (this.phaseBannerTitle) this.phaseBannerTitle.textContent = title;
     if (this.phaseBannerSub) this.phaseBannerSub.textContent = subtitle;
@@ -224,9 +238,11 @@ export class HUD {
             ? 'BRUTAL MOVE'
             : boss.attack && boss.attack.flashType === 'red'
               ? 'KILLER MOVE'
-              : boss.phase >= 2
-                ? 'PHASE II'
-                : 'PHASE I';
+              : boss.phase >= 3
+                ? 'PHASE III'
+                : boss.phase >= 2
+                  ? 'PHASE II'
+                  : 'PHASE I';
 
     // Player bars + delayed damage trails
     const pHpPct = (player.hp / player.maxHp) * 100;

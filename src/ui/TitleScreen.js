@@ -102,13 +102,15 @@ export class TitleScreen {
           </div>
         `;
       } else {
+        const ngBadge = s.ngPlusCycle > 0 ? ` · NG+${s.ngPlusCycle}` : '';
+        const clearTag = s.sovereignDefeated ? 'COMPLETED' : s.active ? 'ACTIVE' : 'SELECT';
         card.innerHTML = `
           <div class="slot-head">
-            <span class="slot-num">SLOT ${s.slot} · LV.${s.level}</span>
-            <span class="slot-tag">${s.active ? 'ACTIVE' : 'SELECT'}</span>
+            <span class="slot-num">SLOT ${s.slot} · LV.${s.level}${ngBadge}</span>
+            <span class="slot-tag">${clearTag}</span>
           </div>
           <div class="slot-class">${s.className}</div>
-          <div class="slot-meta">BOSSES ${s.bossesSlain}/4 · WEAPONS ${s.weaponsCount}/5</div>
+          <div class="slot-meta">BOSSES ${Math.min(4, s.bossesSlain)}/4 · WEAPONS ${s.weaponsCount}/5</div>
           <div class="slot-time">${this._formatTimestamp(s.updatedAt)}</div>
           <div class="slot-actions">
             <button type="button" class="slot-act-btn" data-act="export">EXPORT</button>

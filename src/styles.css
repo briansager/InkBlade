@@ -2083,3 +2083,179 @@ body.victory-vignette::after {
     bottom: 94px;
   }
 }
+
+/* === Milestone 13: Full-Screen Sumi-e World Map, Chronicle Bestiary & Ink Dissolve === */
+.worldmap-card {
+  width: min(980px, 95vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  background: rgba(10, 12, 17, 0.96);
+  border: 1px solid rgba(226, 214, 192, 0.24);
+  border-top: 2px solid #e6b347;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.8);
+}
+
+.wm-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.wm-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.wm-pane-map {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) 1fr;
+  gap: 18px;
+  align-items: start;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+#worldmap-canvas {
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1 / 1;
+  border: 2px solid rgba(232, 214, 178, 0.45);
+  background: #e7e0d0;
+  cursor: pointer;
+}
+
+.wm-ft-hint {
+  font-size: 10.5px;
+  color: rgba(232, 224, 208, 0.72);
+  margin-bottom: 10px;
+}
+
+.wm-ft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wm-ft-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  background: rgba(18, 21, 29, 0.9);
+  border: 1px solid rgba(226, 214, 192, 0.22);
+  border-left: 3px solid #dba33b;
+  color: #f4ead6;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.wm-ft-btn:hover:not(:disabled) {
+  border-color: #ffd778;
+  background: rgba(30, 26, 24, 0.95);
+}
+
+.wm-ft-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wm-ft-tag {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: #ffd778;
+}
+
+.wm-pane-bestiary {
+  overflow-y: auto;
+  margin-bottom: 12px;
+  min-height: 0;
+}
+
+.wm-bestiary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bestiary-card {
+  padding: 11px 13px;
+  background: rgba(16, 19, 27, 0.9);
+  border: 1px solid rgba(226, 214, 192, 0.18);
+  border-left: 3px solid #d9262e;
+}
+
+.bestiary-card.final {
+  border-left-color: #ffc845;
+  background: rgba(28, 22, 20, 0.94);
+}
+
+.bestiary-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.bestiary-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.bestiary-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f6efe2;
+}
+
+.bestiary-meta {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #e4c27a;
+}
+
+.bestiary-kills {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffd778;
+}
+
+.bestiary-lore {
+  font-size: 10px;
+  font-style: italic;
+  color: rgba(228, 220, 204, 0.72);
+  margin-bottom: 5px;
+}
+
+.bestiary-tactics {
+  font-size: 10px;
+  color: rgba(242, 236, 224, 0.9);
+}
+
+.ink-dissolve-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, #08090d 0%, #030406 100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  transition: opacity 240ms ease;
+}
+
+.ink-dissolve-overlay.active {
+  opacity: 1;
+}
+
+@media (max-width: 780px) {
+  .wm-pane-map,
+  .wm-bestiary-grid {
+    grid-template-columns: 1fr;
+  }
+}

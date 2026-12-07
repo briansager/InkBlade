@@ -13,6 +13,7 @@ export class InputManager {
     onInteract = null,
     onToggleArmory = null,
     onToggleSkillTree = null,
+    onToggleWorldMap = null,
     onUseGourd = null,
     onConfirm = null,
     onPointerLockChange = null,
@@ -66,6 +67,7 @@ export class InputManager {
     this.onInteract = onInteract;
     this.onToggleArmory = onToggleArmory;
     this.onToggleSkillTree = onToggleSkillTree;
+    this.onToggleWorldMap = onToggleWorldMap;
     this.onUseGourd = onUseGourd;
     this.onConfirm = onConfirm;
     this.onPointerLockChange = onPointerLockChange;
@@ -215,7 +217,11 @@ export class InputManager {
       this.onToggleStats();
     }
 
-    if (code === 'KeyM' && !event.repeat && this.onToggleMute) {
+    if (code === 'KeyM' && !event.repeat && this.onToggleWorldMap) {
+      this.onToggleWorldMap();
+    }
+
+    if (code === 'KeyU' && !event.repeat && this.onToggleMute) {
       this.onToggleMute();
     }
 
@@ -465,9 +471,12 @@ export class InputManager {
       this.onUseGourd();
     }
 
-    // Pause: Start (9)
+    // Pause: Start (9), World Map: Select/View (8)
     if (justPressed(9) && this.onTogglePause) {
       this.onTogglePause();
+    }
+    if (justPressed(8) && this.onToggleWorldMap) {
+      this.onToggleWorldMap();
     }
 
     // Lock-On: R3 (11)

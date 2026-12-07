@@ -316,6 +316,18 @@ export class Fighter {
     });
   }
 
+  applyNgPlusScaling(cycle = 0) {
+    if (this.role !== 'boss' || !this.bossConfig) return;
+    const c = Math.max(0, cycle);
+    this.ngDamageMult = 1 + c * 0.25;
+    this.maxHp = Math.round(this.bossConfig.maxHp * (1 + c * 0.4));
+    this.maxPosture = Math.round(this.bossConfig.maxPosture * (1 + c * 0.3));
+    if (!this.isDead) {
+      this.hp = this.maxHp;
+      this.posture = this.maxPosture;
+    }
+  }
+
   reset() {
     this.root.position.copy(this.spawnPosition);
     this.hp = this.maxHp;
@@ -775,6 +787,36 @@ export class Fighter {
       backStrip.add(strip);
       this.upperChest.add(backStrip);
       this.cloakPanels.push(backStrip);
+    } else if (this.bossId === 'sovereign') {
+      // Sovereign of the Unwritten Scroll: Imperial Calligraphy Crown + Floating Halo + Multi-Ribbon Mantle
+      const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 8, 20), accentMat);
+      crownRing.rotation.x = Math.PI / 2;
+      crownRing.position.y = 0.22;
+      this.headGroup.add(crownRing);
+
+      const imperialCrest = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), accentMat);
+      imperialCrest.position.set(0, 0.38, 0.04);
+      this.headGroup.add(imperialCrest);
+
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.025, 8, 28), accentMat);
+      halo.position.set(0, 0.42, -0.22);
+      halo.userData.skipInkOutline = true;
+      this.upperChest.add(halo);
+      this.sovereignHalo = halo;
+
+      [-0.2, -0.07, 0.07, 0.2].forEach((ox, idx) => {
+        const mp = new THREE.Group();
+        mp.position.set(ox, 0.34, -0.16);
+        const len = idx === 1 || idx === 2 ? 1.25 : 1.02;
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.085, len, 0.02),
+          idx % 2 === 0 ? inkDarkMat : accentMat
+        );
+        m.position.y = -len * 0.5;
+        mp.add(m);
+        this.upperChest.add(mp);
+        this.cloakPanels.push(mp);
+      });
     } else if (this.bossId === 'kageyama') {
       const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.44, 10), inkDarkMat);
       cowl.position.set(0, 0.24, -0.04);
@@ -1317,6 +1359,11 @@ export class Fighter {
     const cosY = Math.cos(this.facingYaw);
     this.localMoveZ = this.velocity.x * sinY + this.velocity.z * cosY;
     this.localMoveX = this.velocity.x * cosY - this.velocity.z * sinY;
+
+    if (this.sovereignHalo) {
+      this.sovereignHalo.rotation.z = this.animTime * (this.phase >= 3 ? 2.4 : 0.9);
+      this.body.position.y = 0.22 + Math.sin(this.animTime * 3.2) * 0.1;
+    }
 
     this._updateAnimation(dt, sprint);
     this._updateFlowingCloth();
