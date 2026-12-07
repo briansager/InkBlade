@@ -63,7 +63,8 @@
             <div class="bind-row"><span>Basic Attack Combo</span><span>LMB Tap</span></div>
             <div class="bind-row"><span>Heavy Attack</span><span>F / Shift+LMB / Hold LMB</span></div>
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
-            <div class="bind-row"><span>Dodge / Sprint</span><span>Space Tap / Hold (or Shift)</span></div>
+            <div class="bind-row"><span>Dodge / Sprint / Slide</span><span>Space Tap / Hold / Sprint+Space</span></div>
+            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>V (Double Jump) / C (Warp)</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>Q / 1 / Mouse Wheel</span></div>
             <div class="bind-row"><span>Cultivation / Armory / Map</span><span>K / I / M</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
@@ -77,6 +78,7 @@
             <div class="bind-row"><span>Dodge / Sprint</span><span>B / A Tap &middot; Hold B</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad Left / Right</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>D-Pad Up</span></div>
+            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>Y / D-Pad Down (or L3)</span></div>
             <div class="bind-row"><span>World Map / Chronicle</span><span>Select / View</span></div>
             <div class="bind-row"><span>Camera / Lock-On / Pause</span><span>R-Stick / R3 / Start</span></div>
           </div>
@@ -437,6 +439,20 @@
       </div>
     </div>
 
+    <!-- Compact Mobility Cooldown Indicators (Right of Player HUD) -->
+    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility Skills">
+      <div id="mob-vault-pill" class="mob-pill">
+        <span class="mob-key">V</span>
+        <span class="mob-name">VAULT</span>
+        <span class="mob-val">2/2</span>
+      </div>
+      <div id="mob-blink-pill" class="mob-pill cobalt">
+        <span class="mob-key">C</span>
+        <span class="mob-name">BLINK</span>
+        <span id="mob-blink-cd" class="mob-val">READY</span>
+      </div>
+    </div>
+
     <!-- Sumi-e Player HUD (Bottom Center) -->
     <div id="player-hud" class="hud-panel player-hud hud-hidden">
       <div id="cultivate-alert" class="cultivate-alert hidden">[K] CULTIVATE &middot; 1 PT</div>
@@ -519,7 +535,9 @@
       <span>LMB</span> Basic Attack &middot;
       <span>F / Hold LMB</span> Heavy &middot;
       <span>RMB</span> Block / Deflect &middot;
-      <span>Space</span> Dodge / Hold Sprint &middot;
+      <span>Space</span> Dodge / Slide &middot;
+      <span>V</span> Leap &middot;
+      <span>C</span> Blink &middot;
       <span>Q / Wheel</span> Switch &middot;
       <span>R</span> Ink Gourd &middot;
       <span>K</span> Skills &middot;

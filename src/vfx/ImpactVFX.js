@@ -344,7 +344,21 @@ export class ImpactVFX {
     this.spawnSparks(pos, up, true);
     this.spawnInkHit(pos, up, true);
     this._triggerFlash(pos, colorHex, 16, 0.24);
-    this._triggerRing(new THREE.Vector3(pos.x, 0.18, pos.z), colorHex, 8.5, 0.38, true);
+    this._triggerRing(new THREE.Vector3(pos.x, Math.max(0.18, pos.y), pos.z), colorHex, 8.5, 0.38, true);
+  }
+
+  /**
+   * Pass A: Mid-air Cloud-Step calligraphy ink ring right beneath the jumping warrior's feet.
+   */
+  spawnCloudStepRing(pos) {
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      vel.set(Math.cos(a) * 3.1, -0.35 + Math.random() * 0.65, Math.sin(a) * 3.1);
+      this._spawn('spark', pos, vel, 0.28 + Math.random() * 0.12, 0.72, i % 2 === 0 ? 0xe6f4ff : 0x4cc9ff);
+    }
+    this._triggerFlash(pos, 0x7fd4ff, 8, 0.18);
+    this._triggerRing(pos.clone(), 0x80d8ff, 4.2, 0.28, true);
   }
 
   /**

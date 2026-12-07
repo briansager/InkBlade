@@ -36,6 +36,10 @@ export class HUD {
     this.gourdHudEl = document.getElementById('gourd-hud');
     this.gourdCountEl = document.getElementById('gourd-count');
     this.gourdPipsEl = document.getElementById('gourd-pips');
+    this.mobilityHudEl = document.getElementById('mobility-hud');
+    this.vaultPillEl = document.getElementById('mob-vault-pill');
+    this.blinkPillEl = document.getElementById('mob-blink-pill');
+    this.blinkCdEl = document.getElementById('mob-blink-cd');
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponName = document.getElementById('weapon-name');
@@ -69,6 +73,7 @@ export class HUD {
       this.bossHud,
       this.playerHud,
       this.gourdHudEl,
+      this.mobilityHudEl,
       document.getElementById('style-tracker'),
       document.getElementById('controls-hint'),
     ];
@@ -344,9 +349,24 @@ export class HUD {
 
     this.playerStatus.textContent = player.isStaggered
       ? 'GUARD BROKEN'
-      : player.isGuarding
-        ? 'GUARDING'
-        : 'SHA-CHI';
+      : player.isAirborne
+        ? 'CLOUD-VAULT'
+        : player.isGuarding
+          ? 'GUARDING'
+          : 'SHA-CHI';
+
+    // Mobility Skill Cooldown Indicators (Cloud-Vault & Shadow-Blink)
+    if (this.vaultPillEl) {
+      const remJumps = Math.max(0, player.maxJumps - player.jumpsUsed);
+      this.vaultPillEl.classList.toggle('cooling', remJumps === 0);
+      const vSpan = this.vaultPillEl.querySelector('.mob-val');
+      if (vSpan) vSpan.textContent = `${remJumps}/${player.maxJumps}`;
+    }
+    if (this.blinkPillEl && this.blinkCdEl) {
+      const cd = player.blinkCooldown || 0;
+      this.blinkPillEl.classList.toggle('cooling', cd > 0.05);
+      this.blinkCdEl.textContent = cd > 0.05 ? `${cd.toFixed(1)}s` : 'READY';
+    }
 
     // Duel timer & style counters
     if (stats) {

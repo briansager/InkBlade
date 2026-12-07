@@ -371,7 +371,122 @@ const ATTACKS = {
     flashType: null,
   },
 
-  // === PLAYER: SWITCH-STRIKE & EXECUTION ===
+  // === PLAYER: SWITCH-STRIKE, EXPANDED 4TH FINISHERS, SPRINT/DODGE/PLUNGE & SPIN HEAVY ===
+  odachi4: {
+    name: 'odachi4',
+    style: 'heavyCleave',
+    windup: 0.24,
+    activeEnd: 0.4,
+    duration: 0.68,
+    hpDamage: 36,
+    postureDamage: 56,
+    range: 4.0,
+    lungeSpeed: 9.2,
+    hitstop: 0.07,
+    trauma: 0.5,
+    isHeavy: true,
+    isExecution: false,
+    flashType: null,
+  },
+  spear4: {
+    name: 'spear4',
+    style: 'spinFinisher',
+    windup: 0.16,
+    activeEnd: 0.3,
+    duration: 0.56,
+    hpDamage: 30,
+    postureDamage: 42,
+    range: 4.4,
+    lungeSpeed: 9.5,
+    hitstop: 0.065,
+    trauma: 0.42,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  staff4: {
+    name: 'staff4',
+    style: 'spinFinisher',
+    windup: 0.18,
+    activeEnd: 0.34,
+    duration: 0.62,
+    hpDamage: 32,
+    postureDamage: 58,
+    range: 4.1,
+    lungeSpeed: 8.4,
+    hitstop: 0.075,
+    trauma: 0.48,
+    isHeavy: true,
+    isExecution: false,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+  heavySpin: {
+    name: 'heavySpin',
+    style: 'heavySpin',
+    windup: 0.22,
+    activeEnd: 0.38,
+    duration: 0.66,
+    hpDamage: 34,
+    postureDamage: 62,
+    range: 4.1,
+    lungeSpeed: 8.6,
+    hitstop: 0.075,
+    trauma: 0.52,
+    isHeavy: true,
+    isExecution: false,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+  sprintSlash: {
+    name: 'sprintSlash',
+    style: 'sprintSlash',
+    windup: 0.11,
+    activeEnd: 0.25,
+    duration: 0.46,
+    hpDamage: 22,
+    postureDamage: 28,
+    range: 3.55,
+    lungeSpeed: 13.5,
+    hitstop: 0.045,
+    trauma: 0.3,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  dodgeCounter: {
+    name: 'dodgeCounter',
+    style: 'dodgeCounter',
+    windup: 0.08,
+    activeEnd: 0.2,
+    duration: 0.4,
+    hpDamage: 26,
+    postureDamage: 36,
+    range: 3.6,
+    lungeSpeed: 12.2,
+    hitstop: 0.055,
+    trauma: 0.36,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  aerialPlunge: {
+    name: 'aerialPlunge',
+    style: 'aerialPlunge',
+    windup: 0.1,
+    activeEnd: 0.48,
+    duration: 0.72,
+    hpDamage: 38,
+    postureDamage: 64,
+    range: 4.4,
+    lungeSpeed: 5.5,
+    hitstop: 0.085,
+    trauma: 0.58,
+    isHeavy: true,
+    isExecution: false,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
   switchStrike: {
     name: 'switchStrike',
     style: 'switchStrike',
@@ -1563,9 +1678,9 @@ export class CombatSystem {
 
     const weaponPrefixMap = {
       twinBlades: { prefix: 'twin', steps: 4, heavy: 'twinHeavy' },
-      odachi: { prefix: 'odachi', steps: 3, heavy: 'odachiHeavy' },
-      lotusSpear: { prefix: 'spear', steps: 3, heavy: 'spearHeavy' },
-      ironStaff: { prefix: 'staff', steps: 3, heavy: 'staffHeavy' },
+      odachi: { prefix: 'odachi', steps: 4, heavy: 'odachiHeavy' },
+      lotusSpear: { prefix: 'spear', steps: 4, heavy: 'spearHeavy' },
+      ironStaff: { prefix: 'staff', steps: 4, heavy: 'staffHeavy' },
       shadowSickles: { prefix: 'sickle', steps: 4, heavy: 'sickleHeavy' },
     };
     const wInfo = weaponPrefixMap[p.weaponType] || weaponPrefixMap.twinBlades;
@@ -1573,15 +1688,47 @@ export class CombatSystem {
     // Smart Soft-Lock Auto-Aim & Melee Magnetism step-in (never touches camera!)
     snapToBestTarget();
 
+    // 1. Aerial Plunge Attack (LMB or Heavy while airborne!)
+    if (p.isAirborne) {
+      this.playerComboStep = 0;
+      this.comboResetTimer = 0;
+      p.verticalVel = Math.min(p.verticalVel, -14);
+      this._startAttack(p, 'aerialPlunge');
+      this._emitCallout('AERIAL PLUNGE', 'gold');
+      return;
+    }
+
     if (wantsLight) {
+      // 2. Instant Dodge-Counter (LMB right after Dodge / Slide / Shadow-Blink / Ghoststep)
+      if (p.dodgeCounterTimer > 0 && this.playerComboStep === 0) {
+        p.dodgeCounterTimer = 0;
+        this.playerComboStep = 1;
+        this.comboResetTimer = 0.95;
+        this._startAttack(p, 'dodgeCounter');
+        this._emitCallout('IAI COUNTER', 'gold');
+        return;
+      }
+
+      // 3. Sprint-Attack (LMB while sprinting fast)
+      const moveSpeed = Math.hypot(p.velocity.x, p.velocity.z);
+      if (input.isSprinting() && moveSpeed > p.walkSpeed * 1.15 && this.playerComboStep === 0) {
+        this.playerComboStep = 1;
+        this.comboResetTimer = 0.95;
+        this._startAttack(p, 'sprintSlash');
+        return;
+      }
+
+      // 4. Full 4-Hit Weapon Combo Chain
       const nextStep = (this.playerComboStep % wInfo.steps) + 1;
       this.playerComboStep = nextStep;
       this.comboResetTimer = 0.95;
       this._startAttack(p, `${wInfo.prefix}${nextStep}`);
     } else if (wantsHeavy) {
+      // 5. Two Heavy Attack Variations: Spinning Armor-Breaker when chained mid-combo, Standing Charged Heavy otherwise
+      const useSpinHeavy = this.playerComboStep >= 1;
       this.playerComboStep = 0;
       this.comboResetTimer = 0;
-      this._startAttack(p, wInfo.heavy);
+      this._startAttack(p, useSpinHeavy ? 'heavySpin' : wInfo.heavy);
     }
   }
 
@@ -1700,7 +1847,7 @@ export class CombatSystem {
       atk.phase = 'active';
       if (!atk.whooshPlayed) {
         atk.whooshPlayed = true;
-        this.audio.playWhoosh(atk.isHeavy);
+        this.audio.playWhoosh(atk.isHeavy, attacker.weaponType);
         if (
           atk.shockwaveOnActive ||
           (attacker.role === 'player' && atk.isHeavy && !atk.isExecution && this._hasTalisman('stoneHermitBead'))
@@ -2339,6 +2486,104 @@ export class CombatSystem {
       }
     }
     return pActive;
+  }
+
+  /**
+   * Pass A: Radial Aerial Plunge landing shockwave dealing area damage + posture shock to nearby enemies.
+   */
+  triggerPlungeShockwave(bosses = [], roamingEnemies = [], onRoamingKilled = null) {
+    const p = this.player;
+    const radius = 4.6;
+    const center = new THREE.Vector3(p.position.x, p.position.y + 0.22, p.position.z);
+
+    this.impactVfx.spawnPostureBreak(center, 0xe6b347);
+    this.audio.playPostureBreak();
+    this.audio.playSlashHit(true);
+    this.camera.addTrauma(0.55);
+    this.camera.triggerFovPunch(2.4, 0.2);
+
+    const pDmgMult =
+      (this.inventory ? this.inventory.getDamageMultiplier(p.weaponType) : 1.0) *
+      (this.progression ? this.progression.getComputedModifiers().atkMult : 1.0);
+    const pPosMult =
+      (this.inventory ? this.inventory.getPostureMultiplier(p.weaponType) : 1.0) *
+      (this.progression ? this.progression.getComputedModifiers().postureBreakMult : 1.0);
+    const safeDmgMult = Number.isFinite(pDmgMult) ? pDmgMult : 1.0;
+    const safePosMult = Number.isFinite(pPosMult) ? pPosMult : 1.0;
+
+    const baseDmg = Math.max(1, Math.round(32 * safeDmgMult));
+    const basePos = Math.max(1, Math.round(48 * safePosMult));
+    let anyHit = false;
+
+    for (let i = 0; i < bosses.length; i++) {
+      const b = bosses[i];
+      if (!b || b.isDead || !b.root.visible || b.isTransitioning) continue;
+      const dx = b.position.x - p.position.x;
+      const dz = b.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= radius + (b.radius || 0.7)) {
+        anyHit = true;
+        const outDir = new THREE.Vector3(dx, 0.25, dz).normalize();
+        const dealtDmg = b.isStaggered ? Math.round(baseDmg * 1.4) : baseDmg;
+        b.hp = Math.max(0, b.hp - dealtDmg);
+        b.posture = Math.max(0, b.posture - basePos);
+        b.hitFlashTimer = 0.16;
+        b.velocity.addScaledVector(outDir, 5.2);
+        this.impactVfx.spawnInkHit(b.getCenterWorld(new THREE.Vector3()), outDir, true);
+        if (this.onDamageNumber) {
+          this.onDamageNumber(
+            dealtDmg,
+            b.position.clone().add(new THREE.Vector3(0, 1.8, 0)),
+            'heavy'
+          );
+        }
+        if (b.hp <= 0) {
+          this._triggerDeath(b);
+        } else if (b.posture <= 0 && !b.isStaggered) {
+          this._triggerPostureBreak(b);
+        } else if (b === this.boss) {
+          this._checkPhase2Trigger();
+        }
+      }
+    }
+
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      const e = roamingEnemies[i];
+      if (!e || e.isDead || !e.root.visible) continue;
+      const dx = e.position.x - p.position.x;
+      const dz = e.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= radius + (e.radius || 0.6)) {
+        anyHit = true;
+        const outDir = new THREE.Vector3(dx, 0.3, dz).normalize();
+        const dealtDmg = e.isStaggered ? Math.round(baseDmg * 1.45) : baseDmg;
+        const killed = e.takeDamage(dealtDmg, basePos, outDir, 7.2);
+        this.impactVfx.spawnInkHit(
+          e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+          outDir,
+          true
+        );
+        if (this.onDamageNumber) {
+          this.onDamageNumber(
+            dealtDmg,
+            e.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+            'heavy'
+          );
+        }
+        if (killed && onRoamingKilled) {
+          this.impactVfx.spawnPostureBreak(
+            e.position.clone().add(new THREE.Vector3(0, 0.9, 0)),
+            0xd9262e
+          );
+          onRoamingKilled(e);
+        }
+      }
+    }
+
+    if (anyHit) {
+      this.triggerHitstop(0.065);
+      this._emitCallout('PLUNGE SHOCKWAVE', 'gold');
+    }
   }
 
   _triggerDeath(fighter) {

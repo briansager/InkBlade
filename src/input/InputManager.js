@@ -26,6 +26,8 @@ export class InputManager {
 
     // Buffered action timers (seconds)
     this.dodgeBuffer = 0;
+    this.jumpBuffer = 0;
+    this.blinkBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
     this.weaponSwitchBuffer = 0;
@@ -172,6 +174,16 @@ export class InputManager {
       this.spaceHeld = true;
       this.spaceHoldTime = 0;
       if (this.onConfirm) this.onConfirm();
+    }
+
+    // V Key: Cloud-Vault Leap & Mid-Air Double Jump
+    if (code === 'KeyV' && !event.repeat) {
+      this.jumpBuffer = 0.2;
+    }
+
+    // C Key: Shadow-Blink Step (ink-mist warp dash)
+    if (code === 'KeyC' && !event.repeat) {
+      this.blinkBuffer = 0.2;
     }
 
     // F Key: Instant Heavy Attack (Phantom Blade Zero PC binding)
@@ -426,9 +438,17 @@ export class InputManager {
       this._gpRbHeavyFired = false;
     }
 
-    // RT (7) or Y (3): Heavy Attack
-    if (justPressed(7) || justPressed(3)) {
+    // RT (7): Heavy Attack · Y (3): Cloud-Vault Leap / Double Jump
+    if (justPressed(7)) {
       this.heavyBuffer = 0.24;
+    }
+    if (justPressed(3)) {
+      this.jumpBuffer = 0.2;
+    }
+
+    // D-Pad Down (13) or L3 (10): Shadow-Blink Step
+    if (justPressed(13) || justPressed(10)) {
+      this.blinkBuffer = 0.2;
     }
 
     // LB (4): Block / Deflect / Ghoststep
@@ -505,7 +525,6 @@ export class InputManager {
   }
 
   consumeCameraOrbit(dt) {
-    if (this.keys.has('KeyC')) this.cameraOrbitDelta.x -= dt * 1.9;
     const out = { x: this.cameraOrbitDelta.x, y: this.cameraOrbitDelta.y };
     this.cameraOrbitDelta.x = 0;
     this.cameraOrbitDelta.y = 0;
@@ -551,6 +570,22 @@ export class InputManager {
     return false;
   }
 
+  consumeJump() {
+    if (this.jumpBuffer > 0) {
+      this.jumpBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+
+  consumeBlink() {
+    if (this.blinkBuffer > 0) {
+      this.blinkBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+
   consumeLightAttack() {
     if (this.lightBuffer > 0) {
       this.lightBuffer = 0;
@@ -577,6 +612,8 @@ export class InputManager {
 
   clearBuffers() {
     this.dodgeBuffer = 0;
+    this.jumpBuffer = 0;
+    this.blinkBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
     this.weaponSwitchBuffer = 0;
@@ -599,6 +636,8 @@ export class InputManager {
     }
 
     if (this.dodgeBuffer > 0) this.dodgeBuffer = Math.max(0, this.dodgeBuffer - dt);
+    if (this.jumpBuffer > 0) this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+    if (this.blinkBuffer > 0) this.blinkBuffer = Math.max(0, this.blinkBuffer - dt);
     if (this.lightBuffer > 0) this.lightBuffer = Math.max(0, this.lightBuffer - dt);
     if (this.heavyBuffer > 0) this.heavyBuffer = Math.max(0, this.heavyBuffer - dt);
     if (this.weaponSwitchBuffer > 0) {

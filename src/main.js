@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {
   OpenWorld,
   WORLD_LANDMARKS,
+  BRIDGES,
   BLACKSMITH_POS,
   SEAL_ALTAR_POS,
   RIVER_HALF_WIDTH,
@@ -287,21 +288,25 @@ function updateControlHints(mode) {
     controlsHint.innerHTML =
       '<span>L-Stick</span> Move &middot; ' +
       '<span>RB/X</span> Attack &middot; ' +
-      '<span>RT/Y</span> Heavy &middot; ' +
+      '<span>RT</span> Heavy &middot; ' +
       '<span>LB</span> Block/Deflect &middot; ' +
       '<span>B/A</span> Dodge &middot; ' +
+      '<span>Y</span> Leap &middot; ' +
+      '<span>L3</span> Blink &middot; ' +
       '<span>D-Pad</span> Switch &middot; ' +
       '<span>D-Up</span> Gourd &middot; ' +
       '<span>R3</span> Lock-On';
   } else {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
     controlsHint.innerHTML =
-      '<span>LMB</span> Basic Attack &middot; ' +
+      '<span>LMB</span> Attack &middot; ' +
       '<span>F / Hold LMB</span> Heavy &middot; ' +
-      '<span>RMB</span> Block / Deflect &middot; ' +
-      '<span>Space</span> Dodge / Hold Sprint &middot; ' +
+      '<span>RMB</span> Deflect &middot; ' +
+      '<span>Space</span> Dodge / Slide / Sprint &middot; ' +
+      '<span>V</span> Leap &middot; ' +
+      '<span>C</span> Blink &middot; ' +
       '<span>Q / Wheel</span> Switch &middot; ' +
-      '<span>R</span> Ink Gourd &middot; ' +
+      '<span>R</span> Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
       '<span>M</span> Map &middot; ' +
@@ -1289,6 +1294,7 @@ if ('serviceWorker' in navigator) {
 const moveWorldDir = new THREE.Vector3();
 const bladeBase = new THREE.Vector3();
 const bladeTip = new THREE.Vector3();
+const playerCamAnchor = new THREE.Vector3();
 
 let elapsedTime = 0;
 let accumulator = 0;
@@ -1300,6 +1306,57 @@ let footstepVfxTimer = 0;
 let prevPlayerDodging = false;
 let scrapeSparkTimer = 0;
 let dropletTimer = 0;
+
+function getFootstepSurface(pos) {
+  // 1. Shallow River Crossing
+  const nearWater =
+    Math.abs(pos.z - getRiverCenterZ(pos.x)) < RIVER_HALF_WIDTH + 2.2 &&
+    pos.y < 0.38;
+  if (nearWater) return 'water';
+
+  // 2. Bridges
+  for (let i = 0; i < BRIDGES.length; i++) {
+    const br = BRIDGES[i];
+    if (
+      Math.abs(pos.x - br.x) <= br.halfWidth + 0.6 &&
+      Math.abs(pos.z - br.zCenter) <= br.halfLength + 0.6
+    ) {
+      return 'stone';
+    }
+  }
+
+  // 3. Stone courtyards, shrines, ruins, summit, or main central cobblestone road
+  if (Math.abs(pos.x) < 4.5 && pos.z > -106 && pos.z < 48) return 'stone';
+  const stoneLandmarks = [
+    WORLD_LANDMARKS.shrine,
+    WORLD_LANDMARKS.sealAltar,
+    WORLD_LANDMARKS.bossArena,
+    WORLD_LANDMARKS.mountainSummit,
+  ];
+  for (let i = 0; i < stoneLandmarks.length; i++) {
+    const lm = stoneLandmarks[i];
+    if (Math.hypot(pos.x - lm.x, pos.z - lm.z) <= lm.radius + 1.5) {
+      return 'stone';
+    }
+  }
+
+  return 'grass';
+}
+
+function handleRoamingEnemyKilled(slainEnemy) {
+  killCounts[slainEnemy.archetype] = (killCounts[slainEnemy.archetype] || 0) + 1;
+  if (lockedRoamingEnemy === slainEnemy) {
+    lockedRoamingEnemy = null;
+    if (!engagedBoss) lockOnCamera.setLockedOn(false);
+  }
+  const ngMult = 1 + ngPlusCycle * 0.3;
+  const xpMult = (inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1.0) * ngMult;
+  const xpGained = Math.round(slainEnemy.cfg.xpReward * xpMult);
+  const inkGained = inventory.awardSpiritInk(Math.round(slainEnemy.cfg.inkReward * ngMult), true);
+  progression.addXp(xpGained);
+  hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
+  autoSave();
+}
 
 function keepBossInLandmark(b) {
   const cfg = b.bossConfig;
@@ -1495,8 +1552,44 @@ function fixedUpdate(dt) {
   combat.updateSoftTargetPreview(combatTargets, moveWorldDir, forward);
 
   if (!combat.duelEnded) {
+    const preSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+    if (input.consumeJump()) {
+      const jumpNum = player.startJump();
+      if (jumpNum === 1) {
+        audio.playCloudJump(1);
+        impactVfx.spawnFootstepDust(player.position, true);
+      } else if (jumpNum === 2) {
+        audio.playCloudJump(2);
+        impactVfx.spawnCloudStepRing(
+          new THREE.Vector3(player.position.x, player.position.y + player.airHeight, player.position.z)
+        );
+        hud.showCallout('CLOUD-STEP', 'blue');
+      }
+    }
+
+    if (input.consumeBlink()) {
+      const blink = player.performShadowBlink(moveWorldDir, combat.currentSoftTarget);
+      if (blink) {
+        resolveWorldCollision(player.position, player.radius);
+        player.position.y = getTerrainHeight(player.position.x, player.position.z);
+        impactVfx.spawnAfterimages(blink.startPos, player.position, player.facingYaw, 4);
+        audio.playShadowBlink();
+        hud.showCallout('SHADOW-BLINK', 'blue');
+      }
+    }
+
     if (input.consumeDodge()) {
-      player.startDodge(moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null);
+      const wantsSlide =
+        (input.isSprinting() || preSpeed > player.walkSpeed * 1.12) &&
+        preSpeed > player.walkSpeed * 1.04;
+      const started = player.startDodge(
+        moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null,
+        { isSprinting: wantsSlide }
+      );
+      if (started && player.isSliding) {
+        impactVfx.spawnFootstepDust(player.position, true);
+        audio.playWhoosh(false, 'twinBlades');
+      }
     }
     combat.handlePlayerInput(input, simDt, {
       targets: combatTargets,
@@ -1523,21 +1616,43 @@ function fixedUpdate(dt) {
     lockTarget: activeLockPos,
   });
 
-  // Dynamic FOV widening (+4 deg) on Sprint or active attack lunge
+  // Cloud-Vault Landing & Aerial Plunge Radial Shockwave
+  if (player.landedPlunge) {
+    combat.triggerPlungeShockwave(
+      bosses,
+      isSparringDojo ? [] : roamingEnemies,
+      handleRoamingEnemyKilled
+    );
+  } else if (player.justLanded) {
+    const landSurface = getFootstepSurface(player.position);
+    if (landSurface === 'water') impactVfx.spawnWaterSplash(player.position);
+    else impactVfx.spawnFootstepDust(player.position, true);
+    audio.playFootstep(landSurface);
+  }
+
+  // Dynamic FOV widening (+4 deg) on Sprint, Leap, Slide or active attack lunge
   const pSpeed = Math.hypot(player.velocity.x, player.velocity.z);
   const isFastMotion =
     (!combat.duelEnded && input.isSprinting() && pSpeed > 5.0) ||
+    player.isAirborne ||
+    player.isSliding ||
     Boolean(player.attack && player.attack.phase === 'active');
   lockOnCamera.setMotionFov(isFastMotion);
 
-  // Environmental Contact VFX: Sprint footstep dust, dodge landing dust, shallow river splash & stone scrape sparks
+  // Synced Surface-Aware Footsteps + Environmental Contact VFX
   footstepVfxTimer = Math.max(0, footstepVfxTimer - simDt);
-  if (pSpeed > 5.2 && !player.isDodging && footstepVfxTimer <= 0) {
-    footstepVfxTimer = 0.22;
-    const nearWater =
-      Math.abs(player.position.z - getRiverCenterZ(player.position.x)) < RIVER_HALF_WIDTH + 2.4 &&
-      player.position.y < 0.35;
-    if (nearWater) impactVfx.spawnWaterSplash(player.position);
+  if (player.consumeFootstepEvent()) {
+    const surface = getFootstepSurface(player.position);
+    audio.playFootstep(surface);
+    if (surface === 'water') {
+      impactVfx.spawnWaterSplash(player.position);
+    } else if (pSpeed > 5.2) {
+      impactVfx.spawnFootstepDust(player.position, false);
+    }
+  } else if (pSpeed > 5.2 && !player.isDodging && !player.isAirborne && footstepVfxTimer <= 0) {
+    footstepVfxTimer = 0.24;
+    const surface = getFootstepSurface(player.position);
+    if (surface === 'water') impactVfx.spawnWaterSplash(player.position);
     else impactVfx.spawnFootstepDust(player.position, false);
   }
   if (prevPlayerDodging && !player.isDodging) {
@@ -1595,20 +1710,7 @@ function fixedUpdate(dt) {
         e.update(simDt, player, e === lockedRoamingEnemy);
       }
     }
-    combat.updateRoamingCombat(roamingEnemies, (slainEnemy) => {
-      killCounts[slainEnemy.archetype] = (killCounts[slainEnemy.archetype] || 0) + 1;
-      if (lockedRoamingEnemy === slainEnemy) {
-        lockedRoamingEnemy = null;
-        if (!engagedBoss) lockOnCamera.setLockedOn(false);
-      }
-      const ngMult = 1 + ngPlusCycle * 0.3;
-      const xpMult = (inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1.0) * ngMult;
-      const xpGained = Math.round(slainEnemy.cfg.xpReward * xpMult);
-      const inkGained = inventory.awardSpiritInk(Math.round(slainEnemy.cfg.inkReward * ngMult), true);
-      progression.addXp(xpGained);
-      hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
-      autoSave();
-    });
+    combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled);
   }
 
   resolveWorldCollision(player.position, player.radius);
@@ -1712,7 +1814,12 @@ function fixedUpdate(dt) {
   const camTargetPos = hardLockedEntity ? hardLockedEntity.position : null;
   const isSprintingForward =
     !combat.duelEnded && input.isSprinting() && axes.y > 0.35;
-  lockOnCamera.update(dt, player.position, camTargetPos, { isSprintingForward });
+  playerCamAnchor.set(
+    player.position.x,
+    player.position.y + player.airHeight * 0.65,
+    player.position.z
+  );
+  lockOnCamera.update(dt, playerCamAnchor, camTargetPos, { isSprintingForward });
   world.update(elapsedTime, dt, player.position);
   hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
   minimap.update(

@@ -2714,3 +2714,61 @@ body.victory-vignette::after {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Pass A: Mobility Cooldown Pills (Right of Player HUD) */
+.mobility-hud {
+  position: fixed;
+  bottom: 58px;
+  left: calc(50% + 206px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 12;
+  transition: opacity 280ms ease;
+}
+
+.mob-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: rgba(11, 14, 20, 0.84);
+  border: 1px solid rgba(230, 210, 170, 0.38);
+  border-left: 2px solid #e6b84c;
+  backdrop-filter: blur(6px);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f4ead6;
+}
+
+.mob-pill.cobalt {
+  border-left-color: #38b6ff;
+}
+
+.mob-pill.cooling {
+  opacity: 0.56;
+  border-left-color: #6b7280;
+}
+
+.mob-key {
+  padding: 0 4px;
+  background: #10131a;
+  border: 1px solid rgba(232, 218, 192, 0.55);
+  font-size: 8.5px;
+  color: #ffd778;
+}
+
+.mob-val {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #7ae2ff;
+}
+
+@media (max-width: 760px) {
+  .mobility-hud {
+    left: auto;
+    right: 16px;
+    bottom: 94px;
+  }
+}
