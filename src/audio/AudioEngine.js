@@ -214,6 +214,48 @@ export class AudioEngine {
     });
   }
 
+  playGourdSip() {
+    if (!this.unlocked || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Crisp jade-water pentatonic chime
+    const notes = [587.33, 880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+      gain.gain.linearRampToValueAtTime(0.16, now + idx * 0.06 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.06 + 0.42);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + idx * 0.06);
+      osc.stop(now + idx * 0.06 + 0.45);
+    });
+
+    // Soft water swirl whoosh
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, now);
+    bp.frequency.exponentialRampToValueAtTime(2200, now + 0.25);
+    bp.Q.value = 2.4;
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(now, Math.random() * 0.6, 0.34);
+  }
+
   playDeflect() {
     if (!this.unlocked || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

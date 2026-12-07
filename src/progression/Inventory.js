@@ -1,6 +1,14 @@
+import {
+  TALISMAN_CATALOG,
+  BOSS_TO_TALISMAN,
+  MAX_EQUIPPED_TALISMANS,
+} from './Talismans.js';
+
 const STORAGE_KEY = 'inkblade_inventory_v1';
 
 export const MAX_UPGRADE_LEVEL = 5;
+export const BASE_GOURD_CHARGES = 3;
+export const MAX_GOURD_CHARGES = 6;
 
 export const UPGRADE_COSTS = [
   null,
@@ -87,7 +95,7 @@ export const TREASURE_CHESTS = [
     name: 'Wayfarer Shrine Cache',
     x: 10.5,
     z: 26.5,
-    reward: { stones: 2, ink: 180 },
+    reward: { stones: 2, ink: 180, dew: 1 },
   },
   {
     id: 'chest_bridge_arch',
@@ -122,14 +130,14 @@ export const TREASURE_CHESTS = [
     name: 'Misty Paifang Sanctuary Chest',
     x: 8.0,
     z: -62.5,
-    reward: { stones: 3, ink: 320 },
+    reward: { stones: 3, ink: 320, dew: 1 },
   },
   {
     id: 'chest_east_bridge',
     name: 'Autumn Crossing Overlook Chest',
     x: 41.5,
     z: -26.5,
-    reward: { stones: 3, ink: 280 },
+    reward: { stones: 3, ink: 280, dew: 1 },
   },
 ];
 
@@ -154,6 +162,11 @@ export class Inventory {
       forgingStones: 1,
       spiritInk: 100,
       openedChests: [],
+      gourdMaxCharges: BASE_GOURD_CHARGES,
+      gourdCharges: BASE_GOURD_CHARGES,
+      gourdDew: 0,
+      unlockedTalismans: [],
+      equippedTalismans: [],
     };
   }
 
@@ -163,6 +176,10 @@ export class Inventory {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return def;
       const p = JSON.parse(raw);
+      const maxGourd = Math.max(
+        BASE_GOURD_CHARGES,
+        Math.min(MAX_GOURD_CHARGES, Number(p.gourdMaxCharges) || BASE_GOURD_CHARGES)
+      );
       return {
         unlockedWeapons: Array.isArray(p.unlockedWeapons)
           ? p.unlockedWeapons
@@ -174,6 +191,18 @@ export class Inventory {
         forgingStones: typeof p.forgingStones === 'number' ? p.forgingStones : def.forgingStones,
         spiritInk: typeof p.spiritInk === 'number' ? p.spiritInk : def.spiritInk,
         openedChests: Array.isArray(p.openedChests) ? p.openedChests : [],
+        gourdMaxCharges: maxGourd,
+        gourdCharges:
+          typeof p.gourdCharges === 'number'
+            ? Math.max(0, Math.min(maxGourd, p.gourdCharges))
+            : maxGourd,
+        gourdDew: typeof p.gourdDew === 'number' ? Math.max(0, p.gourdDew) : 0,
+        unlockedTalismans: Array.isArray(p.unlockedTalismans)
+          ? p.unlockedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id]))
+          : [],
+        equippedTalismans: Array.isArray(p.equippedTalismans)
+          ? p.equippedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id])).slice(0, MAX_EQUIPPED_TALISMANS)
+          : [],
       };
     } catch {
       return def;
@@ -186,6 +215,8 @@ export class Inventory {
       unlockedWeapons: [...this.state.unlockedWeapons],
       upgradeLevels: { ...this.state.upgradeLevels },
       openedChests: [...this.state.openedChests],
+      unlockedTalismans: [...this.state.unlockedTalismans],
+      equippedTalismans: [...this.state.equippedTalismans],
     };
   }
 
@@ -194,6 +225,10 @@ export class Inventory {
     if (!raw || typeof raw !== 'object') {
       this.state = def;
     } else {
+      const maxGourd = Math.max(
+        BASE_GOURD_CHARGES,
+        Math.min(MAX_GOURD_CHARGES, Number(raw.gourdMaxCharges) || BASE_GOURD_CHARGES)
+      );
       this.state = {
         unlockedWeapons: Array.isArray(raw.unlockedWeapons)
           ? [...raw.unlockedWeapons]
@@ -205,6 +240,18 @@ export class Inventory {
         forgingStones: typeof raw.forgingStones === 'number' ? raw.forgingStones : def.forgingStones,
         spiritInk: typeof raw.spiritInk === 'number' ? raw.spiritInk : def.spiritInk,
         openedChests: Array.isArray(raw.openedChests) ? [...raw.openedChests] : [],
+        gourdMaxCharges: maxGourd,
+        gourdCharges:
+          typeof raw.gourdCharges === 'number'
+            ? Math.max(0, Math.min(maxGourd, raw.gourdCharges))
+            : maxGourd,
+        gourdDew: typeof raw.gourdDew === 'number' ? Math.max(0, raw.gourdDew) : 0,
+        unlockedTalismans: Array.isArray(raw.unlockedTalismans)
+          ? raw.unlockedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id]))
+          : [],
+        equippedTalismans: Array.isArray(raw.equippedTalismans)
+          ? raw.equippedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id])).slice(0, MAX_EQUIPPED_TALISMANS)
+          : [],
       };
     }
     this.save();
@@ -303,21 +350,103 @@ export class Inventory {
     }
     if (reward.stones) this.state.forgingStones += reward.stones;
     if (reward.ink) this.state.spiritInk += reward.ink;
+    if (reward.dew) this.state.gourdDew += reward.dew;
 
     this.save();
     return {
       weaponName: unlockedWeaponName,
       stones: reward.stones || 0,
       ink: reward.ink || 0,
+      dew: reward.dew || 0,
     };
+  }
+
+  // --- Ink Healing Gourd ---
+  consumeGourdCharge() {
+    if (this.state.gourdCharges <= 0) return false;
+    this.state.gourdCharges -= 1;
+    this.save();
+    return true;
+  }
+
+  refillGourd() {
+    this.state.gourdCharges = this.state.gourdMaxCharges;
+    this.save();
+  }
+
+  getGourdUpgradeInkCost() {
+    return 120 + (this.state.gourdMaxCharges - BASE_GOURD_CHARGES) * 100;
+  }
+
+  canUpgradeGourd() {
+    if (this.state.gourdMaxCharges >= MAX_GOURD_CHARGES) return false;
+    return this.state.gourdDew >= 1 && this.state.spiritInk >= this.getGourdUpgradeInkCost();
+  }
+
+  upgradeGourd() {
+    if (!this.canUpgradeGourd()) return false;
+    this.state.gourdDew -= 1;
+    this.state.spiritInk -= this.getGourdUpgradeInkCost();
+    this.state.gourdMaxCharges = Math.min(MAX_GOURD_CHARGES, this.state.gourdMaxCharges + 1);
+    this.state.gourdCharges = this.state.gourdMaxCharges;
+    this.save();
+    return true;
+  }
+
+  // --- Boss Talismans (2 Active Attunement Slots) ---
+  isTalismanUnlocked(id) {
+    return this.state.unlockedTalismans.includes(id);
+  }
+
+  hasTalisman(id) {
+    return this.state.equippedTalismans.includes(id);
+  }
+
+  toggleEquipTalisman(id) {
+    if (!this.isTalismanUnlocked(id)) return false;
+    const idx = this.state.equippedTalismans.indexOf(id);
+    if (idx >= 0) {
+      this.state.equippedTalismans.splice(idx, 1);
+    } else {
+      if (this.state.equippedTalismans.length >= MAX_EQUIPPED_TALISMANS) {
+        this.state.equippedTalismans.shift();
+      }
+      this.state.equippedTalismans.push(id);
+    }
+    this.save();
+    return true;
+  }
+
+  unlockTalismanForBoss(bossId) {
+    const talismanId = BOSS_TO_TALISMAN[bossId];
+    if (!talismanId || !TALISMAN_CATALOG[talismanId]) {
+      return { talisman: null, dew: 0 };
+    }
+    if (this.isTalismanUnlocked(talismanId)) {
+      return { talisman: null, dew: 0 };
+    }
+    this.state.unlockedTalismans.push(talismanId);
+    this.state.gourdDew += 1;
+    this.save();
+    return { talisman: TALISMAN_CATALOG[talismanId], dew: 1 };
+  }
+
+  awardSpiritInk(baseAmount, applyTalismanBonus = true) {
+    const mult = applyTalismanBonus && this.hasTalisman('mirageVeilFang') ? 1.25 : 1.0;
+    const gained = Math.round(baseAmount * mult);
+    this.state.spiritInk += gained;
+    this.save();
+    return gained;
   }
 
   awardBossKill(bossId) {
     const stones = bossId === 'zenko' || bossId === 'kurogane' ? 3 : 2;
-    const ink = 350;
+    const inkMult = this.hasTalisman('mirageVeilFang') ? 1.25 : 1.0;
+    const ink = Math.round(350 * inkMult);
     this.state.forgingStones += stones;
     this.state.spiritInk += ink;
+    const firstDrop = this.unlockTalismanForBoss(bossId);
     this.save();
-    return { stones, ink };
+    return { stones, ink, talisman: firstDrop.talisman, dew: firstDrop.dew };
   }
 }

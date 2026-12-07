@@ -56,7 +56,7 @@ export class Minimap {
     return 'SUMI-E VALLEY';
   }
 
-  update(playerPos, playerYaw, bosses = [], chests = []) {
+  update(playerPos, playerYaw, bosses = [], chests = [], roamingEnemies = []) {
     if (!this.ctx || !this.canvas) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
@@ -112,6 +112,17 @@ export class Minimap {
       ctx.strokeStyle = '#14171e';
       ctx.lineWidth = 0.8;
       ctx.strokeRect(cp.x - 2.5, cp.y - 2.5, 5, 5);
+    }
+
+    // Subtle dark-ink dots for active Roaming Enemies
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      const e = roamingEnemies[i];
+      if (e.isDead) continue;
+      const ep = this._worldToMap(e.position.x, e.position.z, size);
+      ctx.fillStyle = e.archetype === 'ronin' ? '#3a1c1e' : '#1b202b';
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, e.archetype === 'ronin' ? 2.6 : 2.0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // All 4 Regional Boss Markers (crimson diamond when alive, faded X when slain)

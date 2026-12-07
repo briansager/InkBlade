@@ -287,6 +287,19 @@ export class ImpactVFX {
     }
   }
 
+  spawnHealSwirl(pos) {
+    const center = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z);
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      vel.set(Math.cos(a) * 2.2, 2.2 + Math.random() * 2.4, Math.sin(a) * 2.2);
+      const color = i % 3 === 0 ? 0xffd778 : 0x26d48a;
+      this._spawn('spark', center, vel, 0.38 + Math.random() * 0.22, 0.9 + Math.random() * 0.6, color);
+    }
+    this._triggerFlash(center, 0x28d68e, 11, 0.28);
+    this._triggerRing(new THREE.Vector3(pos.x, pos.y + 0.22, pos.z), 0x36e098, 4.4, 0.36, true);
+  }
+
   spawnPostureBreak(pos, colorHex = 0xe83238) {
     const up = new THREE.Vector3(0, 1, 0);
     this.spawnSparks(pos, up, true);

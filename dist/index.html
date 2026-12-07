@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="./assets/index-6bTItz6R.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D-fnJnI6.css">
+    <script type="module" crossorigin src="./assets/index-63srzF5c.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-NN2CCboZ.css">
   </head>
   <body>
     <canvas id="game-canvas" aria-label="InkBlade 3D Arena"></canvas>
@@ -51,6 +51,7 @@
             <div class="bind-row"><span>Dodge / Sprint</span><span>Space Tap / Hold (or Shift)</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>Q / 1 / Mouse Wheel</span></div>
             <div class="bind-row"><span>Cultivation / Armory</span><span>K / I</span></div>
+            <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
           </div>
           <div class="controls-col">
@@ -60,6 +61,7 @@
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>LB</span></div>
             <div class="bind-row"><span>Dodge / Sprint</span><span>B / A Tap &middot; Hold B</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad Left / Right</span></div>
+            <div class="bind-row"><span>Ink Healing Gourd</span><span>D-Pad Up</span></div>
             <div class="bind-row"><span>Camera / Lock-On / Pause</span><span>R-Stick / R3 / Start</span></div>
           </div>
         </div>
@@ -151,10 +153,22 @@
           <div class="armory-resources">
             <div class="res-pill">SPIRIT INK <span id="armory-ink">100</span></div>
             <div class="res-pill gold">FORGING STONES <span id="armory-stones">1</span></div>
+            <div class="res-pill jade">GOURD DEW <span id="armory-dew">0</span></div>
           </div>
         </div>
 
-        <div id="armory-weapon-list" class="armory-weapon-list"></div>
+        <div id="armory-gourd-bar" class="armory-gourd-bar"></div>
+
+        <div class="armory-scroll-body">
+          <div class="st-section-label">WEAPONS &amp; FORGING</div>
+          <div id="armory-weapon-list" class="armory-weapon-list"></div>
+
+          <div class="talisman-section-head">
+            <span class="st-section-label">BOSS TALISMAN ATTUNEMENT</span>
+            <span id="armory-talisman-count" class="talisman-count">0 / 2 ATTUNED</span>
+          </div>
+          <div id="armory-talisman-list" class="talisman-grid"></div>
+        </div>
 
         <div class="armory-footer">
           <button id="armory-reset-bosses-btn" class="secondary-btn" type="button">
@@ -323,6 +337,21 @@
     <!-- Gamepad / System Toast -->
     <div id="toast-banner" class="toast-banner" aria-live="polite"></div>
 
+    <!-- Ink Healing Gourd HUD Widget (Beside Player HP Bar) -->
+    <div id="gourd-hud" class="gourd-hud hud-hidden" aria-label="Ink Healing Gourd">
+      <div class="gourd-icon-wrap">
+        <svg class="gourd-svg" viewBox="0 0 28 36" aria-hidden="true">
+          <path d="M11 3 h6 v4 c3 2 4 5 2 8 c4 3 6 8 4 13 c-1.5 3.5-5 5-9 5 s-7.5-1.5-9-5 c-2-5 0-10 4-13 c-2-3-1-6 2-8 z" fill="currentColor"/>
+          <rect x="10" y="13.5" width="8" height="2.4" rx="1" fill="#d9262e"/>
+        </svg>
+        <span class="gourd-key">R</span>
+      </div>
+      <div class="gourd-meta">
+        <div class="gourd-label">GOURD <span id="gourd-count">3/3</span></div>
+        <div id="gourd-pips" class="gourd-pips"></div>
+      </div>
+    </div>
+
     <!-- Sumi-e Player HUD (Bottom Center) -->
     <div id="player-hud" class="hud-panel player-hud hud-hidden">
       <div id="cultivate-alert" class="cultivate-alert hidden">[K] CULTIVATE &middot; 1 PT</div>
@@ -406,6 +435,7 @@
       <span>RMB</span> Block / Deflect &middot;
       <span>Space</span> Dodge / Hold Sprint &middot;
       <span>Q / Wheel</span> Switch &middot;
+      <span>R</span> Ink Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
       <span>MMB / Tab</span> Lock-On &middot;

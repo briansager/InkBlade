@@ -1231,6 +1231,8 @@ export class Fighter {
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.deflectAnimTimer > 0) this.deflectAnimTimer = Math.max(0, this.deflectAnimTimer - dt);
     if (this.phantomCritTimer > 0) this.phantomCritTimer = Math.max(0, this.phantomCritTimer - dt);
+    if (this.healTimer > 0) this.healTimer = Math.max(0, this.healTimer - dt);
+    if (this.counterSpeedTimer > 0) this.counterSpeedTimer = Math.max(0, this.counterSpeedTimer - dt);
 
     if (this.isStaggered) {
       this.staggerTimer -= dt;
@@ -1280,11 +1282,14 @@ export class Fighter {
     } else {
       const targetVel = new THREE.Vector3();
       if (moveWorldDir && moveWorldDir.lengthSq() > 0.001) {
-        const speed = this.isGuarding
-          ? this.walkSpeed * 0.45
-          : sprint
-            ? this.sprintSpeed
-            : this.walkSpeed;
+        const speed =
+          this.healTimer > 0
+            ? this.walkSpeed * 0.42
+            : this.isGuarding
+              ? this.walkSpeed * 0.45
+              : sprint
+                ? this.sprintSpeed
+                : this.walkSpeed;
         targetVel.copy(moveWorldDir).setY(0).normalize().multiplyScalar(speed);
       }
 

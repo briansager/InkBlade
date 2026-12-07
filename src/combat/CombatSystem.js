@@ -1191,7 +1191,7 @@ export class CombatSystem {
       this.stats.duelTime += dt;
     }
 
-    if (p.isDead || p.isStaggered || p.hitstunTimer > 0) {
+    if (p.isDead || p.isStaggered || p.hitstunTimer > 0 || p.healTimer > 0) {
       p.isGuarding = false;
       return;
     }
@@ -1307,10 +1307,55 @@ export class CombatSystem {
     return Boolean(this.progression && this.progression.hasSkill(id));
   }
 
+  _hasTalisman(id) {
+    return Boolean(this.inventory && this.inventory.hasTalisman(id));
+  }
+
+  useHealingGourd() {
+    const p = this.player;
+    if (
+      !this.inventory ||
+      p.isDead ||
+      p.isStaggered ||
+      p.hitstunTimer > 0 ||
+      p.isDodging ||
+      p.attack ||
+      p.healTimer > 0
+    ) {
+      return false;
+    }
+    if (p.hp >= p.maxHp) {
+      this._emitCallout('HEALTH FULL', 'neutral');
+      return false;
+    }
+    if (!this.inventory.consumeGourdCharge()) {
+      this._emitCallout('GOURD EMPTY · REST AT SHRINE', 'crimson');
+      return false;
+    }
+
+    p.isGuarding = false;
+    p.healTimer = 0.55;
+    const vit = this.progression ? this.progression.state.attributes.vitality : 0;
+    const healRatio = Math.min(0.55, 0.38 + vit * 0.012);
+    const healAmount = Math.round(p.maxHp * healRatio);
+    p.hp = Math.min(p.maxHp, p.hp + healAmount);
+
+    this.audio.playGourdSip();
+    this.impactVfx.spawnHealSwirl(p.position);
+    this._emitCallout(`INK GOURD · +${healAmount} HP`, 'gold');
+    return true;
+  }
+
   _getGraceWindowBonus() {
-    if (!this.progression) return 0;
-    const pm = this.progression.getComputedModifiers();
-    return pm.agilityGraceSec + pm.reflexBonusSec;
+    let bonus = 0;
+    if (this.progression) {
+      const pm = this.progression.getComputedModifiers();
+      bonus += pm.agilityGraceSec + pm.reflexBonusSec;
+    }
+    if (this._hasTalisman('crimsonLotusCrest')) {
+      bonus += 0.045;
+    }
+    return bonus;
   }
 
   _firePlayerSlashWave(attacker, defender, bonusDmg, bonusPosture, colorHex = 0xd9262e) {
@@ -1345,11 +1390,16 @@ export class CombatSystem {
     const atk = attacker.attack;
     if (!atk) return;
 
-    // Branch I - Keen Edge: +12% Basic Attack combo speed
-    const speedMult =
-      attacker.role === 'player' && !atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')
-        ? 1.12
-        : 1.0;
+    // Branch I - Keen Edge (+12%) & Crimson Lotus Crest (+15% counter-attack speed)
+    let speedMult = 1.0;
+    if (attacker.role === 'player') {
+      if (!atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')) {
+        speedMult *= 1.12;
+      }
+      if (attacker.counterSpeedTimer > 0 && this._hasTalisman('crimsonLotusCrest')) {
+        speedMult *= 1.15;
+      }
+    }
     atk.timer += dt * speedMult;
 
     if (atk.timer < atk.windup) {
@@ -1359,10 +1409,13 @@ export class CombatSystem {
       if (!atk.whooshPlayed) {
         atk.whooshPlayed = true;
         this.audio.playWhoosh(atk.isHeavy);
-        if (atk.shockwaveOnActive) {
+        if (
+          atk.shockwaveOnActive ||
+          (attacker.role === 'player' && atk.isHeavy && !atk.isExecution && this._hasTalisman('stoneHermitBead'))
+        ) {
           this.impactVfx.spawnPostureBreak(
             attacker.position.clone().setY(0.25),
-            0x181c24
+            this._hasTalisman('stoneHermitBead') ? 0xdba33b : 0x181c24
           );
           this.camera.addTrauma(0.42);
         }
@@ -1411,12 +1464,20 @@ export class CombatSystem {
     );
     defender.posture = Math.min(defender.maxPosture, defender.posture + 18);
 
-    // Heavy posture damage + expose Boss (scaled by Shadow Ronin + Twin Ink Blades passives)
+    // Heavy posture damage + expose Boss (scaled by Shadow Ronin + Twin Ink Blades + Rain-Forged Seal)
     const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
     const twinBonus = defender.weaponType === 'twinBlades' ? 1.2 : 1.0;
-    attacker.posture = Math.max(0, attacker.posture - Math.round(48 * deflectMult * twinBonus));
+    const sealBonus = this._hasTalisman('rainForgedSeal') ? 1.25 : 1.0;
+    attacker.posture = Math.max(
+      0,
+      attacker.posture - Math.round(48 * deflectMult * twinBonus * sealBonus)
+    );
     attacker.postureRegenDelay = 2.6;
     attacker.hitstunTimer = 0.95;
+
+    if (this._hasTalisman('crimsonLotusCrest')) {
+      defender.counterSpeedTimer = 2.6;
+    }
 
     // Branch II Skill Effects on Ghoststep
     if (this.progression) this.progression.addXp(25);
@@ -1471,8 +1532,13 @@ export class CombatSystem {
     );
     const strikeDir = new THREE.Vector3(dirX, 0.25, dirZ).normalize();
 
-    // 1. Dodge Invulnerability & Red Flash Perfect Dodge
-    if (defender.isInvulnerable && !atk.isExecution) {
+    // 1. Dodge Invulnerability & Red Flash Perfect Dodge (Crimson Lotus Crest extends i-frames +45ms)
+    const lotusIframeBonus =
+      defender.role === 'player' && this._hasTalisman('crimsonLotusCrest') ? 0.045 : 0;
+    const isDodgingInvuln =
+      defender.isInvulnerable ||
+      (defender.isDodging && defender.dodgeTimer < defender.iframeDuration + lotusIframeBonus);
+    if (isDodgingInvuln && !atk.isExecution) {
       const pdWindow = PERFECT_DODGE_WINDOW + (defender.role === 'player' ? this._getGraceWindowBonus() : 0);
       if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= pdWindow) {
         const recoverMult = defender.classModifiers ? defender.classModifiers.recoveryMult : 1.0;
@@ -1481,6 +1547,9 @@ export class CombatSystem {
           defender.maxPosture,
           defender.posture + defender.maxPosture * 0.35 * recoverMult * sickleBonus
         );
+        if (this._hasTalisman('crimsonLotusCrest')) {
+          defender.counterSpeedTimer = 2.6;
+        }
         this.stats.perfectDodges += 1;
         if (this.progression) this.progression.addXp(20);
         if (this._hasSkill('ghost_mirage') && !attacker.isDead) {
@@ -1554,14 +1623,19 @@ export class CombatSystem {
         defender.deflectAnimTimer = 0.22;
         const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
         const reboundMult = defender.role === 'player' && this._hasSkill('iron_rebound') ? 1.4 : 1.0;
+        const sealMult =
+          defender.role === 'player' && this._hasTalisman('rainForgedSeal') ? 1.25 : 1.0;
         defender.posture = Math.min(defender.maxPosture, defender.posture + 10);
         attacker.posture = Math.max(
           0,
-          attacker.posture - Math.round((atk.isHeavy ? 42 : 30) * deflectMult * reboundMult)
+          attacker.posture - Math.round((atk.isHeavy ? 42 : 30) * deflectMult * reboundMult * sealMult)
         );
         attacker.postureRegenDelay = 2.2;
 
         this.impactVfx.spawnSparks(this._tempHitPos, strikeDir.clone().negate(), true);
+        if (defender.role === 'player' && this._hasTalisman('rainForgedSeal')) {
+          this.impactVfx.spawnSparks(this._tempHitPos, new THREE.Vector3(0, 1, 0), true, 0xffd24d);
+        }
         this.audio.playDeflect();
         this.triggerHitstop(0.085);
         this.camera.addTrauma(0.46);
@@ -1573,9 +1647,11 @@ export class CombatSystem {
         return;
       }
 
-      const chipHp = Math.max(1, Math.round(atk.hpDamage * 0.15));
+      const stoneMit =
+        defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+      const chipHp = Math.max(1, Math.round(atk.hpDamage * 0.15 * stoneMit));
       const guardPostureMult =
-        defender.role === 'player' && this._hasSkill('iron_stance') ? 0.75 : 1.0;
+        (defender.role === 'player' && this._hasSkill('iron_stance') ? 0.75 : 1.0) * stoneMit;
       defender.hp = Math.max(0, defender.hp - chipHp);
       if (defender.role === 'player') this.stats.damageTaken += chipHp;
       defender.posture = Math.max(
@@ -1629,6 +1705,12 @@ export class CombatSystem {
       if (atk.isExecution && this._hasSkill('iron_earthshatter')) {
         skillDmgMult *= 1.3;
       }
+      if (atk.isExecution && this._hasTalisman('mirageVeilFang')) {
+        skillDmgMult *= 1.2;
+      }
+      if (atk.isHeavy && !atk.isExecution && this._hasTalisman('stoneHermitBead')) {
+        skillPosMult *= 1.22;
+      }
       const isFinisher =
         atk.isHeavy ||
         ['twin4', 'odachi3', 'spear3', 'staff3', 'sickle4'].includes(atk.name);
@@ -1638,19 +1720,24 @@ export class CombatSystem {
       }
       if (attacker.phantomCritTimer > 0 && !atk.isExecution) {
         attacker.phantomCritTimer = 0;
-        skillDmgMult *= 1.6;
+        skillDmgMult *= this._hasTalisman('mirageVeilFang') ? 1.92 : 1.6;
         isPhantomCrit = true;
       }
     }
 
-    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult);
+    const defenderMit =
+      defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * defenderMit);
     defender.hp = Math.max(0, defender.hp - finalHpDmg);
     if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
     defender.postureRegenDelay = 2.1;
 
     if (isPhantomCrit) {
-      this._emitCallout('PHANTOM CRIT · 1.6×', 'blue');
+      this._emitCallout(
+        this._hasTalisman('mirageVeilFang') ? 'PHANTOM CRIT · 1.9×' : 'PHANTOM CRIT · 1.6×',
+        'blue'
+      );
     }
 
     if (atk.isExecution) {
@@ -1672,10 +1759,14 @@ export class CombatSystem {
         attacker.classModifiers
           ? attacker.classModifiers.heavyStaggerMult
           : 1.0;
+      const postureMit =
+        defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
       defender.posture = Math.max(
         0,
         defender.posture -
-          Math.round(atk.postureDamage * heavyMult * atkPosMult * mightPosMult * skillPosMult)
+          Math.round(
+            atk.postureDamage * heavyMult * atkPosMult * mightPosMult * skillPosMult * postureMit
+          )
       );
 
       // Branch III - Mountain Resilience: Player gains poise during Heavy Attack windups vs light hits
@@ -1748,6 +1839,173 @@ export class CombatSystem {
       fighter.role === 'boss' ? 'POSTURE BROKEN — EXECUTE' : 'GUARD BROKEN',
       fighter.role === 'boss' ? 'gold' : 'crimson'
     );
+  }
+
+  /**
+   * M12: Resolves melee, Deflect, Ghoststep, and Perfect Dodge combat between Player and Roaming Enemies.
+   */
+  updateRoamingCombat(roamingEnemies, onRoamingKilled = null) {
+    const p = this.player;
+    if (p.isDead || !roamingEnemies || roamingEnemies.length === 0) return;
+
+    const pAtk = p.attack;
+    const pActive = Boolean(pAtk && pAtk.phase === 'active' && !pAtk._roamingHitSet);
+    if (pAtk && pAtk.phase === 'active' && !pAtk._roamingHitSet) {
+      pAtk._roamingHitSet = new Set();
+    }
+
+    const pDmgMult =
+      (this.inventory ? this.inventory.getDamageMultiplier(p.weaponType) : 1.0) *
+      (this.progression ? this.progression.getComputedModifiers().atkMult : 1.0);
+    const pPosMult =
+      (this.inventory ? this.inventory.getPostureMultiplier(p.weaponType) : 1.0) *
+      (this.progression ? this.progression.getComputedModifiers().postureBreakMult : 1.0);
+
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      const e = roamingEnemies[i];
+      if (e.isDead) continue;
+
+      const dx = e.position.x - p.position.x;
+      const dz = e.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+
+      // 1. Player hitting Roaming Enemy
+      if (pAtk && pAtk.phase === 'active' && pAtk._roamingHitSet && !pAtk._roamingHitSet.has(e.id)) {
+        if (dist <= pAtk.range + 0.35) {
+          const fwdX = Math.sin(p.facingYaw);
+          const fwdZ = Math.cos(p.facingYaw);
+          const dot = dist > 0.01 ? (fwdX * dx + fwdZ * dz) / dist : 1;
+          if (dot > 0.12) {
+            pAtk._roamingHitSet.add(e.id);
+            let dmg = Math.round(pAtk.hpDamage * pDmgMult);
+            if (p.phantomCritTimer > 0) {
+              p.phantomCritTimer = 0;
+              dmg = Math.round(dmg * (this._hasTalisman('mirageVeilFang') ? 1.92 : 1.6));
+              this._emitCallout('PHANTOM CRIT', 'blue');
+            }
+            const posDmg = Math.round(
+              pAtk.postureDamage * pPosMult * (e.isStaggered ? 1.5 : 1.0)
+            );
+            const killed = e.takeDamage(e.isStaggered ? Math.round(dmg * 1.45) : dmg, posDmg);
+            const hitDir = new THREE.Vector3(dx, 0.25, dz).normalize();
+            this.impactVfx.spawnInkHit(
+              e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+              hitDir,
+              pAtk.isHeavy
+            );
+            this.audio.playSlashHit(pAtk.isHeavy);
+            this.triggerHitstop(pAtk.hitstop * 0.75);
+            this.camera.addTrauma(pAtk.trauma * 0.65);
+
+            if (killed && onRoamingKilled) {
+              this.impactVfx.spawnPostureBreak(e.position.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xd9262e);
+              onRoamingKilled(e);
+            }
+          }
+        }
+      }
+
+      // 2. Roaming Enemy hitting Player
+      const eAtk = e.attack;
+      if (!e.isDead && eAtk && eAtk.phase === 'active' && !eAtk.hasHit) {
+        if (dist <= eAtk.range) {
+          const eFwdX = Math.sin(e.facingYaw);
+          const eFwdZ = Math.cos(e.facingYaw);
+          const toPX = -dx;
+          const toPZ = -dz;
+          const dot = dist > 0.01 ? (eFwdX * toPX + eFwdZ * toPZ) / dist : 1;
+          if (dot > 0.25) {
+            eAtk.hasHit = true;
+            const hitPos = p.getCenterWorld(new THREE.Vector3());
+            const strikeDir = new THREE.Vector3(toPX, 0.2, toPZ).normalize();
+            const graceBonus = this._getGraceWindowBonus();
+            const lotusBonus = this._hasTalisman('crimsonLotusCrest') ? 0.045 : 0;
+            const isDodgingInvuln =
+              p.isInvulnerable || (p.isDodging && p.dodgeTimer < p.iframeDuration + lotusBonus);
+
+            if (isDodgingInvuln) {
+              if (eAtk.flashType === 'red' && p.dodgeTimer <= PERFECT_DODGE_WINDOW + graceBonus) {
+                this.stats.perfectDodges += 1;
+                if (this.progression) this.progression.addXp(16);
+                if (this._hasTalisman('crimsonLotusCrest')) p.counterSpeedTimer = 2.6;
+                if (this._hasSkill('ghost_execution')) p.phantomCritTimer = 2.4;
+                this.triggerSlowMo(0.35, 0.28);
+                this.impactVfx.spawnPerfectDodgeBurst(p.position);
+                this.audio.playPerfectDodge();
+                this._emitCallout('PERFECT DODGE', 'gold');
+              } else {
+                this._emitCallout('EVADE', 'neutral');
+              }
+              continue;
+            }
+
+            if (p.isGuarding && eAtk.flashType !== 'red') {
+              if (eAtk.flashType === 'blue' && p.guardHoldTime <= GHOSTSTEP_WINDOW + graceBonus) {
+                // Ghoststep behind roaming enemy!
+                const startPos = p.position.clone();
+                const behindPos = new THREE.Vector3(
+                  e.position.x - eFwdX * 1.9,
+                  0,
+                  e.position.z - eFwdZ * 1.9
+                );
+                resolveWorldCollision(behindPos, p.radius);
+                this.impactVfx.spawnAfterimages(startPos, behindPos, p.facingYaw, 3);
+                p.position.copy(behindPos);
+                p.facingYaw = Math.atan2(e.position.x - p.position.x, e.position.z - p.position.z);
+                e.takeDamage(12, 55);
+                e.attack = null;
+                this.stats.ghoststeps += 1;
+                if (this.progression) this.progression.addXp(20);
+                if (this._hasTalisman('crimsonLotusCrest')) p.counterSpeedTimer = 2.6;
+                if (this._hasSkill('ghost_execution')) p.phantomCritTimer = 2.4;
+                this.audio.playGhoststep();
+                this.triggerSlowMo(0.28, 0.3);
+                this._emitCallout('GHOSTSTEP', 'blue');
+                continue;
+              }
+
+              if (p.guardHoldTime <= DEFLECT_WINDOW + graceBonus) {
+                this.stats.deflects += 1;
+                p.deflectAnimTimer = 0.22;
+                const sealMult = this._hasTalisman('rainForgedSeal') ? 1.25 : 1.0;
+                e.takeDamage(0, Math.round(32 * sealMult));
+                this.impactVfx.spawnSparks(hitPos, strikeDir.clone().negate(), true);
+                this.audio.playDeflect();
+                this.triggerHitstop(0.06);
+                this._emitCallout('DEFLECT', 'gold');
+                continue;
+              }
+
+              // Standard guard block
+              const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+              p.hp = Math.max(1, p.hp - Math.round(eAtk.damage * 0.15 * stoneMit));
+              p.posture = Math.max(0, p.posture - Math.round(eAtk.postureDamage * 0.8 * stoneMit));
+              this.impactVfx.spawnSparks(hitPos, strikeDir, false);
+              this.audio.playBlock();
+              continue;
+            }
+
+            // Direct hit on player
+            const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+            const dmg = Math.round(eAtk.damage * stoneMit);
+            p.hp = Math.max(0, p.hp - dmg);
+            p.posture = Math.max(0, p.posture - Math.round(eAtk.postureDamage * 0.65 * stoneMit));
+            p.hitFlashTimer = 0.14;
+            p.hitstunTimer = 0.16;
+            p.healTimer = 0;
+            p.velocity.addScaledVector(strikeDir, 3.4);
+            this.impactVfx.spawnInkHit(hitPos, strikeDir, eAtk.isHeavy);
+            this.audio.playSlashHit(eAtk.isHeavy);
+            this.camera.addTrauma(0.32);
+
+            if (p.hp <= 0) {
+              this._triggerDeath(p);
+            }
+          }
+        }
+      }
+    }
+    return pActive;
   }
 
   _triggerDeath(fighter) {

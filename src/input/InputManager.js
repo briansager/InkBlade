@@ -13,6 +13,7 @@ export class InputManager {
     onInteract = null,
     onToggleArmory = null,
     onToggleSkillTree = null,
+    onUseGourd = null,
     onConfirm = null,
     onPointerLockChange = null,
     onCanvasClick = null,
@@ -65,6 +66,7 @@ export class InputManager {
     this.onInteract = onInteract;
     this.onToggleArmory = onToggleArmory;
     this.onToggleSkillTree = onToggleSkillTree;
+    this.onUseGourd = onUseGourd;
     this.onConfirm = onConfirm;
     this.onPointerLockChange = onPointerLockChange;
     this.onCanvasClick = onCanvasClick;
@@ -217,8 +219,12 @@ export class InputManager {
       this.onToggleMute();
     }
 
-    if (code === 'KeyR' && !event.repeat && this.onReset) {
-      this.onReset();
+    if (code === 'KeyR' && !event.repeat) {
+      if (this.onUseGourd && this.onUseGourd()) {
+        // Consumed by Ink Healing Gourd during active gameplay
+      } else if (this.onReset) {
+        this.onReset();
+      }
     }
 
     this.keys.add(code);
@@ -452,6 +458,11 @@ export class InputManager {
     // D-Pad Left (14) / Right (15) or LT (6): Weapon Switch
     if (justPressed(14) || justPressed(15) || justPressed(6)) {
       this.weaponSwitchBuffer = 0.22;
+    }
+
+    // D-Pad Up (12): Ink Healing Gourd
+    if (justPressed(12) && this.onUseGourd) {
+      this.onUseGourd();
     }
 
     // Pause: Start (9)

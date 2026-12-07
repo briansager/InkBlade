@@ -33,6 +33,9 @@ export class HUD {
     this.levelBadgeEl = document.getElementById('player-level-badge');
     this.xpFillEl = document.getElementById('player-xp-fill');
     this.cultivateAlertEl = document.getElementById('cultivate-alert');
+    this.gourdHudEl = document.getElementById('gourd-hud');
+    this.gourdCountEl = document.getElementById('gourd-count');
+    this.gourdPipsEl = document.getElementById('gourd-pips');
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponName = document.getElementById('weapon-name');
@@ -59,6 +62,7 @@ export class HUD {
     const hudEls = [
       this.bossHud,
       this.playerHud,
+      this.gourdHudEl,
       document.getElementById('style-tracker'),
       document.getElementById('controls-hint'),
     ];
@@ -136,6 +140,26 @@ export class HUD {
       this.cultivateAlertEl.classList.toggle('hidden', pts <= 0);
       if (pts > 0) {
         this.cultivateAlertEl.textContent = `[K] CULTIVATE · ${pts} PT${pts > 1 ? 'S' : ''}`;
+      }
+    }
+  }
+
+  updateGourd(inventory) {
+    if (!inventory) return;
+    const cur = inventory.state.gourdCharges;
+    const max = inventory.state.gourdMaxCharges;
+    if (this.gourdCountEl) {
+      this.gourdCountEl.textContent = `${cur}/${max}`;
+    }
+    if (this.gourdHudEl) {
+      this.gourdHudEl.classList.toggle('empty', cur <= 0);
+    }
+    if (this.gourdPipsEl) {
+      this.gourdPipsEl.innerHTML = '';
+      for (let i = 0; i < max; i++) {
+        const pip = document.createElement('span');
+        pip.className = `gourd-pip${i < cur ? ' filled' : ''}`;
+        this.gourdPipsEl.appendChild(pip);
       }
     }
   }

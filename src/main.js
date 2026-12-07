@@ -7,6 +7,7 @@ import {
   getTerrainHeight,
 } from './world/OpenWorld.js';
 import { Fighter } from './entities/Fighter.js';
+import { RoamingEnemy, ROAMING_SPAWNS } from './entities/RoamingEnemy.js';
 import { BOSS_ROSTER } from './combat/BossRoster.js';
 import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
 import { ProgressionSystem } from './progression/ProgressionSystem.js';
@@ -111,7 +112,26 @@ const bosses = BOSS_ROSTER.map((cfg) => {
 
 let activeBoss = bosses[0];
 let engagedBoss = null;
+let lockedRoamingEnemy = null;
 let isSparringDojo = false;
+
+// Spawn 10 Roaming Open-World Ink Enemies along roads, bridges & mountain trails
+const roamingEnemies = ROAMING_SPAWNS.map((def) => {
+  const e = new RoamingEnemy(def);
+  scene.add(e.root);
+  return e;
+});
+
+function setRoamingVisible(visible) {
+  roamingEnemies.forEach((e) => {
+    e.root.visible = visible && !e.isDead;
+  });
+}
+
+function respawnAllRoamingEnemies() {
+  lockedRoamingEnemy = null;
+  roamingEnemies.forEach((e) => e.respawn());
+}
 
 // Camera, Audio, VFX & UI
 const lockOnCamera = new LockOnCamera(window.innerWidth / window.innerHeight);
@@ -182,6 +202,7 @@ function updateControlHints(mode) {
       '<span>LB</span> Block/Deflect &middot; ' +
       '<span>B/A</span> Dodge &middot; ' +
       '<span>D-Pad</span> Switch &middot; ' +
+      '<span>D-Up</span> Gourd &middot; ' +
       '<span>R3</span> Lock-On';
   } else {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
@@ -191,6 +212,7 @@ function updateControlHints(mode) {
       '<span>RMB</span> Block / Deflect &middot; ' +
       '<span>Space</span> Dodge / Hold Sprint &middot; ' +
       '<span>Q / Wheel</span> Switch &middot; ' +
+      '<span>R</span> Ink Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
       '<span>MMB / Tab</span> Lock-On &middot; ' +
@@ -243,6 +265,16 @@ const blacksmithUI = new BlacksmithUI({
       updateWeaponVisuals(weaponId);
     }
     hud.showCallout(`FORGED ${WEAPON_CATALOG[weaponId].shortName} +${newLvl}`, 'gold');
+    autoSave();
+  },
+  onGourdUpgrade: (newMax) => {
+    audio.playGourdSip();
+    hud.updateGourd(inventory);
+    hud.showCallout(`INK GOURD · ${newMax} MAX CHARGES`, 'gold');
+    autoSave();
+  },
+  onTalismanChange: () => {
+    audio.playWeaponSwitch();
     autoSave();
   },
   onResetBosses: () => {
@@ -302,6 +334,7 @@ function updatePointerLockPill() {
 // Engage a specific boss cleanly
 function engageBoss(bossFighter) {
   if (!bossFighter || bossFighter.isDead) return;
+  lockedRoamingEnemy = null;
   engagedBoss = bossFighter;
   activeBoss = bossFighter;
   combat.setActiveBoss(bossFighter);
@@ -333,6 +366,10 @@ function selectDojoBoss(bossId) {
   const target = bosses.find((b) => b.bossId === bossId) || bosses[0];
   isSparringDojo = true;
   combat.isOpenWorld = false;
+  lockedRoamingEnemy = null;
+  setRoamingVisible(false);
+  inventory.refillGourd();
+  hud.updateGourd(inventory);
 
   // Reset selected boss & place player right across from them in their landmark
   target.root.visible = true;
@@ -342,6 +379,10 @@ function selectDojoBoss(bossId) {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  inventory.refillGourd();
+  hud.updateGourd(inventory);
+  respawnAllRoamingEnemies();
+  setRoamingVisible(true);
   const px = target.bossConfig.arenaCenter.x;
   const pz = target.bossConfig.arenaCenter.z + 7.5;
   player.position.set(px, getTerrainHeight(px, pz), pz);
@@ -417,6 +458,7 @@ function loadActiveSaveSlot() {
   player.applyProgression(progression, false);
   updateWeaponVisuals(inventory.getActiveWeaponId());
   hud.updateProgression(progression);
+  hud.updateGourd(inventory);
   saveHydrated = true;
 }
 
@@ -451,6 +493,8 @@ const titleScreen = new TitleScreen({
     input.lockPointer();
     isSparringDojo = false;
     combat.isOpenWorld = true;
+    setRoamingVisible(true);
+    hud.updateGourd(inventory);
     if (dojoSelector) dojoSelector.classList.add('hidden');
     appMode = 'intro';
     hud.setVisible(false);
@@ -543,6 +587,12 @@ const combat = new CombatSystem({
     saveSlainSet(slainBossIds);
     const loot = inventory.awardBossKill(b.bossId);
     const progGain = progression.awardBossDefeat(b.bossId);
+    let totalXp = progGain.xpGain;
+    if (inventory.hasTalisman('mirageVeilFang')) {
+      const bonusXp = Math.round(progGain.xpGain * 0.25);
+      progression.addXp(bonusXp);
+      totalXp += bonusXp;
+    }
     engagedBoss = null;
     lockOnCamera.setLockedOn(false);
     world.setPhase(1);
@@ -551,10 +601,12 @@ const combat = new CombatSystem({
 
     const remaining = bosses.filter((x) => !x.isDead).length;
     const scrollTxt = progGain.skillScroll ? ' · +1 SKILL SCROLL' : '';
+    const talismanTxt = loot.talisman ? ` · TALISMAN: ${loot.talisman.name}` : '';
+    const dewTxt = loot.dew ? ` · +${loot.dew} GOURD DEW` : '';
     hud.showBanner(
       'BOSS VANQUISHED',
-      `+${progGain.xpGain} XP${scrollTxt} · +${loot.stones} STONES · +${loot.ink} INK · ${remaining > 0 ? `${remaining} LEFT` : 'ALL FELLED'}`,
-      3.4
+      `+${totalXp} XP${scrollTxt}${talismanTxt}${dewTxt} · +${loot.stones} STONES · +${loot.ink} INK · ${remaining > 0 ? `${remaining} LEFT` : 'ALL FELLED'}`,
+      3.8
     );
     autoSave();
   },
@@ -624,22 +676,41 @@ function togglePause() {
 function toggleLockOn() {
   if (appMode !== 'playing' || pauseMenu.isPaused) return;
   if (!lockOnCamera.isLockedOn) {
-    // Find nearest living boss within lock-on range
-    let nearest = null;
-    let bestDist = 30;
+    // Find nearest living boss or roaming enemy within lock-on range
+    let nearestBoss = null;
+    let bestBossDist = 30;
     for (const b of bosses) {
       if (b.isDead || !b.root.visible) continue;
       const d = player.position.distanceTo(b.position);
-      if (d < bestDist) {
-        bestDist = d;
-        nearest = b;
+      if (d < bestBossDist) {
+        bestBossDist = d;
+        nearestBoss = b;
       }
     }
-    if (nearest) {
-      engageBoss(nearest);
-      showToast(`LOCKED ON · ${nearest.bossConfig.shortName}`);
+
+    let nearestRoaming = null;
+    let bestRoamingDist = 24;
+    if (!isSparringDojo) {
+      for (const e of roamingEnemies) {
+        if (e.isDead || !e.root.visible) continue;
+        const d = player.position.distanceTo(e.position);
+        if (d < bestRoamingDist) {
+          bestRoamingDist = d;
+          nearestRoaming = e;
+        }
+      }
+    }
+
+    if (nearestBoss && (!nearestRoaming || bestBossDist <= bestRoamingDist + 4)) {
+      engageBoss(nearestBoss);
+      showToast(`LOCKED ON · ${nearestBoss.bossConfig.shortName}`);
+    } else if (nearestRoaming) {
+      lockedRoamingEnemy = nearestRoaming;
+      lockOnCamera.setLockedOn(true);
+      showToast(`LOCKED ON · ${nearestRoaming.name}`);
     }
   } else {
+    lockedRoamingEnemy = null;
     lockOnCamera.setLockedOn(false);
     showToast('FREE EXPLORATION CAMERA');
   }
@@ -679,6 +750,7 @@ function handleInteract() {
 
       const parts = [];
       if (loot.weaponName) parts.push(`UNLOCKED ${loot.weaponName}`);
+      if (loot.dew) parts.push(`+${loot.dew} GOURD DEW`);
       if (loot.stones) parts.push(`+${loot.stones} FORGING STONES`);
       if (loot.ink) parts.push(`+${loot.ink} SPIRIT INK`);
       parts.push('+65 XP');
@@ -711,6 +783,10 @@ function handleInteract() {
   if (distShrine < 10.5) {
     player.hp = player.maxHp;
     player.posture = player.maxPosture;
+    inventory.refillGourd();
+    hud.updateGourd(inventory);
+    respawnAllRoamingEnemies();
+    showToast('GOURD REPLENISHED');
 
     if (slainBossIds.size > 0) {
       reviveAllWorldBosses();
@@ -739,6 +815,10 @@ function resetFight() {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  inventory.refillGourd();
+  hud.updateGourd(inventory);
+  respawnAllRoamingEnemies();
+  setRoamingVisible(true);
   if (engagedBoss && !engagedBoss.isDead) {
     engagedBoss.reset();
     engagedBoss.position.y = getTerrainHeight(engagedBoss.position.x, engagedBoss.position.z);
@@ -777,6 +857,10 @@ function returnToTitle() {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  inventory.refillGourd();
+  hud.updateGourd(inventory);
+  respawnAllRoamingEnemies();
+  setRoamingVisible(true);
   engagedBoss = null;
   combat.reset();
   world.reset();
@@ -808,6 +892,22 @@ const input = new InputManager({
   onInteract: handleInteract,
   onToggleArmory: toggleArmory,
   onToggleSkillTree: toggleSkillTree,
+  onUseGourd: () => {
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
+      !combat.duelEnded
+    ) {
+      if (combat.useHealingGourd()) {
+        hud.updateGourd(inventory);
+        autoSave();
+      }
+      return true;
+    }
+    return false;
+  },
   onPointerLockChange: (locked) => {
     if (
       !locked &&
@@ -1034,10 +1134,17 @@ function fixedUpdate(dt) {
       ? combat.updateBossAI(simDt)
       : null;
 
+  const activeLockPos =
+    lockOnCamera.isLockedOn && engagedBoss
+      ? engagedBoss.position
+      : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
+        ? lockedRoamingEnemy.position
+        : null;
+
   player.update(simDt, {
     moveWorldDir: combat.duelEnded ? null : moveWorldDir,
     sprint: !combat.duelEnded && input.isSprinting(),
-    lockTarget: lockOnCamera.isLockedOn && engagedBoss ? engagedBoss.position : null,
+    lockTarget: activeLockPos,
   });
 
   // Update all 4 bosses (engaged boss fights; others maintain ambient idle pose at landmark)
@@ -1056,6 +1163,29 @@ function fixedUpdate(dt) {
   }
 
   combat.updateAttacks(simDt);
+
+  // Update & fight 10 Roaming Open-World Ink Enemies
+  if (!isSparringDojo && !combat.duelEnded) {
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      const e = roamingEnemies[i];
+      if (!e.isDead) {
+        e.update(simDt, player, e === lockedRoamingEnemy);
+      }
+    }
+    combat.updateRoamingCombat(roamingEnemies, (slainEnemy) => {
+      if (lockedRoamingEnemy === slainEnemy) {
+        lockedRoamingEnemy = null;
+        if (!engagedBoss) lockOnCamera.setLockedOn(false);
+      }
+      const xpMult = inventory.hasTalisman('mirageVeilFang') ? 1.25 : 1.0;
+      const xpGained = Math.round(slainEnemy.cfg.xpReward * xpMult);
+      const inkGained = inventory.awardSpiritInk(slainEnemy.cfg.inkReward, true);
+      progression.addXp(xpGained);
+      hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
+      autoSave();
+    });
+  }
+
   resolveWorldCollision(player.position, player.radius);
 
   // Player Sword Trails
@@ -1125,10 +1255,21 @@ function fixedUpdate(dt) {
 
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
-  lockOnCamera.update(dt, player.position, engagedBoss ? engagedBoss.position : null);
+  const camTargetPos = engagedBoss
+    ? engagedBoss.position
+    : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
+      ? lockedRoamingEnemy.position
+      : null;
+  lockOnCamera.update(dt, player.position, camTargetPos);
   world.update(elapsedTime, dt, player.position);
   hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
-  minimap.update(player.position, player.facingYaw, bosses, world.chests);
+  minimap.update(
+    player.position,
+    player.facingYaw,
+    bosses,
+    world.chests,
+    isSparringDojo ? [] : roamingEnemies
+  );
 }
 
 function updateStatsUI(rawDt) {

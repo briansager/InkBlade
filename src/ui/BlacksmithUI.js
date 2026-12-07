@@ -2,20 +2,40 @@ import {
   WEAPON_CATALOG,
   WEAPON_IDS,
   MAX_UPGRADE_LEVEL,
+  MAX_GOURD_CHARGES,
 } from '../progression/Inventory.js';
+import {
+  TALISMAN_CATALOG,
+  TALISMAN_IDS,
+  MAX_EQUIPPED_TALISMANS,
+} from '../progression/Talismans.js';
 
 export class BlacksmithUI {
-  constructor({ inventory, onLoadoutChange, onUpgrade, onResetBosses, onClose }) {
+  constructor({
+    inventory,
+    onLoadoutChange,
+    onUpgrade,
+    onGourdUpgrade = null,
+    onTalismanChange = null,
+    onResetBosses,
+    onClose,
+  }) {
     this.inventory = inventory;
     this.onLoadoutChange = onLoadoutChange;
     this.onUpgrade = onUpgrade;
+    this.onGourdUpgrade = onGourdUpgrade;
+    this.onTalismanChange = onTalismanChange;
     this.onResetBosses = onResetBosses;
     this.onClose = onClose;
 
     this.overlay = document.getElementById('blacksmith-overlay');
     this.inkEl = document.getElementById('armory-ink');
     this.stonesEl = document.getElementById('armory-stones');
+    this.dewEl = document.getElementById('armory-dew');
+    this.gourdBarEl = document.getElementById('armory-gourd-bar');
     this.listEl = document.getElementById('armory-weapon-list');
+    this.talismanListEl = document.getElementById('armory-talisman-list');
+    this.talismanCountEl = document.getElementById('armory-talisman-count');
     this.resetBossesBtn = document.getElementById('armory-reset-bosses-btn');
     this.closeBtn = document.getElementById('armory-close-btn');
 
@@ -63,6 +83,74 @@ export class BlacksmithUI {
 
     if (this.inkEl) this.inkEl.textContent = String(st.spiritInk);
     if (this.stonesEl) this.stonesEl.textContent = String(st.forgingStones);
+    if (this.dewEl) this.dewEl.textContent = String(st.gourdDew || 0);
+
+    // Ink Healing Gourd upgrade bar
+    if (this.gourdBarEl) {
+      const maxG = st.gourdMaxCharges;
+      const isMax = maxG >= MAX_GOURD_CHARGES;
+      const canUpgGourd = this.inventory.canUpgradeGourd();
+      const inkCost = this.inventory.getGourdUpgradeInkCost();
+      this.gourdBarEl.innerHTML = `
+        <div class="gourd-bar-info">
+          <div class="armory-wname">INK HEALING GOURD <span class="armory-plus">${st.gourdCharges}/${maxG} CHARGES</span></div>
+          <div class="armory-desc">Press [R] (or D-Pad Up) to restore 38%+ Max HP. Refills at Wayfarer Shrine.</div>
+        </div>
+        <button type="button" id="armory-gourd-upg-btn" class="armory-btn forge-btn${canUpgGourd ? '' : ' disabled'}" ${canUpgGourd ? '' : 'disabled'}>
+          ${isMax ? `MAX GOURD (${MAX_GOURD_CHARGES})` : `INFUSE +1 CHARGE (1 Dew · ${inkCost} Ink)`}
+        </button>
+      `;
+      const btn = this.gourdBarEl.querySelector('#armory-gourd-upg-btn');
+      if (btn && !isMax) {
+        btn.addEventListener('click', () => {
+          if (this.inventory.upgradeGourd()) {
+            this.render();
+            if (this.onGourdUpgrade) this.onGourdUpgrade(this.inventory.state.gourdMaxCharges);
+          }
+        });
+      }
+    }
+
+    // Boss Talisman Attunement (2 Active Slots)
+    if (this.talismanCountEl) {
+      this.talismanCountEl.textContent = `${st.equippedTalismans.length} / ${MAX_EQUIPPED_TALISMANS} ATTUNED`;
+    }
+    if (this.talismanListEl) {
+      this.talismanListEl.innerHTML = '';
+      for (const tid of TALISMAN_IDS) {
+        const t = TALISMAN_CATALOG[tid];
+        const unlocked = this.inventory.isTalismanUnlocked(tid);
+        const equipped = this.inventory.hasTalisman(tid);
+        const card = document.createElement('div');
+        card.className = `talisman-card${unlocked ? '' : ' locked'}${equipped ? ' equipped' : ''}`;
+        card.style.setProperty('--talisman-color', t.color);
+        card.innerHTML = `
+          <div class="talisman-head">
+            <span class="talisman-seal">${t.seal}</span>
+            <div class="talisman-titles">
+              <div class="talisman-name">${t.name}</div>
+              <div class="talisman-source">${unlocked ? t.bossName : `DEFEAT ${t.bossName.toUpperCase()}`}</div>
+            </div>
+            ${
+              unlocked
+                ? `<button type="button" class="armory-btn${equipped ? ' active' : ''}">${equipped ? 'ATTUNED ✓' : 'ATTUNE'}</button>`
+                : `<span class="armory-slot-pill locked-pill">SEALED</span>`
+            }
+          </div>
+          <div class="talisman-desc">${t.desc}</div>
+          <div class="talisman-lore">${t.lore}</div>
+        `;
+        if (unlocked) {
+          const btn = card.querySelector('button');
+          btn.addEventListener('click', () => {
+            this.inventory.toggleEquipTalisman(tid);
+            this.render();
+            if (this.onTalismanChange) this.onTalismanChange();
+          });
+        }
+        this.talismanListEl.appendChild(card);
+      }
+    }
 
     this.listEl.innerHTML = '';
 
