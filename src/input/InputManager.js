@@ -15,6 +15,9 @@ export class InputManager {
     onToggleSkillTree = null,
     onToggleWorldMap = null,
     onUseGourd = null,
+    onCyclePill = null,
+    onUsePill = null,
+    onToggleMount = null,
     onConfirm = null,
     onPointerLockChange = null,
     onCanvasClick = null,
@@ -73,6 +76,9 @@ export class InputManager {
     this.onToggleSkillTree = onToggleSkillTree;
     this.onToggleWorldMap = onToggleWorldMap;
     this.onUseGourd = onUseGourd;
+    this.onCyclePill = onCyclePill;
+    this.onUsePill = onUsePill;
+    this.onToggleMount = onToggleMount;
     this.onConfirm = onConfirm;
     this.onPointerLockChange = onPointerLockChange;
     this.onCanvasClick = onCanvasClick;
@@ -183,9 +189,24 @@ export class InputManager {
       this.jumpBuffer = 0.2;
     }
 
-    // C Key: Shadow-Blink Step (ink-mist warp dash)
-    if (code === 'KeyC' && !event.repeat) {
+    // B Key: Shadow-Blink Step (ink-mist warp dash)
+    if (code === 'KeyB' && !event.repeat) {
       this.blinkBuffer = 0.2;
+    }
+
+    // Z Key: Cycle Equipped Murim Enhancement Pill (M18)
+    if (code === 'KeyZ' && !event.repeat && this.onCyclePill) {
+      this.onCyclePill();
+    }
+
+    // C Key: Consume Active Murim Enhancement Pill (M18)
+    if (code === 'KeyC' && !event.repeat && this.onUsePill) {
+      this.onUsePill();
+    }
+
+    // G Key: Summon / Dismiss Rideable Murim Mount (M18)
+    if (code === 'KeyG' && !event.repeat && this.onToggleMount) {
+      this.onToggleMount();
     }
 
     // F Key: Instant Heavy Attack (Phantom Blade Zero PC binding)
@@ -458,8 +479,11 @@ export class InputManager {
       this.jumpBuffer = 0.2;
     }
 
-    // D-Pad Down (13) or L3 (10): Shadow-Blink Step
-    if (justPressed(13) || justPressed(10)) {
+    // D-Pad Down (13): Summon / Dismiss Mount · L3 (10): Shadow-Blink Step
+    if (justPressed(13) && this.onToggleMount) {
+      this.onToggleMount();
+    }
+    if (justPressed(10)) {
       this.blinkBuffer = 0.2;
     }
 

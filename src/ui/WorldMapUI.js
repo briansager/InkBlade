@@ -1,6 +1,7 @@
 import {
   WORLD_SIZE,
   WORLD_BOUND,
+  VILLAGES,
   BIOME_LAKES,
   CLIMBABLE_PLATEAUS,
   BRIDGES,
@@ -12,6 +13,22 @@ import { MOB_ARCHETYPES, MOB_ARCHETYPE_IDS } from '../entities/MobCatalog.js';
 
 const FAST_TRAVEL_NODES = [
   { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 44, alwaysOpen: true },
+  {
+    id: 'blossomTown',
+    name: 'Blossom-Creek Market Town',
+    x: 46,
+    z: 62,
+    alwaysOpen: true,
+    isVillage: true,
+  },
+  {
+    id: 'cloudMistOutpost',
+    name: 'Cloud-Mist Ridge Outpost',
+    x: -78,
+    z: -38,
+    alwaysOpen: true,
+    isVillage: true,
+  },
   {
     id: 'sealAltar',
     name: 'Ancient Ink Seal Altar',
@@ -516,6 +533,27 @@ export class WorldMapUI {
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
+    });
+
+    // 8.5. Murim Safe-Zone Villages (lantern-gold house icons + safe-zone wash)
+    VILLAGES.forEach((v) => {
+      const vp = this._worldToCanvas(v.x, v.z, size);
+      ctx.fillStyle = 'rgba(230, 165, 58, 0.22)';
+      ctx.beginPath();
+      ctx.arc(vp.x, vp.y, v.radius * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e59d2c';
+      ctx.strokeStyle = '#14171e';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(vp.x, vp.y - 8);
+      ctx.lineTo(vp.x + 8, vp.y - 1);
+      ctx.lineTo(vp.x + 6, vp.y + 7);
+      ctx.lineTo(vp.x - 6, vp.y + 7);
+      ctx.lineTo(vp.x - 8, vp.y - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     });
 
     // 9. Fast-Travel Shrine & Landmark Nodes

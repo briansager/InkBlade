@@ -65,12 +65,14 @@
             <div class="bind-row"><span>Heavy Attack</span><span>F / Shift+LMB / Hold LMB</span></div>
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
             <div class="bind-row"><span>Dodge Roll / Sprint / Slide</span><span>Space Tap / Hold / Sprint+Space</span></div>
-            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>V (Double Jump) / C (Warp)</span></div>
+            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>V (Double Jump) / B (Warp)</span></div>
             <div class="bind-row"><span>Cliff Climb / Ledge Mantle</span><span>Walk or V into Cliff · WASD · Space Wall-Jump</span></div>
             <div class="bind-row"><span>River &amp; Lake Swimming</span><span>Enter Water · WASD · Shift Fast-Swim</span></div>
             <div class="bind-row"><span>Barehanded / Weapon Switch</span><span>0 (Barehanded) / Q / Wheel</span></div>
             <div class="bind-row"><span>Cultivation / Armory / Map</span><span>K / I / M</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
+            <div class="bind-row"><span>Cycle &amp; Consume Enhancement Pill</span><span>Z (Cycle) / C (Consume)</span></div>
+            <div class="bind-row"><span>Summon / Dismiss Mount</span><span>G (Attack to Dismount Strike)</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
           </div>
           <div class="controls-col">
@@ -81,7 +83,8 @@
             <div class="bind-row"><span>Dodge / Sprint / Martial Kick</span><span>A Dodge &middot; B Tap Kick / Hold Sprint</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad Left / Right</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>D-Pad Up</span></div>
-            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>Y / D-Pad Down (or L3)</span></div>
+            <div class="bind-row"><span>Summon / Dismiss Mount</span><span>D-Pad Down</span></div>
+            <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>Y / L3</span></div>
             <div class="bind-row"><span>World Map / Chronicle</span><span>Select / View</span></div>
             <div class="bind-row"><span>Camera / Lock-On / Pause</span><span>R-Stick / R3 / Start</span></div>
           </div>
@@ -314,6 +317,40 @@
       </div>
     </div>
 
+    <!-- M18: Washi Rice-Paper Village NPC Dialogue, Bounty, Alchemist Shop & Stablemaster Overlay -->
+    <div id="npc-dialogue-overlay" class="pause-overlay hidden">
+      <div class="armory-card npc-dialogue-card">
+        <div class="armory-header">
+          <div class="npc-dlg-head-wrap">
+            <span id="npc-dlg-seal" class="seal-stamp" aria-hidden="true">長</span>
+            <div>
+              <div id="npc-dlg-name" class="armory-title">ELDER SHEN WENJING</div>
+              <div id="npc-dlg-title" class="armory-sub">Blossom-Creek Village Head</div>
+            </div>
+          </div>
+          <div class="armory-resources">
+            <div class="res-pill">SPIRIT INK <span id="npc-dlg-ink">180</span></div>
+          </div>
+        </div>
+
+        <div class="npc-dlg-speech-box">
+          <p id="npc-dlg-speech" class="npc-dlg-speech"></p>
+          <div id="npc-dlg-rumor" class="npc-dlg-rumor"></div>
+        </div>
+
+        <div id="npc-dlg-actions" class="npc-dlg-actions"></div>
+        <div id="npc-dlg-tabs" class="npc-dlg-tabs"></div>
+        <div id="npc-dlg-body" class="armory-scroll-body npc-dlg-body"></div>
+
+        <div class="armory-footer">
+          <div class="npc-dlg-hint">[Z] Cycle Pill &middot; [C] Consume Pill &middot; [G] Summon / Dismiss Mount</div>
+          <button id="npc-dlg-close-btn" class="primary-btn" type="button">
+            LEAVE [ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- M14: Peaceful Pre-Fight Sparring Dojo & Tutorial Staging Lobby -->
     <div id="dojo-lobby-overlay" class="dojo-lobby-overlay hidden">
       <div class="dojo-lobby-card">
@@ -526,17 +563,38 @@
       </div>
     </div>
 
-    <!-- Compact Mobility Cooldown Indicators (Right of Player HUD) -->
-    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility Skills">
+    <!-- M18: Murim Enhancement Pill Pouch & Active Buff Timer Widget (Beside Healing Gourd) -->
+    <div id="pill-hud" class="pill-hud hud-hidden" aria-label="Murim Enhancement Pills">
+      <div class="pill-seal-wrap">
+        <span id="pill-seal" class="pill-seal">気</span>
+        <span class="pill-key">C</span>
+      </div>
+      <div class="pill-meta">
+        <div class="pill-top-row">
+          <span id="pill-name" class="pill-name">JUQI DAN</span>
+          <span id="pill-count" class="pill-count">&times;2</span>
+        </div>
+        <div class="pill-sub-row"><span>[Z] CYCLE</span></div>
+        <div id="pill-buff-bar" class="pill-buff-bar"></div>
+      </div>
+    </div>
+
+    <!-- Compact Mobility & Mount Cooldown Indicators (Right of Player HUD) -->
+    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility & Mount Skills">
       <div id="mob-vault-pill" class="mob-pill">
         <span class="mob-key">V</span>
         <span class="mob-name">VAULT</span>
         <span class="mob-val">2/2</span>
       </div>
       <div id="mob-blink-pill" class="mob-pill cobalt">
-        <span class="mob-key">C</span>
+        <span class="mob-key">B</span>
         <span class="mob-name">BLINK</span>
         <span id="mob-blink-cd" class="mob-val">READY</span>
+      </div>
+      <div id="mob-mount-pill" class="mob-pill jade">
+        <span class="mob-key">G</span>
+        <span class="mob-name">MOUNT</span>
+        <span id="mob-mount-val" class="mob-val">NONE</span>
       </div>
     </div>
 
@@ -625,10 +683,11 @@
       <span>RMB</span> Deflect &middot;
       <span>Space</span> Roll / Sprint / Wall-Jump &middot;
       <span>V</span> Leap / Climb &middot;
-      <span>C</span> Blink &middot;
-      <span>Shift</span> Fast Swim &middot;
+      <span>B</span> Blink &middot;
+      <span>G</span> Mount &middot;
+      <span>Z / C</span> Pill &middot;
       <span>0</span> Barehanded &middot;
-      <span>Q / Wheel</span> Switch &middot;
+      <span>Q</span> Switch &middot;
       <span>R</span> Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;

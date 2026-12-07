@@ -1055,7 +1055,7 @@ export const ROAMING_SPAWNS = [
   { id: 'sp_brute_1', archetype: 'brute', x: -82, z: -12 },
   { id: 'sp_iron_monk_1', archetype: 'ginkgoIronMonk', x: -108, z: -18 },
   { id: 'sp_staff_disc_1', archetype: 'summitStaffDisciple', x: -132, z: -86 },
-  { id: 'sp_iron_boar_1', archetype: 'ironTuskBoar', x: -68, z: -72 },
+  { id: 'sp_iron_boar_1', archetype: 'ironTuskBoar', x: -48, z: -94 },
   { id: 'sp_grizzly_1', archetype: 'ginkgoGrizzly', x: -204, z: -46 },
   { id: 'sp_xiezhi_1', archetype: 'lightningXiezhi', x: -162, z: 14 },
   { id: 'sp_demon_acolyte_1', archetype: 'demonBloodAcolyte', x: -146, z: -136 },

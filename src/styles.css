@@ -3193,3 +3193,269 @@ body.victory-vignette::after {
   font-size: 9.5px;
   padding: 5px 10px;
 }
+
+/* === Milestone 18: Washi NPC Dialogue, Alchemist Shop, Stables, Pill HUD & Mount Indicator === */
+.npc-dialogue-card {
+  width: min(820px, 94vw);
+  max-height: 88vh;
+}
+
+.npc-dlg-head-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.npc-dlg-speech-box {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: rgba(244, 236, 220, 0.08);
+  border: 1px solid rgba(232, 214, 178, 0.28);
+  border-left: 3px solid #dba33b;
+}
+
+.npc-dlg-speech {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f6efe0;
+}
+
+.npc-dlg-rumor {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: #f0c96e;
+}
+
+.npc-dlg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.npc-dlg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.npc-dlg-body {
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+.npc-dlg-hint {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: rgba(244, 234, 214, 0.72);
+}
+
+.npc-info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(16, 19, 27, 0.85);
+  border: 1px solid rgba(226, 214, 192, 0.2);
+}
+
+.npc-info-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(244, 234, 214, 0.78);
+}
+
+.npc-info-row strong {
+  color: #ffd778;
+}
+
+.npc-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.npc-shop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  background: rgba(16, 19, 27, 0.9);
+  border: 1px solid rgba(226, 214, 192, 0.2);
+}
+
+.npc-shop-card.active-card {
+  border-color: rgba(230, 184, 76, 0.75);
+  box-shadow: inset 3px 0 0 #dba33b;
+}
+
+.npc-shop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.npc-pill-seal {
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #34d498;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Georgia', serif;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.npc-shop-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.npc-shop-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f7efe0;
+}
+
+.npc-shop-sub {
+  font-size: 9.5px;
+  color: rgba(244, 234, 214, 0.68);
+}
+
+.npc-shop-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffd778;
+  white-space: nowrap;
+}
+
+.npc-shop-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(240, 232, 218, 0.85);
+}
+
+.npc-shop-reward {
+  font-size: 10px;
+  font-weight: 700;
+  color: #5ef0b4;
+}
+
+/* HUD Enhancement Pill Pouch Widget (left of Healing Gourd) */
+.pill-hud {
+  position: fixed;
+  bottom: 58px;
+  right: calc(50% + 332px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(12, 15, 22, 0.86);
+  border: 1px solid rgba(230, 210, 170, 0.36);
+  border-left: 3px solid #34d498;
+  backdrop-filter: blur(6px);
+  z-index: 12;
+  transition: opacity 260ms ease;
+}
+
+.pill-hud.empty {
+  opacity: 0.62;
+}
+
+.pill-seal-wrap {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pill-seal {
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #34d498;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Georgia', serif;
+  font-weight: 900;
+  font-size: 14px;
+  color: #34d498;
+  background: rgba(10, 14, 18, 0.85);
+}
+
+.pill-key {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  padding: 1px 4px;
+  background: #14171f;
+  border: 1px solid rgba(235, 215, 175, 0.6);
+  font-size: 8px;
+  font-weight: 800;
+  color: #ffd778;
+}
+
+.pill-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 92px;
+}
+
+.pill-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f6efe0;
+}
+
+.pill-count {
+  color: #ffd778;
+}
+
+.pill-sub-row {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: rgba(244, 234, 214, 0.65);
+}
+
+.pill-buff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pill-buff-chip {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: rgba(16, 20, 28, 0.92);
+  border: 1px solid currentColor;
+}
+
+.mob-pill.jade {
+  border-left-color: #34d498;
+}
+
+.mob-pill.mounted {
+  border-color: rgba(255, 215, 120, 0.78);
+  box-shadow: 0 0 10px rgba(230, 184, 76, 0.35);
+}

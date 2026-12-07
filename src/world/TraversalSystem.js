@@ -539,8 +539,9 @@ export class TraversalSystem {
     const moveSide = axes ? axes.x : 0; // D = +1 (right), A = -1 (left)
     const isMoving = Math.abs(moveUp) > 0.08 || Math.abs(moveSide) > 0.08;
 
-    const climbVertSpeed = 3.65;
-    const climbLatSpeed = 2.95;
+    const pillSpeedMult = player.pillBuffs && player.pillBuffs.qingfeng > 0 ? 1.3 : 1.0;
+    const climbVertSpeed = 3.65 * pillSpeedMult;
+    const climbLatSpeed = 2.95 * pillSpeedMult;
 
     // Tangent vector pointing RIGHT when facing the cliff (-wallNormal)
     // If facing (-nx, -nz), right vector is (-nz, nx)
@@ -612,8 +613,9 @@ export class TraversalSystem {
     );
     if (player.velocity) player.velocity.set(0, 0, 0);
 
-    // Gentle Sha-Chi stamina drain while climbing
-    if (typeof player.posture === 'number' && typeof player.maxPosture === 'number') {
+    // Gentle Sha-Chi stamina drain while climbing (zero drain under Gale-Step Qinggong Pill!)
+    const zeroClimbDrain = Boolean(player.pillBuffs && player.pillBuffs.qingfeng > 0);
+    if (!zeroClimbDrain && typeof player.posture === 'number' && typeof player.maxPosture === 'number') {
       const drain = isMoving ? (moveUp > 0 ? 7.2 : 4.2) : 1.2;
       player.posture = Math.max(0, player.posture - drain * dt);
       if (player.posture <= 1.0 && moveUp > 0) {
@@ -735,7 +737,8 @@ export class TraversalSystem {
       sprintHeld && hasMove && (typeof player.posture !== 'number' || player.posture > 6);
     this.swimFast = canFastSwim;
 
-    const swimSpeed = canFastSwim ? 6.25 : 3.95;
+    const pillSwimMult = player.pillBuffs && player.pillBuffs.qingfeng > 0 ? 1.3 : 1.0;
+    const swimSpeed = (canFastSwim ? 6.25 : 3.95) * pillSwimMult;
 
     if (hasMove) {
       player.position.x = clamp(

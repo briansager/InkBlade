@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBiomeAt } from '../world/OpenWorld.js';
+import { getBiomeAt, isInVillageSafeZone } from '../world/OpenWorld.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || './';
 const INTRO_VIDEO_URL = `${BASE}media/boss-intro.mp4`;
@@ -18,6 +18,7 @@ const DISCOVERED =
 const FRIENDLY_TITLES = {
   'bamboo-theme.mp3': 'Ink & Bamboo Sanctuary',
   'mountain-theme.mp3': 'Mountain Trail Ostinato',
+  'scenic-7.mp3': 'Lanterns of Blossom Creek (Murim Village)',
   'battle-theme-1.mp3': 'Bachi & Steel',
   'boss-theme.mp3': 'Blade of the Iron Peak (Kurogane)',
   'boss-theme-2.mp3': 'Iron Titan March (Master Zenkō)',
@@ -427,14 +428,18 @@ export class FlowMediaManager {
       }
     }
 
-    // 5. Priority-based dynamic track routing (Boss > Battle Skirmish > Scenic Rotation)
+    // 5. Priority-based dynamic track routing (Boss > Battle Skirmish > Village Theme > Scenic Rotation)
     let desiredTrack = this._activeScenicId;
+    const inVillage =
+      playerPos && appMode === 'playing' ? isInVillageSafeZone(playerPos.x, playerPos.z) : null;
     if (appMode === 'title' || appMode === 'creator' || appMode === 'intro') {
       desiredTrack = REGISTRY.scenicIds[0];
     } else if (engagedBoss && !engagedBoss.isDead) {
       desiredTrack = REGISTRY.bossTrackMap[engagedBoss.bossId] || REGISTRY.bossTrackMap.kurogane;
     } else if (this._skirmishHoldTimer > 0) {
       desiredTrack = this._activeBattleId;
+    } else if (inVillage && SOUNDTRACK_CATALOG['scenic:scenic-7.mp3']) {
+      desiredTrack = 'scenic:scenic-7.mp3';
     } else {
       desiredTrack = this._activeScenicId;
     }

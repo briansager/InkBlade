@@ -32,16 +32,56 @@ export const WORLD_LANDMARKS = {
   lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 56, z: 138, radius: 26 },
   dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -94, z: -192, radius: 27 },
   demonAltar: { name: 'Obsidian Demon Altar', x: -188, z: -168, radius: 27 },
+  // M18: Two Living Murim Safe-Zone Villages
+  blossomTown: { name: 'Blossom-Creek Market Town', x: 46, z: 78, radius: 24, safeRadius: 30 },
+  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -78, z: -54, radius: 24, safeRadius: 30 },
 };
+
+export const VILLAGES = [
+  {
+    id: 'blossomTown',
+    name: 'Blossom-Creek Market Town',
+    shortName: 'BLOSSOM-CREEK TOWN',
+    seal: '花渓',
+    x: 46,
+    z: 78,
+    radius: 24,
+    safeRadius: 30,
+    elevation: 0.45,
+    fastTravelPos: { x: 46, z: 62 },
+  },
+  {
+    id: 'cloudMistOutpost',
+    name: 'Cloud-Mist Ridge Outpost',
+    shortName: 'CLOUD-MIST OUTPOST',
+    seal: '雲霧',
+    x: -78,
+    z: -54,
+    radius: 24,
+    safeRadius: 30,
+    elevation: 4.1,
+    fastTravelPos: { x: -78, z: -38 },
+  },
+];
+
+export function isInVillageSafeZone(x, z) {
+  for (let i = 0; i < VILLAGES.length; i++) {
+    const v = VILLAGES[i];
+    if (Math.hypot(x - v.x, z - v.z) <= v.safeRadius) {
+      return v;
+    }
+  }
+  return null;
+}
 
 // 3 Scenic Swimmable Reflection Lakes across the 640x640 realm (depth > 2.8m)
 export const BIOME_LAKES = [
   {
     id: 'sakuraLake',
     name: 'Sakura Mirror Lake',
-    x: 42,
-    z: 72,
-    radius: 22,
+    x: -18,
+    z: 106,
+    radius: 21,
     waterLevel: WATER_LEVEL,
   },
   {
@@ -316,8 +356,10 @@ export function getGroundOnlyHeight(x, z) {
   const dLotus = Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z);
   const dDragon = Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z);
   const dDemon = Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z);
+  const dBlossom = Math.hypot(x - WORLD_LANDMARKS.blossomTown.x, z - WORLD_LANDMARKS.blossomTown.z);
+  const dCloudMist = Math.hypot(x - WORLD_LANDMARKS.cloudMistOutpost.x, z - WORLD_LANDMARKS.cloudMistOutpost.z);
 
-  // Guarantee ALL 10 boss arenas + Wayfarer Shrine stay completely flat and obstacle-free!
+  // Guarantee ALL 10 boss arenas + Wayfarer Shrine + 2 Murim Villages stay completely flat and obstacle-free!
   const flatMask =
     smoothstep(14, 26, dShrine) *
     smoothstep(11, 19, dAltar) *
@@ -329,7 +371,9 @@ export function getGroundOnlyHeight(x, z) {
     smoothstep(28, 44, dRavine) *
     smoothstep(28, 44, dLotus) *
     smoothstep(29, 45, dDragon) *
-    smoothstep(29, 45, dDemon);
+    smoothstep(29, 45, dDemon) *
+    smoothstep(25, 38, dBlossom) *
+    smoothstep(25, 38, dCloudMist);
 
   // Rolling terraced hills & rugged valley undulation
   let h =
@@ -399,6 +443,13 @@ export function getGroundOnlyHeight(x, z) {
   }
   if (dDemon < 45) {
     h = THREE.MathUtils.lerp(7.8, h, smoothstep(29.0, 45.0, dDemon));
+  }
+  // M18: Smooth flat village plateaus for Blossom-Creek Market Town & Cloud-Mist Ridge Outpost
+  if (dBlossom < 39) {
+    h = THREE.MathUtils.lerp(0.45, h, smoothstep(25.0, 39.0, dBlossom));
+  }
+  if (dCloudMist < 39) {
+    h = THREE.MathUtils.lerp(4.1, h, smoothstep(25.0, 39.0, dCloudMist));
   }
 
   // Perimeter Shan Shui rising mountain cliffs near 640x640 world edges
@@ -659,6 +710,7 @@ export class OpenWorld {
     this._buildTreasureChests();
     this._buildRegionalLandmarks();
     this._buildM17BossArenas();
+    this._buildMurimVillages();
     this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
     this._buildEmeraldSunbeams();
@@ -1563,6 +1615,375 @@ export class OpenWorld {
     });
   }
 
+  /**
+   * M18: Two Living Murim Safe-Zone Villages:
+   *  1. Blossom-Creek Market Town (46, 78) — Lantern-lit teahouse, arched market stalls, stone well, forge, apothecary, stables.
+   *  2. Cloud-Mist Ridge Outpost (-78, -54) — Stone-walled mountain inn, martial-arts practice yard, caravan stables, scroll pavilion.
+   */
+  _buildMurimVillages() {
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a24, roughness: 0.8 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x352218, roughness: 0.82 });
+    const plasterMat = new THREE.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.88 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6e7075, roughness: 0.86 });
+    const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x2a3444, roughness: 0.72 });
+    const roofCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x8f2428, roughness: 0.68 });
+    const roofJadeMat = new THREE.MeshStandardMaterial({ color: 0x265c4c, roughness: 0.68 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xdca83b, roughness: 0.35, metalness: 0.68 });
+    const hayMat = new THREE.MeshStandardMaterial({ color: 0xd6b152, roughness: 0.92 });
+    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffc66e });
+
+    const addBuilding = (parent, bx, bz, baseY, w, d, h, roofMat, yaw = 0, addSecondFloor = false) => {
+      const b = new THREE.Group();
+      b.position.set(bx, baseY, bz);
+      b.rotation.y = yaw;
+
+      // Raised stone plinth
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.5, d + 0.7), stoneMat);
+      plinth.position.y = 0.25;
+      plinth.receiveShadow = true;
+      b.add(plinth);
+
+      // Plaster & timber walls
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasterMat);
+      wall.position.y = 0.5 + h * 0.5;
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      b.add(wall);
+
+      // Corner timber columns & fascia beams
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, h + 0.1, 0.24), darkWoodMat);
+        col.position.set(sx * (w * 0.5 + 0.04), 0.5 + h * 0.5, sz * (d * 0.5 + 0.04));
+        col.castShadow = true;
+        b.add(col);
+      });
+
+      // Doorway frame
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.25, 0.14), darkWoodMat);
+      door.position.set(0, 1.62, d * 0.5 + 0.04);
+      b.add(door);
+
+      // Warm glowing paper windows
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xffd992 });
+      [-w * 0.28, w * 0.28].forEach((wx) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.96, 0.12), winMat);
+        win.position.set(wx, 2.1, d * 0.5 + 0.05);
+        win.userData.skipInkOutline = true;
+        b.add(win);
+      });
+
+      // Curved tiered eaves roof
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(w, d) * 0.82, 2.1, 4),
+        roofMat
+      );
+      roof.position.y = 0.5 + h + 1.0;
+      roof.rotation.y = Math.PI * 0.25;
+      roof.scale.set(w / Math.max(w, d) * 1.12, 1.0, d / Math.max(w, d) * 1.12);
+      roof.castShadow = true;
+      b.add(roof);
+
+      if (addSecondFloor) {
+        const uWall = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.72, d * 0.72), plasterMat);
+        uWall.position.y = 0.5 + h + 1.5;
+        uWall.castShadow = true;
+        b.add(uWall);
+        const uRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(Math.max(w, d) * 0.62, 1.8, 4),
+          roofMat
+        );
+        uRoof.position.y = 0.5 + h + 1.5 + h * 0.36 + 0.85;
+        uRoof.rotation.y = Math.PI * 0.25;
+        uRoof.castShadow = true;
+        b.add(uRoof);
+      }
+
+      // Hanging porch lanterns
+      [-1.35, 1.35].forEach((lx, lIdx) => {
+        const lanMat = lanternMat.clone();
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), lanMat);
+        lan.position.set(lx, 2.85, d * 0.5 + 0.48);
+        lan.scale.set(0.85, 1.25, 0.85);
+        lan.userData.skipInkOutline = true;
+        b.add(lan);
+        this.lanternCores.push({ material: lanMat, phase: bx * 0.1 + lIdx * 1.7 });
+      });
+
+      parent.add(b);
+      const halfW = (Math.abs(Math.cos(yaw)) * w + Math.abs(Math.sin(yaw)) * d) * 0.5 + 0.35;
+      const halfD = (Math.abs(Math.sin(yaw)) * w + Math.abs(Math.cos(yaw)) * d) * 0.5 + 0.35;
+      this._registerBoxCollider(bx, bz, halfW, halfD, h + 2.5, { baseY, tag: 'villageBuilding' });
+    };
+
+    const addMarketStall = (parent, sx, sz, baseY, canopyColorHex, yaw = 0) => {
+      const s = new THREE.Group();
+      s.position.set(sx, baseY, sz);
+      s.rotation.y = yaw;
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.35), woodMat);
+      counter.position.y = 0.48;
+      counter.castShadow = true;
+      s.add(counter);
+      [[-1.48, -0.58], [1.48, -0.58], [-1.48, 0.58], [1.48, 0.58]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.65, 6), darkWoodMat);
+        post.position.set(px, 1.32, pz);
+        s.add(post);
+      });
+      const canopyMat = new THREE.MeshStandardMaterial({
+        color: canopyColorHex,
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+      });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 1.85), canopyMat);
+      canopy.position.set(0, 2.65, 0);
+      canopy.rotation.x = 0.16;
+      canopy.castShadow = true;
+      s.add(canopy);
+      const lanMat = lanternMat.clone();
+      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lanMat);
+      lan.position.set(1.4, 2.28, 0.62);
+      lan.userData.skipInkOutline = true;
+      s.add(lan);
+      this.lanternCores.push({ material: lanMat, phase: sx * 0.13 + sz * 0.07 });
+      parent.add(s);
+
+      const hw = (Math.abs(Math.cos(yaw)) * 3.3 + Math.abs(Math.sin(yaw)) * 1.45) * 0.5;
+      const hd = (Math.abs(Math.sin(yaw)) * 3.3 + Math.abs(Math.cos(yaw)) * 1.45) * 0.5;
+      this._registerBoxCollider(sx, sz, hw, hd, 2.8, { baseY, tag: 'villageStall' });
+    };
+
+    const addVillageGate = (parent, gx, gz, baseY, yaw, accentMat) => {
+      const g = new THREE.Group();
+      g.position.set(gx, baseY, gz);
+      g.rotation.y = yaw;
+      [-2.8, 2.8].forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.9, 8), accentMat);
+        pillar.position.set(px, 2.45, 0);
+        pillar.castShadow = true;
+        g.add(pillar);
+        const wx = gx + Math.cos(yaw) * px;
+        const wz = gz - Math.sin(yaw) * px;
+        this._registerCylinderCollider(wx, wz, 0.42, 5.0, { baseY, tag: 'villageGate' });
+      });
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 0.58), darkWoodMat);
+      lintel.position.y = 4.65;
+      lintel.castShadow = true;
+      const topRoof = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.28, 1.25), roofSlateMat);
+      topRoof.position.y = 5.05;
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.16), goldMat);
+      plaque.position.set(0, 4.2, 0.22);
+      g.add(lintel, topRoof, plaque);
+      parent.add(g);
+    };
+
+    // -----------------------------------------------------------------------
+    // 1. BLOSSOM-CREEK MARKET TOWN (46, 78)
+    // -----------------------------------------------------------------------
+    {
+      const cx = 46;
+      const cz = 78;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+
+      // Flagstone plaza floor
+      const plaza = new THREE.Mesh(
+        new THREE.CircleGeometry(23.5, 40),
+        new THREE.MeshStandardMaterial({ color: 0xc9beaa, roughness: 0.88 })
+      );
+      plaza.rotation.x = -Math.PI * 0.5;
+      plaza.position.set(cx, cy + 0.04, cz);
+      plaza.receiveShadow = true;
+      plaza.userData.skipInkOutline = true;
+      grp.add(plaza);
+
+      // Central stone well with timber roof
+      const well = new THREE.Group();
+      well.position.set(cx, cy, cz);
+      const wellRim = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.48, 0.92, 12), stoneMat);
+      wellRim.position.y = 0.46;
+      wellRim.castShadow = true;
+      const wellWater = new THREE.Mesh(
+        new THREE.CircleGeometry(1.08, 12),
+        new THREE.MeshBasicMaterial({ color: 0x26748c })
+      );
+      wellWater.rotation.x = -Math.PI * 0.5;
+      wellWater.position.y = 0.72;
+      wellWater.userData.skipInkOutline = true;
+      [-1.15, 1.15].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), darkWoodMat);
+        post.position.set(px, 1.5, 0);
+        well.add(post);
+      });
+      const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.1, 4), roofCrimsonMat);
+      wellRoof.position.y = 3.05;
+      wellRoof.rotation.y = Math.PI * 0.25;
+      well.add(wellRim, wellWater, wellRoof);
+      grp.add(well);
+      this._registerCylinderCollider(cx, cz, 1.6, 3.2, { baseY: cy, tag: 'villageWell' });
+
+      // Lantern-lit Wooden Teahouse (NW)
+      addBuilding(grp, cx - 13, cz - 10, cy, 7.2, 5.4, 3.4, roofCrimsonMat, 0.42, true);
+      // Forge Pavilion (NE) + glowing anvil
+      addBuilding(grp, cx + 13, cz - 7, cy, 6.2, 4.8, 3.2, roofSlateMat, -0.55, false);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.82, 0.62), stoneMat);
+      anvil.position.set(cx + 9.2, cy + 0.41, cz - 4.2);
+      const forgeEmber = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff6224 })
+      );
+      forgeEmber.position.set(cx + 10.6, cy + 0.65, cz - 3.6);
+      forgeEmber.userData.skipInkOutline = true;
+      grp.add(anvil, forgeEmber);
+      this._registerCylinderCollider(cx + 9.8, cz - 3.9, 1.1, 1.4, { baseY: cy, tag: 'anvil' });
+
+      // Apothecary Herb Pavilion (SE) + herb drying racks
+      addBuilding(grp, cx + 12, cz + 9, cy, 6.4, 4.8, 3.2, roofJadeMat, -2.4, false);
+      [-1, 1].forEach((side) => {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.45, 0.35), woodMat);
+        rack.position.set(cx + 7.2, cy + 0.72, cz + 11.4 + side * 1.4);
+        grp.add(rack);
+      });
+
+      // Caravan Stables (SW) + timber trough & hay bales
+      addBuilding(grp, cx - 12, cz + 10, cy, 7.0, 4.6, 3.0, woodMat, 2.35, false);
+      const hay = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.3), hayMat);
+      hay.position.set(cx - 8.2, cy + 0.5, cz + 12.2);
+      grp.add(hay);
+      this._registerBoxCollider(cx - 8.2, cz + 12.2, 0.95, 0.7, 1.2, { baseY: cy, tag: 'hay' });
+
+      // 3 Colorful Arched Market Stalls framing the central well
+      addMarketStall(grp, cx + 2, cz - 12.5, cy, 0xc82e36, 0.12);
+      addMarketStall(grp, cx + 12.5, cz + 1.5, cy, 0x26629c, -Math.PI * 0.48);
+      addMarketStall(grp, cx - 1.5, cz + 13.5, cy, 0xd4962c, Math.PI - 0.08);
+
+      // North-West Entry Arch facing Wayfarer Sanctuary
+      addVillageGate(grp, cx - 2, cz - 21.5, cy, 0.08, roofCrimsonMat);
+
+      // Warm village amber point light
+      const townLight = new THREE.PointLight(0xffbe6b, 2.4, 48, 1.6);
+      townLight.position.set(cx, cy + 6.5, cz);
+      grp.add(townLight);
+      this.lanternLights.push({ light: townLight, baseIntensity: 2.4, phase: 0.7 });
+
+      applyInkOutline(grp, { thickness: 0.02 });
+      this.group.add(grp);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. CLOUD-MIST RIDGE OUTPOST (-78, -54)
+    // -----------------------------------------------------------------------
+    {
+      const cx = -78;
+      const cz = -54;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+
+      // Cobblestone highland courtyard
+      const plaza = new THREE.Mesh(
+        new THREE.CircleGeometry(23.5, 40),
+        new THREE.MeshStandardMaterial({ color: 0xb4afa2, roughness: 0.88 })
+      );
+      plaza.rotation.x = -Math.PI * 0.5;
+      plaza.position.set(cx, cy + 0.04, cz);
+      plaza.receiveShadow = true;
+      plaza.userData.skipInkOutline = true;
+      grp.add(plaza);
+
+      // Perimeter stone parapet walls (leaving 3 wide gateways at East, South, North)
+      const wallSegments = 12;
+      for (let i = 0; i < wallSegments; i++) {
+        if (i === 0 || i === 3 || i === 9) continue; // Open East/South/North gates!
+        const ang = (i / wallSegments) * Math.PI * 2;
+        const wx = cx + Math.cos(ang) * 22.8;
+        const wz = cz + Math.sin(ang) * 22.8;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.35, 8.6), stoneMat);
+        seg.position.set(wx, cy + 1.15, wz);
+        seg.rotation.y = -ang;
+        seg.castShadow = true;
+        seg.receiveShadow = true;
+        grp.add(seg);
+        const hw = (Math.abs(Math.cos(ang)) * 1.15 + Math.abs(Math.sin(ang)) * 8.6) * 0.5;
+        const hd = (Math.abs(Math.sin(ang)) * 1.15 + Math.abs(Math.cos(ang)) * 8.6) * 0.5;
+        this._registerBoxCollider(wx, wz, hw, hd, 2.5, { baseY: cy, tag: 'outpostWall' });
+      }
+
+      // Two-Story Mountain Inn (NW)
+      addBuilding(grp, cx - 12, cz - 10, cy, 7.6, 5.4, 3.5, roofSlateMat, 0.52, true);
+      // Scroll & Alchemy Pavilion (SE)
+      addBuilding(grp, cx + 11.5, cz + 9.5, cy, 6.6, 4.8, 3.2, roofJadeMat, -2.35, false);
+      // Highland Caravan Stables (SW)
+      addBuilding(grp, cx - 11.5, cz + 10.5, cy, 6.8, 4.6, 3.0, woodMat, 2.4, false);
+      const hay2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.2), hayMat);
+      hay2.position.set(cx - 7.4, cy + 0.5, cz + 12.6);
+      grp.add(hay2);
+      this._registerBoxCollider(cx - 7.4, cz + 12.6, 0.95, 0.65, 1.2, { baseY: cy, tag: 'hay' });
+
+      // Martial-Arts Practice Yard (NE) — wooden Wing Chun training dummies & weapon rack
+      const yardRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.4, 4.75, 28),
+        new THREE.MeshBasicMaterial({ color: 0xc29238, side: THREE.DoubleSide })
+      );
+      yardRing.rotation.x = -Math.PI * 0.5;
+      yardRing.position.set(cx + 10.5, cy + 0.07, cz - 9.5);
+      yardRing.userData.skipInkOutline = true;
+      grp.add(yardRing);
+
+      [
+        { dx: 8.4, dz: -11.4 },
+        { dx: 12.4, dz: -11.4 },
+        { dx: 12.8, dz: -7.5 },
+      ].forEach(({ dx, dz }) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.9, 8), woodMat);
+        post.position.set(cx + dx, cy + 0.95, cz + dz);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.1), darkWoodMat);
+        arm.position.set(cx + dx, cy + 1.32, cz + dz);
+        grp.add(post, arm);
+        this._registerCylinderCollider(cx + dx, cz + dz, 0.35, 2.0, { baseY: cy, tag: 'dummy' });
+      });
+
+      // Highland Blacksmith & Supply Stalls
+      addMarketStall(grp, cx + 1.5, cz - 13.5, cy, 0x3b4860, 0.08);
+      addMarketStall(grp, cx - 0.5, cz + 13.5, cy, 0x8f2c2e, Math.PI);
+
+      // South Entry Gate facing Central Road
+      addVillageGate(grp, cx, cz + 21.8, cy, 0, darkWoodMat);
+
+      const outpostLight = new THREE.PointLight(0xffcb78, 2.3, 48, 1.6);
+      outpostLight.position.set(cx, cy + 6.8, cz);
+      grp.add(outpostLight);
+      this.lanternLights.push({ light: outpostLight, baseIntensity: 2.3, phase: 2.1 });
+
+      applyInkOutline(grp, { thickness: 0.02 });
+      this.group.add(grp);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. WAYFARER SHRINE APOTHECARY CHEST (-5.4, 29.0) — Quick Pill Access!
+    // -----------------------------------------------------------------------
+    {
+      const ax = -5.4;
+      const az = 29.0;
+      const ay = getGroundOnlyHeight(ax, az);
+      const apoth = new THREE.Group();
+      apoth.position.set(ax, ay, az);
+      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.85), woodMat);
+      cabinet.position.y = 0.58;
+      cabinet.castShadow = true;
+      const jadeTop = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 0.96), roofJadeMat);
+      jadeTop.position.y = 1.22;
+      const jar = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38e09e })
+      );
+      jar.position.set(0, 1.54, 0);
+      jar.scale.set(0.85, 1.2, 0.85);
+      jar.userData.skipInkOutline = true;
+      apoth.add(cabinet, jadeTop, jar);
+      applyInkOutline(apoth, { thickness: 0.02 });
+      this.group.add(apoth);
+      this._registerBoxCollider(ax, az, 0.85, 0.55, 1.8, { baseY: ay, tag: 'shrineApothecary' });
+    }
+  }
+
   _buildFiveBiomeForests() {
     const trunkData = [];
     const branchData = [];
@@ -1581,6 +2002,8 @@ export class OpenWorld {
       if (Math.hypot(x - 56, z - 138) < 32.5) return false;  // Phantom Courtesan Arena
       if (Math.hypot(x + 94, z + 192) < 34.0) return false;  // Jade Dragon Arena
       if (Math.hypot(x + 188, z + 168) < 34.0) return false; // Heavenly Demon Arena
+      if (Math.hypot(x - 46, z - 78) < 28.5) return false;   // Blossom-Creek Market Town
+      if (Math.hypot(x + 78, z + 54) < 28.5) return false;   // Cloud-Mist Ridge Outpost
       // Keep roads clear
       if (Math.abs(x) < 5.5 && z > -165 && z < 48) return false;
       if (Math.abs(z - 28) < 5.0 && x > 0 && x < 155) return false;

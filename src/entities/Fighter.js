@@ -2501,6 +2501,7 @@ export class Fighter {
     if (this.role !== 'player') return;
     const hasDragonScale = Boolean(inventory && inventory.hasTalisman('azureDragonScale'));
     const hasNinePetal = Boolean(inventory && inventory.hasTalisman('ninePetalMirror'));
+    this.marrowBonusHp = inventory ? Math.max(0, Number(inventory.state.marrowBonusHp) || 0) : 0;
     this.talismanModifiers = {
       postureMult: hasDragonScale ? 1.2 : 1.0,
       iframeMult: hasNinePetal ? 1.25 : 1.0,
@@ -2524,10 +2525,11 @@ export class Fighter {
     const pm = this.progModifiers || {};
     const am = this.armorModifiers || {};
     const tm = this.talismanModifiers || {};
-    const bonusHp = Number.isFinite(pm.bonusHp) ? pm.bonusHp : 0;
+    const pillSpd = this.pillBuffs && this.pillBuffs.qingfeng > 0 ? 1.3 : 1.0;
+    const bonusHp = (Number.isFinite(pm.bonusHp) ? pm.bonusHp : 0) + (this.marrowBonusHp || 0);
     const bonusPosture = Number.isFinite(pm.bonusPosture) ? pm.bonusPosture : 0;
     const bonusRegen = Number.isFinite(pm.bonusPostureRegen) ? pm.bonusPostureRegen : 0;
-    const speedMult = (Number.isFinite(pm.speedMult) ? pm.speedMult : 1) * (am.speedMult || 1);
+    const speedMult = (Number.isFinite(pm.speedMult) ? pm.speedMult : 1) * (am.speedMult || 1) * pillSpd;
 
     const bareSpeedBonus = this.weaponType === 'barehanded' ? 1.22 : 1.0;
     this.maxHp = Math.max(

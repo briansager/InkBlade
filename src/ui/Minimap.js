@@ -1,6 +1,7 @@
 import {
   WORLD_BOUND,
   WORLD_LANDMARKS,
+  VILLAGES,
   BIOME_LAKES,
   CLIMBABLE_PLATEAUS,
   BRIDGES,
@@ -46,6 +47,13 @@ export class Minimap {
 
     const dShrine = Math.hypot(px - WORLD_LANDMARKS.shrine.x, pz - WORLD_LANDMARKS.shrine.z);
     if (dShrine < 22) return 'SAKURA SANCTUARY';
+
+    for (let i = 0; i < VILLAGES.length; i++) {
+      const v = VILLAGES[i];
+      if (Math.hypot(px - v.x, pz - v.z) < v.safeRadius) {
+        return v.shortName;
+      }
+    }
 
     const dMtn = Math.hypot(
       px - WORLD_LANDMARKS.mountainSummit.x,
@@ -241,7 +249,23 @@ export class Minimap {
       ctx.stroke();
     });
 
-    // 7. Central Wayfarer Shrine & Ancient Ink Seal Altar
+    // 7. Central Wayfarer Shrine, Murim Villages & Ancient Ink Seal Altar
+    VILLAGES.forEach((v) => {
+      const vp = this._worldToRadar(v.x, v.z, playerPos, size);
+      ctx.fillStyle = '#e59d2c';
+      ctx.strokeStyle = '#181a22';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(vp.x, vp.y - 6.5);
+      ctx.lineTo(vp.x + 6, vp.y - 1);
+      ctx.lineTo(vp.x + 4.5, vp.y + 5.5);
+      ctx.lineTo(vp.x - 4.5, vp.y + 5.5);
+      ctx.lineTo(vp.x - 6, vp.y - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
     const shrinePt = this._worldToRadar(
       WORLD_LANDMARKS.shrine.x,
       WORLD_LANDMARKS.shrine.z,

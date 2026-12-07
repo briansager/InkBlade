@@ -1,4 +1,6 @@
 import { WEAPON_CATALOG } from '../progression/Inventory.js';
+import { PILL_CATALOG } from '../progression/PillCatalog.js';
+import { MOUNT_CATALOG } from '../world/MountSystem.js';
 
 export function formatDuelTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -36,10 +38,17 @@ export class HUD {
     this.gourdHudEl = document.getElementById('gourd-hud');
     this.gourdCountEl = document.getElementById('gourd-count');
     this.gourdPipsEl = document.getElementById('gourd-pips');
+    this.pillHudEl = document.getElementById('pill-hud');
+    this.pillSealEl = document.getElementById('pill-seal');
+    this.pillNameEl = document.getElementById('pill-name');
+    this.pillCountEl = document.getElementById('pill-count');
+    this.pillBuffBarEl = document.getElementById('pill-buff-bar');
     this.mobilityHudEl = document.getElementById('mobility-hud');
     this.vaultPillEl = document.getElementById('mob-vault-pill');
     this.blinkPillEl = document.getElementById('mob-blink-pill');
     this.blinkCdEl = document.getElementById('mob-blink-cd');
+    this.mountPillEl = document.getElementById('mob-mount-pill');
+    this.mountValEl = document.getElementById('mob-mount-val');
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponName = document.getElementById('weapon-name');
@@ -73,6 +82,7 @@ export class HUD {
       this.bossHud,
       this.playerHud,
       this.gourdHudEl,
+      this.pillHudEl,
       this.mobilityHudEl,
       document.getElementById('style-tracker'),
       document.getElementById('controls-hint'),
@@ -253,6 +263,47 @@ export class HUD {
         this.gourdPipsEl.appendChild(pip);
       }
     }
+  }
+
+  updatePill(inventory, pillBuffs = null) {
+    if (!inventory || !this.pillHudEl) return;
+    const id = inventory.state.activePillId || 'juqiDan';
+    const def = PILL_CATALOG[id] || PILL_CATALOG.juqiDan;
+    const count = inventory.getPillCount(id);
+
+    this.pillHudEl.classList.toggle('empty', count <= 0);
+    this.pillHudEl.style.borderLeftColor = def.color;
+    if (this.pillSealEl) {
+      this.pillSealEl.textContent = def.seal;
+      this.pillSealEl.style.color = def.color;
+      this.pillSealEl.style.borderColor = def.color;
+    }
+    if (this.pillNameEl) this.pillNameEl.textContent = def.shortName;
+    if (this.pillCountEl) this.pillCountEl.textContent = `×${count}`;
+
+    if (this.pillBuffBarEl && pillBuffs) {
+      const chips = [];
+      if (pillBuffs.cuiti > 0.1) {
+        chips.push(`<span class="pill-buff-chip" style="color:#e6b23a">DEF ${Math.ceil(pillBuffs.cuiti)}s</span>`);
+      }
+      if (pillBuffs.xuesha > 0.1) {
+        chips.push(`<span class="pill-buff-chip" style="color:#ff5258">ATK ${Math.ceil(pillBuffs.xuesha)}s</span>`);
+      }
+      if (pillBuffs.qingfeng > 0.1) {
+        chips.push(`<span class="pill-buff-chip" style="color:#52c8f5">SPD ${Math.ceil(pillBuffs.qingfeng)}s</span>`);
+      }
+      this.pillBuffBarEl.innerHTML = chips.join('');
+    }
+  }
+
+  updateMount(mountSystem, inventory) {
+    if (!this.mountPillEl || !this.mountValEl) return;
+    const isMounted = Boolean(mountSystem && mountSystem.isMounted);
+    const activeId = inventory && inventory.state.activeMountId;
+    const cfg = activeId ? MOUNT_CATALOG[activeId] : null;
+    this.mountPillEl.classList.toggle('mounted', isMounted);
+    this.mountPillEl.classList.toggle('cooling', !cfg);
+    this.mountValEl.textContent = isMounted ? 'RIDING' : cfg ? cfg.shortName : 'NONE';
   }
 
   updateWeapon(weaponType, upgradeLevel = 0) {

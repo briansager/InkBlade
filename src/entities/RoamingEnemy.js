@@ -4,6 +4,7 @@ import {
   getTerrainHeight,
   resolveWorldCollision,
   WORLD_LANDMARKS,
+  isInVillageSafeZone,
 } from '../world/OpenWorld.js';
 import { MOB_ARCHETYPES, MOB_ARCHETYPE_IDS, ROAMING_SPAWNS } from './MobCatalog.js';
 
@@ -940,7 +941,7 @@ export class RoamingEnemy {
       Math.hypot(
         player.position.x - WORLD_LANDMARKS.shrine.x,
         player.position.z - WORLD_LANDMARKS.shrine.z
-      ) < 15.5;
+      ) < 15.5 || Boolean(isInVillageSafeZone(player.position.x, player.position.z));
 
     if (this.aiState === 'leash') {
       if (distFromSpawn < 1.8) {

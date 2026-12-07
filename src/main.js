@@ -6,6 +6,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {
   OpenWorld,
   WORLD_LANDMARKS,
+  VILLAGES,
+  isInVillageSafeZone,
   SPAWN_TERRACE_POS,
   BRIDGES,
   BLACKSMITH_POS,
@@ -17,10 +19,13 @@ import {
   getTerrainHeight,
 } from './world/OpenWorld.js';
 import { TraversalSystem } from './world/TraversalSystem.js';
+import { MountSystem, MOUNT_CATALOG } from './world/MountSystem.js';
 import { Fighter } from './entities/Fighter.js';
 import { RoamingEnemy, ROAMING_SPAWNS } from './entities/RoamingEnemy.js';
+import { VillageNPC, VILLAGE_NPC_ROSTER } from './entities/VillageNPC.js';
 import { BOSS_ROSTER, REGIONAL_BOSS_IDS } from './combat/BossRoster.js';
 import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
+import { PILL_CATALOG } from './progression/PillCatalog.js';
 import { ProgressionSystem } from './progression/ProgressionSystem.js';
 import { SaveManager } from './progression/SaveManager.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
@@ -38,6 +43,7 @@ import { BlacksmithUI } from './ui/BlacksmithUI.js';
 import { SkillTreeUI } from './ui/SkillTreeUI.js';
 import { WorldMapUI } from './ui/WorldMapUI.js';
 import { DojoLobbyUI } from './ui/DojoLobbyUI.js';
+import { NPCInteractionUI } from './ui/NPCInteractionUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -87,7 +93,11 @@ const playerSpawn = new THREE.Vector3(
 );
 const player = new Fighter({ role: 'player', position: playerSpawn });
 player.facingYaw = SPAWN_TERRACE_POS.yaw;
+player.pillBuffs = { cuiti: 0, xuesha: 0, qingfeng: 0 };
 scene.add(player.root);
+
+// M18: Wayfarer Shrine Apothecary Chest position (opposite the Shrine Blacksmith)
+const SHRINE_APOTHECARY_POS = { x: -5.4, z: 29.0 };
 
 // Persistent World Boss Slain State
 function loadSlainSet() {
@@ -138,12 +148,41 @@ let dojoOpponentKind = 'boss';
 let dojoRoamingEnemy = null;
 let dojoArenaCenter = { x: WORLD_LANDMARKS.shrine.x, z: WORLD_LANDMARKS.shrine.z };
 
-// Spawn 10 Roaming Open-World Ink Enemies along roads, bridges & mountain trails
+// Spawn 58 Roaming Open-World Enemies across all 50 unique M17 archetypes
 const roamingEnemies = ROAMING_SPAWNS.map((def) => {
   const e = new RoamingEnemy(def);
   scene.add(e.root);
   return e;
 });
+
+// M18: Spawn 30 Unique Murim Village NPCs across Blossom-Creek Market Town & Cloud-Mist Ridge Outpost
+const villageNpcs = VILLAGE_NPC_ROSTER.map((def) => {
+  const npc = new VillageNPC(def);
+  scene.add(npc.root);
+  return npc;
+});
+
+function setVillageNpcsVisible(visible) {
+  for (let i = 0; i < villageNpcs.length; i++) {
+    villageNpcs[i].root.visible = visible;
+  }
+}
+
+function getNearestVillageNpc(maxDist = 3.2) {
+  if (isSparringDojo) return null;
+  let best = null;
+  let bestD = maxDist;
+  for (let i = 0; i < villageNpcs.length; i++) {
+    const npc = villageNpcs[i];
+    if (!npc.root.visible) continue;
+    const d = Math.hypot(player.position.x - npc.position.x, player.position.z - npc.position.z);
+    if (d < bestD) {
+      bestD = d;
+      best = npc;
+    }
+  }
+  return best;
+}
 
 function setRoamingVisible(visible) {
   roamingEnemies.forEach((e) => {
@@ -213,6 +252,7 @@ try {
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
+const mountSystem = new MountSystem({ scene, impactVfx, audio });
 const lockOnReticle = new LockOnReticle(scene);
 const saveManager = new SaveManager();
 const inventory = new Inventory();
@@ -318,10 +358,11 @@ function updateControlHints(mode) {
       '<span>RMB</span> Deflect &middot; ' +
       '<span>Space</span> Roll / Sprint / Wall-Jump &middot; ' +
       '<span>V</span> Leap / Climb &middot; ' +
-      '<span>C</span> Blink &middot; ' +
-      '<span>Shift</span> Fast Swim &middot; ' +
+      '<span>B</span> Blink &middot; ' +
+      '<span>G</span> Mount &middot; ' +
+      '<span>Z / C</span> Pill &middot; ' +
       '<span>0</span> Barehanded &middot; ' +
-      '<span>Q / Wheel</span> Switch &middot; ' +
+      '<span>Q</span> Switch &middot; ' +
       '<span>R</span> Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
@@ -404,6 +445,7 @@ function ascendNewGamePlus() {
   if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
   traversal.reset(player);
+  mountSystem.reset(player);
   player.position.set(
     SPAWN_TERRACE_POS.x,
     getTerrainHeight(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z),
@@ -527,6 +569,7 @@ const worldMapUI = new WorldMapUI({
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
+      !npcUI.isOpen &&
       !combat.duelEnded
     ) {
       input.lockPointer();
@@ -534,6 +577,218 @@ const worldMapUI = new WorldMapUI({
     updatePointerLockPill();
   },
 });
+
+const npcUI = new NPCInteractionUI({
+  inventory,
+  progression,
+  onOpenBlacksmith: () => {
+    blacksmithUI.open();
+    input.unlockPointer();
+    updatePointerLockPill();
+  },
+  onRestInn: (npc) => {
+    player.hp = player.maxHp;
+    player.posture = player.maxPosture;
+    inventory.refillGourd();
+    hud.updateGourd(inventory);
+    audio.playGourdSip();
+    impactVfx.spawnHealSwirl(player.position);
+    hud.showCallout(`${npc.name} · RESTED & GOURD REFILLED`, 'gold');
+    autoSave();
+  },
+  onBuyPill: (pillId) => {
+    if (!inventory.buyPill(pillId)) return false;
+    const def = PILL_CATALOG[pillId];
+    audio.playDeflect();
+    hud.updatePill(inventory, player.pillBuffs);
+    showToast(`ACQUIRED ${def ? def.name : 'PILL'}`);
+    autoSave();
+    return true;
+  },
+  onBuyExtra: (good) => {
+    if (!inventory.buyMerchantExtra(good)) return false;
+    audio.playDeflect();
+    showToast(`ACQUIRED ${good.name}`);
+    autoSave();
+    return true;
+  },
+  onBuyMount: (mountId) => {
+    if (!inventory.buyMount(mountId)) return false;
+    const m = MOUNT_CATALOG[mountId];
+    audio.playPerfectDodge();
+    hud.updateMount(mountSystem, inventory);
+    hud.showBanner('MOUNT ACQUIRED', `${m.name} · PRESS [G] TO SUMMON`, 3.0);
+    autoSave();
+    return true;
+  },
+  onSelectMount: (mountId) => {
+    if (!inventory.selectMount(mountId)) return false;
+    audio.playWeaponSwitch();
+    hud.updateMount(mountSystem, inventory);
+    autoSave();
+    return true;
+  },
+  onAcceptBounty: (bountyDef) => {
+    inventory.acceptBounty(bountyDef);
+    audio.playWeaponSwitch();
+    hud.showCallout(`BOUNTY ACCEPTED · ${bountyDef.title}`, 'gold');
+    autoSave();
+  },
+  onClaimBounty: () => {
+    const reward = inventory.claimActiveBounty();
+    if (!reward) return;
+    progression.addXp(reward.xp);
+    audio.playPerfectDodge();
+    triggerQiAbsorption(player.position, 16, 0xf5cf64);
+    hud.showBanner(
+      'BOUNTY COMPLETED',
+      `+${reward.ink} INK · +${reward.stones} STONES · +${reward.xp} XP`,
+      3.2
+    );
+    autoSave();
+  },
+  onClose: () => {
+    input.clearBuffers();
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
+      !combat.duelEnded
+    ) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
+
+function handleCyclePill() {
+  if (
+    appMode !== 'playing' ||
+    pauseMenu.isPaused ||
+    blacksmithUI.isOpen ||
+    skillTreeUI.isOpen ||
+    worldMapUI.isOpen ||
+    npcUI.isOpen ||
+    combat.duelEnded
+  ) {
+    return;
+  }
+  const nextId = inventory.cycleActivePill();
+  const def = PILL_CATALOG[nextId];
+  audio.playWeaponSwitch();
+  hud.updatePill(inventory, player.pillBuffs);
+  if (def) {
+    hud.showCallout(`PILL: ${def.shortName} (×${inventory.getPillCount(nextId)})`, 'gold');
+  }
+}
+
+function handleConsumePill() {
+  if (
+    appMode !== 'playing' ||
+    pauseMenu.isPaused ||
+    blacksmithUI.isOpen ||
+    skillTreeUI.isOpen ||
+    worldMapUI.isOpen ||
+    npcUI.isOpen ||
+    combat.duelEnded ||
+    player.isDead
+  ) {
+    return;
+  }
+  const activeId = inventory.state.activePillId || 'juqiDan';
+  const def = inventory.consumeActivePill();
+  if (!def) {
+    const curDef = PILL_CATALOG[activeId];
+    hud.showCallout(`${curDef ? curDef.shortName : 'PILL'} EMPTY · VISIT ALCHEMIST`, 'crimson');
+    return;
+  }
+
+  audio.playGourdSip();
+  audio.playQiAbsorb();
+  impactVfx.spawnHealSwirl(player.position);
+  if (player.triggerQiPulse) {
+    player.triggerQiPulse(1.0, parseInt(def.color.replace('#', '0x'), 16));
+  }
+
+  if (def.id === 'juqiDan') {
+    const hpAdd = Math.round(player.maxHp * 0.45);
+    const posAdd = Math.round(player.maxPosture * 0.6);
+    player.hp = Math.min(player.maxHp, player.hp + hpAdd);
+    player.posture = Math.min(player.maxPosture, player.posture + posAdd);
+    hud.showCallout(`JUQI DAN · +${hpAdd} HP · +${posAdd} SHA-CHI`, 'gold');
+  } else if (def.id === 'cuitiDan') {
+    player.pillBuffs.cuiti = def.duration || 35;
+    hud.showCallout('CUI-TI DAN · IRON BODY +30% DEF (35S)', 'gold');
+  } else if (def.id === 'xueshaDan') {
+    player.pillBuffs.xuesha = def.duration || 30;
+    hud.showCallout('XUE-SHA DAN · CRIMSON FURY +35% ATK (30S)', 'crimson');
+  } else if (def.id === 'qingfengDan') {
+    player.pillBuffs.qingfeng = def.duration || 40;
+    player._recalculateDerivedStats(false);
+    hud.showCallout('QINGFENG DAN · GALE QINGGONG +30% SPD (40S)', 'blue');
+  } else if (def.id === 'jiutianSui') {
+    progression.state.attributePoints += 1;
+    player.applyTalismanModifiers(inventory);
+    player.hp = Math.min(player.maxHp, player.hp + 25);
+    hud.updateProgression(progression);
+    hud.showBanner(
+      'NINE-HEAVENS MARROW BREAKTHROUGH',
+      '+1 PERMANENT ATTRIBUTE POINT · +25 MAX HP',
+      3.4
+    );
+  }
+
+  hud.updatePill(inventory, player.pillBuffs);
+  autoSave();
+}
+
+function handleToggleMount() {
+  if (
+    appMode !== 'playing' ||
+    pauseMenu.isPaused ||
+    blacksmithUI.isOpen ||
+    skillTreeUI.isOpen ||
+    worldMapUI.isOpen ||
+    npcUI.isOpen ||
+    combat.duelEnded ||
+    player.isDead
+  ) {
+    return;
+  }
+  if (isSparringDojo) {
+    hud.showCallout('MOUNTS DISABLED IN SPARRING DOJO', 'neutral');
+    return;
+  }
+  if (mountSystem.isMounted) {
+    mountSystem.dismount(player);
+    hud.updateMount(mountSystem, inventory);
+    hud.showCallout('MOUNT DISMISSED', 'neutral');
+    return;
+  }
+  if (traversal.isClimbing) {
+    hud.showCallout('CANNOT SUMMON MOUNT WHILE CLIMBING', 'crimson');
+    return;
+  }
+  const activeId = inventory.state.activeMountId;
+  if (!activeId || !MOUNT_CATALOG[activeId]) {
+    hud.showCallout('VISIT A VILLAGE STABLEMASTER TO ACQUIRE A MOUNT', 'gold');
+    return;
+  }
+  const cfg = MOUNT_CATALOG[activeId];
+  if (traversal.isSwimming && !cfg.waterSkim) {
+    hud.showCallout(`${cfg.shortName} REQUIRES DRY LAND`, 'crimson');
+    return;
+  }
+  if (traversal.isSwimming) {
+    traversal.reset(player);
+  }
+  if (mountSystem.summon(activeId, player)) {
+    hud.updateMount(mountSystem, inventory);
+    hud.showCallout(`MOUNTED · ${cfg.name}`, 'gold');
+  }
+}
 
 const wmNgPlusBtn = document.getElementById('wm-ngplus-btn');
 if (wmNgPlusBtn) {
@@ -560,6 +815,7 @@ function updatePointerLockPill() {
     !blacksmithUI.isOpen &&
     !skillTreeUI.isOpen &&
     !worldMapUI.isOpen &&
+    !npcUI.isOpen &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
@@ -623,6 +879,7 @@ function stageDojoPreview(cfg) {
   combat.isPassiveDummy = true;
   lockedRoamingEnemy = null;
   setRoamingVisible(false);
+  setVillageNpcsVisible(false);
   clearDojoRoamingEnemy();
   inventory.refillGourd();
   hud.updateGourd(inventory);
@@ -692,6 +949,8 @@ function openDojoLobby() {
   blacksmithUI.close();
   skillTreeUI.close();
   worldMapUI.close();
+  npcUI.close();
+  mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
   hud.setVisible(false);
@@ -849,6 +1108,8 @@ function loadActiveSaveSlot() {
   updateWeaponVisuals(inventory.getActiveWeaponId());
   hud.updateProgression(progression);
   hud.updateGourd(inventory);
+  hud.updatePill(inventory, player.pillBuffs);
+  hud.updateMount(mountSystem, inventory);
   saveHydrated = true;
 }
 
@@ -889,7 +1150,10 @@ const titleScreen = new TitleScreen({
     dojoLobby.hideTutorialHud();
     pauseMenu.setDojoModeVisible(false);
     setRoamingVisible(true);
+    setVillageNpcsVisible(true);
     hud.updateGourd(inventory);
+    hud.updatePill(inventory, player.pillBuffs);
+    hud.updateMount(mountSystem, inventory);
     if (dojoSelector) dojoSelector.classList.add('hidden');
     appMode = 'intro';
     hud.setVisible(false);
@@ -1089,6 +1353,7 @@ function toggleMute() {
 function toggleArmory() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
   if (skillTreeUI.isOpen) skillTreeUI.close();
+  if (npcUI.isOpen) npcUI.close();
   const nowOpen = blacksmithUI.toggle();
   if (nowOpen) input.unlockPointer();
   else input.lockPointer();
@@ -1098,6 +1363,7 @@ function toggleArmory() {
 function toggleSkillTree() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
   if (blacksmithUI.isOpen) blacksmithUI.close();
+  if (npcUI.isOpen) npcUI.close();
   const nowOpen = skillTreeUI.toggle();
   if (nowOpen) input.unlockPointer();
   else input.lockPointer();
@@ -1108,6 +1374,11 @@ function toggleWorldMap() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
   if (blacksmithUI.isOpen) blacksmithUI.close();
   if (skillTreeUI.isOpen) skillTreeUI.close();
+  if (npcUI.isOpen) npcUI.close();
+  if (npcUI.isOpen) {
+    npcUI.close();
+    return;
+  }
   if (worldMapUI.isOpen) {
     worldMapUI.close();
   } else {
@@ -1136,6 +1407,10 @@ function togglePause() {
   }
   if (appMode === 'dojoLobby') {
     returnToTitle();
+    return;
+  }
+  if (npcUI.isOpen) {
+    npcUI.close();
     return;
   }
   if (worldMapUI.isOpen) {
@@ -1251,6 +1526,28 @@ function handleInteract() {
     return;
   }
 
+  // 2.5. Talk to nearest Murim Village NPC (30 unique NPCs across Blossom-Creek & Cloud-Mist Outpost)
+  const nearNpc = getNearestVillageNpc(3.4);
+  if (nearNpc) {
+    if (mountSystem.isMounted) mountSystem.dismount(player);
+    input.unlockPointer();
+    npcUI.open(nearNpc.def);
+    updatePointerLockPill();
+    return;
+  }
+
+  // 2.8. Wayfarer Shrine Apothecary Chest (Quick Pill Shop right beside the Shrine!)
+  const distShrineApoth = Math.hypot(
+    player.position.x - SHRINE_APOTHECARY_POS.x,
+    player.position.z - SHRINE_APOTHECARY_POS.z
+  );
+  if (distShrineApoth < 3.4) {
+    input.unlockPointer();
+    npcUI.openShrineAlchemist();
+    updatePointerLockPill();
+    return;
+  }
+
   // 3. Talk to Wandering Ink Blacksmith beside Wayfarer Shrine
   const distSmith = Math.hypot(
     player.position.x - BLACKSMITH_POS.x,
@@ -1357,6 +1654,7 @@ function resetFight() {
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
   setRoamingVisible(true);
+  setVillageNpcsVisible(true);
   if (engagedBoss && !engagedBoss.isDead) {
     engagedBoss.reset();
     engagedBoss.position.y = getTerrainHeight(engagedBoss.position.x, engagedBoss.position.z);
@@ -1394,6 +1692,8 @@ function returnToTitle() {
   blacksmithUI.close();
   skillTreeUI.close();
   worldMapUI.close();
+  npcUI.close();
+  mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
   isSparringDojo = false;
@@ -1409,6 +1709,7 @@ function returnToTitle() {
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
   setRoamingVisible(true);
+  setVillageNpcsVisible(true);
   engagedBoss = null;
   combat.reset();
   world.reset();
@@ -1441,6 +1742,9 @@ const input = new InputManager({
   onToggleArmory: toggleArmory,
   onToggleSkillTree: toggleSkillTree,
   onToggleWorldMap: toggleWorldMap,
+  onCyclePill: handleCyclePill,
+  onUsePill: handleConsumePill,
+  onToggleMount: handleToggleMount,
   onUseGourd: () => {
     if (
       appMode === 'playing' &&
@@ -1562,6 +1866,8 @@ function getFootstepSurface(pos) {
     WORLD_LANDMARKS.lotusPavilion,
     WORLD_LANDMARKS.dragonCataract,
     WORLD_LANDMARKS.demonAltar,
+    WORLD_LANDMARKS.blossomTown,
+    WORLD_LANDMARKS.cloudMistOutpost,
   ];
   for (let i = 0; i < stoneLandmarks.length; i++) {
     const lm = stoneLandmarks[i];
@@ -1586,6 +1892,16 @@ function handleRoamingEnemyKilled(slainEnemy) {
   progression.addXp(xpGained);
   triggerQiAbsorption(slainEnemy.position, 14, 0x52e8a8);
   hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
+  if (slainEnemy.cfg && slainEnemy.cfg.family) {
+    const bProg = inventory.incrementBountyProgress(slainEnemy.cfg.family);
+    if (bProg) {
+      if (bProg.progress >= bProg.targetCount) {
+        showToast(`BOUNTY COMPLETE · RETURN TO A VILLAGE NPC TO CLAIM`);
+      } else {
+        showToast(`BOUNTY ${bProg.title}: ${bProg.progress}/${bProg.targetCount}`);
+      }
+    }
+  }
   autoSave();
 }
 
@@ -1673,7 +1989,7 @@ function fixedUpdate(dt) {
     return;
   }
 
-  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen || worldMapUI.isOpen) return;
+  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen || worldMapUI.isOpen || npcUI.isOpen) return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -1715,9 +2031,14 @@ function fixedUpdate(dt) {
     }
   }
 
-  // Contextual [E] Interact Prompt (Execution > Chest > Blacksmith > Shrine)
+  // Contextual [E] Interact Prompt (Execution > Chest > Village NPC > Shrine Apothecary > Blacksmith > Altar > Shrine)
   if (interactPrompt) {
     const nearChest = world.getNearestClosedChest(player.position, 3.2);
+    const nearNpc = getNearestVillageNpc(3.4);
+    const distShrineApoth = Math.hypot(
+      player.position.x - SHRINE_APOTHECARY_POS.x,
+      player.position.z - SHRINE_APOTHECARY_POS.z
+    );
     const distSmith = Math.hypot(
       player.position.x - BLACKSMITH_POS.x,
       player.position.z - BLACKSMITH_POS.z
@@ -1737,6 +2058,12 @@ function fixedUpdate(dt) {
       interactPrompt.classList.remove('hidden');
     } else if (nearChest && !combat.duelEnded) {
       interactPrompt.textContent = `[E] OPEN CHEST · ${nearChest.def.name.toUpperCase()}`;
+      interactPrompt.classList.remove('hidden');
+    } else if (nearNpc && !combat.duelEnded) {
+      interactPrompt.textContent = `[E] TALK TO ${nearNpc.name} (${nearNpc.title.toUpperCase()})`;
+      interactPrompt.classList.remove('hidden');
+    } else if (distShrineApoth < 3.4 && !combat.duelEnded) {
+      interactPrompt.textContent = '[E] WAYFARER APOTHECARY · MURIM ENHANCEMENT PILLS';
       interactPrompt.classList.remove('hidden');
     } else if (distSmith < 3.4 && !combat.duelEnded) {
       interactPrompt.textContent = '[E] INK BLACKSMITH & ARMORY (OR PRESS I)';
@@ -1802,28 +2129,104 @@ function fixedUpdate(dt) {
   }
   combat.updateSoftTargetPreview(combatTargets, moveWorldDir, forward);
 
+  // M18: Tick Enhancement Pill Buff Timers & Update 30 Village NPCs
+  if (player.pillBuffs) {
+    const hadQing = player.pillBuffs.qingfeng > 0;
+    let buffActive = false;
+    if (player.pillBuffs.cuiti > 0) {
+      player.pillBuffs.cuiti = Math.max(0, player.pillBuffs.cuiti - simDt);
+      buffActive = true;
+    }
+    if (player.pillBuffs.xuesha > 0) {
+      player.pillBuffs.xuesha = Math.max(0, player.pillBuffs.xuesha - simDt);
+      buffActive = true;
+    }
+    if (player.pillBuffs.qingfeng > 0) {
+      player.pillBuffs.qingfeng = Math.max(0, player.pillBuffs.qingfeng - simDt);
+      buffActive = true;
+    }
+    if (hadQing && player.pillBuffs.qingfeng <= 0) {
+      player._recalculateDerivedStats(false);
+    }
+    if (buffActive || hadQing) {
+      hud.updatePill(inventory, player.pillBuffs);
+    }
+  }
+  if (!isSparringDojo) {
+    for (let i = 0; i < villageNpcs.length; i++) {
+      villageNpcs[i].update(simDt, player.position);
+    }
+  }
+
+  // M18: Mounted Cavalry Mode & Dismount Leap Strike (decoupled from Fighter.js!)
+  let handledByMount = false;
+  if (mountSystem.isMounted && !combat.duelEnded) {
+    if (input.consumeLightAttack() || input.consumeHeavyAttack() || input.consumeKick()) {
+      mountSystem.triggerDismountStrike(
+        player,
+        isSparringDojo ? [] : roamingEnemies,
+        engagedBoss,
+        (target, dmg, isRoaming, killed) => {
+          hud.spawnFloatingDamage(
+            dmg,
+            target.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+            lockOnCamera.camera,
+            'heavy'
+          );
+          if (isRoaming && killed) handleRoamingEnemyKilled(target);
+        }
+      );
+      hud.updateMount(mountSystem, inventory);
+      hud.showCallout('MOUNTED CAVALRY STRIKE', 'gold');
+    } else {
+      handledByMount = true;
+      input.consumeDodge();
+      input.consumeBlink();
+      const pillSpd = player.pillBuffs && player.pillBuffs.qingfeng > 0 ? 1.3 : 1.0;
+      mountSystem.update(simDt, {
+        player,
+        input,
+        moveWorldDir,
+        pillSpeedMult: pillSpd,
+        roamingEnemies: isSparringDojo ? [] : roamingEnemies,
+        onTrampleHit: (e, dmg, killed) => {
+          hud.spawnFloatingDamage(
+            dmg,
+            e.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+            lockOnCamera.camera,
+            'heavy'
+          );
+          if (killed) handleRoamingEnemyKilled(e);
+        },
+      });
+    }
+  }
+
   // M15: Cliff Climbing, Ledge Mantling & Deep River/Lake Swimming Traversal Pass
-  const wantsJump = !combat.duelEnded && input.jumpBuffer > 0;
+  const wantsJump = !combat.duelEnded && !handledByMount && input.jumpBuffer > 0;
   const wantsWallJump =
     !combat.duelEnded &&
+    !handledByMount &&
     traversal.isClimbing &&
     ((input.spaceHeld && input.spaceHoldTime < 0.09) || input.dodgeBuffer > 0);
   const sprintHeldNow =
     !combat.duelEnded &&
+    !handledByMount &&
     (input.isSprinting() || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
-  const trav = combat.duelEnded
-    ? { handledJump: false, handledDodge: false, skipPlayerMove: false }
-    : traversal.update(simDt, {
-        player,
-        moveWorldDir,
-        axes,
-        sprintHeld: sprintHeldNow,
-        jumpPressed: wantsJump,
-        dodgePressed: wantsWallJump,
-        audio,
-        impactVfx,
-        onCallout: (text, tone) => hud.showCallout(text, tone),
-      });
+  const trav =
+    combat.duelEnded || handledByMount
+      ? { handledJump: false, handledDodge: false, skipPlayerMove: handledByMount }
+      : traversal.update(simDt, {
+          player,
+          moveWorldDir,
+          axes,
+          sprintHeld: sprintHeldNow,
+          jumpPressed: wantsJump,
+          dodgePressed: wantsWallJump,
+          audio,
+          impactVfx,
+          onCallout: (text, tone) => hud.showCallout(text, tone),
+        });
 
   if (trav.handledJump) input.consumeJump();
   if (trav.handledDodge) {
@@ -1897,13 +2300,15 @@ function fixedUpdate(dt) {
         : null;
 
   const savedTravPosY = player.position.y;
-  player.update(simDt, {
-    moveWorldDir: combat.duelEnded || trav.skipPlayerMove ? null : moveWorldDir,
-    sprint: !combat.duelEnded && !trav.skipPlayerMove && input.isSprinting(),
-    lockTarget: activeLockPos,
-  });
-  if (traversal.isActive) {
-    player.position.y = savedTravPosY;
+  if (!handledByMount) {
+    player.update(simDt, {
+      moveWorldDir: combat.duelEnded || trav.skipPlayerMove ? null : moveWorldDir,
+      sprint: !combat.duelEnded && !trav.skipPlayerMove && input.isSprinting(),
+      lockTarget: activeLockPos,
+    });
+    if (traversal.isActive) {
+      player.position.y = savedTravPosY;
+    }
   }
 
   // Cloud-Vault Landing & Aerial Plunge Radial Shockwave
@@ -2016,7 +2421,7 @@ function fixedUpdate(dt) {
   };
   combat.updateAttacks(simDt, activeRoamers, isSparringDojo ? onDojoRoamerSlain : handleRoamingEnemyKilled);
 
-  // Update & fight Roaming Enemies (32 in Open World OR selected Roaming Archetype in Sparring Dojo!)
+  // Update & fight Roaming Enemies (58 spawns across 50 unique M17 archetypes; Villages remain 100% safe zones!)
   if (!combat.duelEnded) {
     if (!isSparringDojo) {
       for (let i = 0; i < roamingEnemies.length; i++) {
@@ -2068,18 +2473,20 @@ function fixedUpdate(dt) {
     }
   }
 
-  resolveWorldCollision(player.position, player.radius, {
-    allowWater: true,
-    skipGroundSnap: traversal.isActive,
-  });
-  if (!traversal.isActive && player.root) {
-    player.root.position.set(
-      player.position.x,
-      player.position.y + (player.airHeight || 0),
-      player.position.z
-    );
+  if (!handledByMount) {
+    resolveWorldCollision(player.position, player.radius, {
+      allowWater: true,
+      skipGroundSnap: traversal.isActive,
+    });
+    if (!traversal.isActive && player.root) {
+      player.root.position.set(
+        player.position.x,
+        player.position.y + (player.airHeight || 0),
+        player.position.z
+      );
+    }
+    traversal.applyPoseOverride(player);
   }
-  traversal.applyPoseOverride(player);
 
   // Player Sword & Kick Wind-Arc Trails + Flung Ink Droplets
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
@@ -2212,7 +2619,9 @@ function fixedUpdate(dt) {
     player,
     boss: activeBoss,
     stats: combat.stats,
-    traversalStatus: traversal.getStatusLabel(),
+    traversalStatus: mountSystem.isMounted
+      ? `MOUNTED · ${MOUNT_CATALOG[mountSystem.activeMountId]?.shortName || 'STEED'}`
+      : traversal.getStatusLabel(),
   });
   minimap.update(
     player.position,

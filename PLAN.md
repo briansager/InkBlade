@@ -122,9 +122,15 @@
 
 ## Upcoming Milestones (Queued)
 
-### M18: Murim Villages, 30 Interactive NPCs, Alchemy Pill Shops & Mounts (Planned)
-- Construct bustling Sumi-e **Murim villages & roadside tea-houses** populated by **30 named interactive NPCs** with rumors, side commissions, and sect lore.
-- Add **Alchemy Pill Shops** (vitality/Qi/breakthrough elixirs) and rideable **Wuxia Mounts** (ink-mane steeds & spirit beasts) for high-speed traversal across the open world.
+### M18: Murim Villages, 30 Interactive NPCs, Alchemy Pill Shops & Mounts ✅ Complete
+- **Two Living Murim Safe-Zone Villages (`OpenWorld.js`, `Minimap.js`, `WorldMapUI.js`, `FlowMediaManager.js`)**: Constructed flat, obstacle-free safe settlements with solid building/stall colliders, Fast Travel icons, and village soundtrack routing (`scenic-7.mp3` fallback) — **Blossom-Creek Market Town** `(46, 78)` (teahouse, arched market stalls, stone well, forge, apothecary, stables) and **Cloud-Mist Ridge Outpost** `(-78, -54)` (stone-walled mountain inn, martial-arts practice yard, scroll pavilion, highland stables).
+- **30 Unique NPC Models & Washi Service Cards (`VillageNPC.js`, `NPCInteractionUI.js`, `main.js`)**: Populated both villages with 30 distinct colorful Murim NPCs (Village Elders, Master Blacksmiths, Alchemists, Stablemasters, Inn/Teahouse Keepers, Merchants, Scholars, Guards, Herbalists & Townsfolk) with idle breathing, head tracking, regional lore/rumors, repeatable **Villager Bounties**, and direct Blacksmith/Alchemist/Stable/Inn services via `[E]`.
+- **Alchemist Shop & 5 Classic Murim Enhancement Pills (`PillCatalog.js`, `Inventory.js`, `CombatSystem.js`, `TraversalSystem.js`, `HUD.js`)**: Cycle pills with `[Z]` and consume with `[C]` — **Qi-Gathering Pill (*Juqi Dan*)**, **Body-Tempering Pill (*Cui-Ti Dan*)**, **Crimson Fury Pill (*Xue-Sha Dan*)**, **Gale-Step Qinggong Pill (*Qingfeng Dan*)**, and rare permanent **Nine-Heavens Marrow Elixir (*Jiu-Tian Sui*)** — with live HUD pouch count & buff timer chips beside the Healing Gourd.
+- **Rideable Mounts & Stablemaster System (`MountSystem.js`, `Inventory.js`, `HUD.js`, `main.js`)**: Added 4 purchasable articulated Murim mounts — **Ferghana Ink-Steed**, **Crimson-Mane Battle Charger** (gallop trample), **Jade-Antler Spirit Stag** (water-skimming trot & high leap), and **Obsidian Cloud-Qilin** (double-jump air-dash) — summoned/dismissed via `[G]` / Gamepad `D-Pad Down` with **Mounted Cavalry Slash / Dismount Leap Strike** on attack.
+
+---
+
+## Upcoming Milestones (Queued)
 
 ### M19: Three Great Sect Castles — Orthodox, Unorthodox & Heavenly Demon (Planned)
 - Build three monumental faction strongholds — **Orthodox Sword Citadel**, **Unorthodox Crimson Fortress**, and **Heavenly Demon Obsidian Palace** — each garrisoned by **100 sect disciples**, elite hall masters, and a supreme **Sect Leader** raid encounter.

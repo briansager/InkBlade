@@ -2716,6 +2716,9 @@ export class CombatSystem {
       if (this._hasTalisman('skySwordPendant')) {
         speedMult *= 1.18;
       }
+      if (attacker.pillBuffs && attacker.pillBuffs.xuesha > 0) {
+        speedMult *= 1.15;
+      }
     }
     atk.timer += dt * speedMult;
 
@@ -3109,6 +3112,10 @@ export class CombatSystem {
       ) {
         skillDmgMult *= 1.25;
       }
+      // M18: Crimson Fury Pill (Xue-Sha Dan) +35% attack & kick damage
+      if (attacker.pillBuffs && attacker.pillBuffs.xuesha > 0) {
+        skillDmgMult *= 1.35;
+      }
     }
 
     const bossNgDmgMult = attacker.role === 'boss' ? attacker.ngDamageMult || 1.0 : 1.0;
@@ -3116,9 +3123,12 @@ export class CombatSystem {
       defender.role === 'player' && defender.armorModifiers && defender.armorModifiers.poiseBonus
         ? Math.max(0.75, 1 - defender.armorModifiers.poiseBonus * 0.5)
         : 1.0;
+    const cuitiPillMit =
+      defender.role === 'player' && defender.pillBuffs && defender.pillBuffs.cuiti > 0 ? 0.7 : 1.0;
     const defenderMit =
       (defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0) *
-      armorPoiseMit;
+      armorPoiseMit *
+      cuitiPillMit;
     const rawDmg = atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * bossNgDmgMult * defenderMit;
     const finalHpDmg = Number.isFinite(rawDmg) ? Math.max(1, Math.round(rawDmg)) : Math.max(1, Math.round(atk.hpDamage || 10));
     if (!Number.isFinite(defender.hp)) defender.hp = defender.maxHp;
@@ -3188,8 +3198,14 @@ export class CombatSystem {
         defender.attack &&
         defender.attack.hasHyperArmor &&
         !atk.flashType;
+      const cuitiPoise =
+        defender.role === 'player' &&
+        defender.pillBuffs &&
+        defender.pillBuffs.cuiti > 0 &&
+        atk.flashType !== 'red';
       const playerHasPoise =
         greatswordPoise ||
+        cuitiPoise ||
         (defender.role === 'player' &&
           this._hasSkill('iron_resilience') &&
           defender.attack &&
@@ -3345,6 +3361,9 @@ export class CombatSystem {
             ) {
               talismanMult *= 1.2;
             }
+            if (p.pillBuffs && p.pillBuffs.xuesha > 0) {
+              talismanMult *= 1.35;
+            }
             let dmg = Math.max(1, Math.round((pAtk.hpDamage || 14) * safeDmgMult * talismanMult));
             let didPhantomCrit = false;
             if (p.phantomCritTimer > 0) {
@@ -3476,11 +3495,14 @@ export class CombatSystem {
 
             // Direct hit on player
             const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
-            const dmg = Math.round(eAtk.damage * (e.ngDamageMult || 1.0) * stoneMit);
+            const cuitiMit = p.pillBuffs && p.pillBuffs.cuiti > 0 ? 0.7 : 1.0;
+            const dmg = Math.round(eAtk.damage * (e.ngDamageMult || 1.0) * stoneMit * cuitiMit);
             p.hp = Math.max(0, p.hp - dmg);
-            p.posture = Math.max(0, p.posture - Math.round(eAtk.postureDamage * 0.65 * stoneMit));
+            p.posture = Math.max(0, p.posture - Math.round(eAtk.postureDamage * 0.65 * stoneMit * cuitiMit));
             p.hitFlashTimer = 0.14;
-            p.hitstunTimer = 0.16;
+            if (!(p.pillBuffs && p.pillBuffs.cuiti > 0 && eAtk.flashType !== 'red')) {
+              p.hitstunTimer = 0.16;
+            }
             p.healTimer = 0;
             p.velocity.addScaledVector(strikeDir, 3.4);
             this.impactVfx.spawnInkHit(hitPos, strikeDir, eAtk.isHeavy);

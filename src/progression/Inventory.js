@@ -9,6 +9,8 @@ import {
   getArmorPieceId,
   computeArmorModifiers,
 } from './ArmorCatalog.js';
+import { PILL_CATALOG, PILL_IDS } from './PillCatalog.js';
+import { MOUNT_CATALOG } from '../world/MountSystem.js';
 
 const STORAGE_KEY = 'inkblade_inventory_v1';
 
@@ -248,7 +250,42 @@ export class Inventory {
       gourdDew: 0,
       unlockedTalismans: [],
       equippedTalismans: [],
+      // M18: Murim Enhancement Pills, Mounts & Villager Bounties
+      pills: {
+        juqiDan: 2,
+        cuitiDan: 1,
+        xueshaDan: 1,
+        qingfengDan: 1,
+        jiutianSui: 0,
+      },
+      activePillId: 'juqiDan',
+      marrowStockUsed: 0,
+      marrowBonusHp: 0,
+      unlockedMounts: [],
+      activeMountId: null,
+      activeBounty: null,
+      completedBounties: 0,
     };
+  }
+
+  _sanitizePills(raw) {
+    const out = { juqiDan: 0, cuitiDan: 0, xueshaDan: 0, qingfengDan: 0, jiutianSui: 0 };
+    if (raw && typeof raw === 'object') {
+      PILL_IDS.forEach((id) => {
+        const n = Number(raw[id]);
+        out[id] = Number.isFinite(n) ? Math.max(0, Math.min(PILL_CATALOG[id].maxStack, Math.floor(n))) : 0;
+      });
+    } else {
+      out.juqiDan = 2;
+      out.cuitiDan = 1;
+      out.xueshaDan = 1;
+      out.qingfengDan = 1;
+    }
+    return out;
+  }
+
+  _sanitizeMounts(list) {
+    return Array.isArray(list) ? [...new Set(list.filter((id) => Boolean(MOUNT_CATALOG[id])))] : [];
   }
 
   _sanitizeArmorUnlocked(list) {
@@ -317,6 +354,17 @@ export class Inventory {
         equippedTalismans: Array.isArray(p.equippedTalismans)
           ? p.equippedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id])).slice(0, MAX_EQUIPPED_TALISMANS)
           : [],
+        pills: this._sanitizePills(p.pills),
+        activePillId: PILL_CATALOG[p.activePillId] ? p.activePillId : 'juqiDan',
+        marrowStockUsed: Math.max(0, Number(p.marrowStockUsed) || 0),
+        marrowBonusHp: Math.max(0, Number(p.marrowBonusHp) || 0),
+        unlockedMounts: this._sanitizeMounts(p.unlockedMounts),
+        activeMountId:
+          MOUNT_CATALOG[p.activeMountId] && this._sanitizeMounts(p.unlockedMounts).includes(p.activeMountId)
+            ? p.activeMountId
+            : this._sanitizeMounts(p.unlockedMounts)[0] || null,
+        activeBounty: p.activeBounty && typeof p.activeBounty === 'object' ? { ...p.activeBounty } : null,
+        completedBounties: Math.max(0, Number(p.completedBounties) || 0),
       };
     } catch {
       return def;
@@ -333,6 +381,9 @@ export class Inventory {
       openedChests: [...this.state.openedChests],
       unlockedTalismans: [...this.state.unlockedTalismans],
       equippedTalismans: [...this.state.equippedTalismans],
+      pills: { ...(this.state.pills || {}) },
+      unlockedMounts: [...(this.state.unlockedMounts || [])],
+      activeBounty: this.state.activeBounty ? { ...this.state.activeBounty } : null,
     };
   }
 
@@ -378,6 +429,17 @@ export class Inventory {
         equippedTalismans: Array.isArray(raw.equippedTalismans)
           ? raw.equippedTalismans.filter((id) => Boolean(TALISMAN_CATALOG[id])).slice(0, MAX_EQUIPPED_TALISMANS)
           : [],
+        pills: this._sanitizePills(raw.pills),
+        activePillId: PILL_CATALOG[raw.activePillId] ? raw.activePillId : 'juqiDan',
+        marrowStockUsed: Math.max(0, Number(raw.marrowStockUsed) || 0),
+        marrowBonusHp: Math.max(0, Number(raw.marrowBonusHp) || 0),
+        unlockedMounts: this._sanitizeMounts(raw.unlockedMounts),
+        activeMountId:
+          MOUNT_CATALOG[raw.activeMountId] && this._sanitizeMounts(raw.unlockedMounts).includes(raw.activeMountId)
+            ? raw.activeMountId
+            : this._sanitizeMounts(raw.unlockedMounts)[0] || null,
+        activeBounty: raw.activeBounty && typeof raw.activeBounty === 'object' ? { ...raw.activeBounty } : null,
+        completedBounties: Math.max(0, Number(raw.completedBounties) || 0),
       };
     }
     this.save();
@@ -585,6 +647,7 @@ export class Inventory {
 
   resetChestsForNgPlus() {
     this.state.openedChests = [];
+    this.state.marrowStockUsed = 0;
     this.save();
   }
 
@@ -704,5 +767,116 @@ export class Inventory {
     const firstDrop = this.unlockTalismanForBoss(bossId);
     this.save();
     return { stones, ink, talisman: firstDrop.talisman, dew: firstDrop.dew };
+  }
+
+  // --- M18: Classic Murim Enhancement Pills, Mounts & Villager Bounties ---
+  cycleActivePill() {
+    const idx = PILL_IDS.indexOf(this.state.activePillId);
+    const nextIdx = (idx + 1) % PILL_IDS.length;
+    this.state.activePillId = PILL_IDS[nextIdx];
+    this.save();
+    return this.state.activePillId;
+  }
+
+  getPillCount(pillId) {
+    return (this.state.pills && this.state.pills[pillId]) || 0;
+  }
+
+  buyPill(pillId) {
+    const def = PILL_CATALOG[pillId];
+    if (!def) return false;
+    const count = this.getPillCount(pillId);
+    if (count >= def.maxStack) return false;
+    if (def.stockPerCycle && (this.state.marrowStockUsed || 0) >= def.stockPerCycle) return false;
+    if (this.state.spiritInk < def.cost) return false;
+
+    this.state.spiritInk -= def.cost;
+    this.state.pills[pillId] = count + 1;
+    if (def.stockPerCycle) {
+      this.state.marrowStockUsed = (this.state.marrowStockUsed || 0) + 1;
+    }
+    this.save();
+    return true;
+  }
+
+  consumeActivePill() {
+    const id = this.state.activePillId || 'juqiDan';
+    const count = this.getPillCount(id);
+    if (count <= 0) return null;
+    this.state.pills[id] = count - 1;
+    if (id === 'jiutianSui') {
+      this.state.marrowBonusHp = (this.state.marrowBonusHp || 0) + 25;
+    }
+    this.save();
+    return PILL_CATALOG[id] || null;
+  }
+
+  buyMerchantExtra(good) {
+    if (!good || this.state.spiritInk < good.cost) return false;
+    this.state.spiritInk -= good.cost;
+    if (good.id === 'buy_forging_stone') this.state.forgingStones += 1;
+    else if (good.id === 'buy_gourd_dew') this.state.gourdDew += 1;
+    this.save();
+    return true;
+  }
+
+  buyMount(mountId) {
+    const def = MOUNT_CATALOG[mountId];
+    if (!def) return false;
+    if ((this.state.unlockedMounts || []).includes(mountId)) return false;
+    if (this.state.spiritInk < def.cost) return false;
+    this.state.spiritInk -= def.cost;
+    this.state.unlockedMounts.push(mountId);
+    this.state.activeMountId = mountId;
+    this.save();
+    return true;
+  }
+
+  selectMount(mountId) {
+    if (!(this.state.unlockedMounts || []).includes(mountId)) return false;
+    this.state.activeMountId = mountId;
+    this.save();
+    return true;
+  }
+
+  acceptBounty(bountyDef) {
+    if (!bountyDef) return;
+    this.state.activeBounty = {
+      id: bountyDef.id,
+      title: bountyDef.title,
+      family: bountyDef.family,
+      targetCount: bountyDef.targetCount,
+      inkReward: bountyDef.inkReward,
+      stoneReward: bountyDef.stoneReward,
+      xpReward: bountyDef.xpReward,
+      progress: 0,
+    };
+    this.save();
+  }
+
+  incrementBountyProgress(mobFamily) {
+    const b = this.state.activeBounty;
+    if (!b || !mobFamily || b.family !== mobFamily) return null;
+    if (b.progress >= b.targetCount) return null;
+    b.progress = Math.min(b.targetCount, (b.progress || 0) + 1);
+    this.save();
+    return b;
+  }
+
+  claimActiveBounty() {
+    const b = this.state.activeBounty;
+    if (!b || (b.progress || 0) < b.targetCount) return null;
+    const reward = {
+      title: b.title,
+      ink: b.inkReward,
+      stones: b.stoneReward,
+      xp: b.xpReward,
+    };
+    this.state.spiritInk += b.inkReward;
+    this.state.forgingStones += b.stoneReward;
+    this.state.completedBounties = (this.state.completedBounties || 0) + 1;
+    this.state.activeBounty = null;
+    this.save();
+    return reward;
   }
 }
