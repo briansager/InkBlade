@@ -180,6 +180,36 @@ export class Inventory {
     }
   }
 
+  exportState() {
+    return {
+      ...this.state,
+      unlockedWeapons: [...this.state.unlockedWeapons],
+      upgradeLevels: { ...this.state.upgradeLevels },
+      openedChests: [...this.state.openedChests],
+    };
+  }
+
+  loadState(raw) {
+    const def = this._defaultState();
+    if (!raw || typeof raw !== 'object') {
+      this.state = def;
+    } else {
+      this.state = {
+        unlockedWeapons: Array.isArray(raw.unlockedWeapons)
+          ? [...raw.unlockedWeapons]
+          : def.unlockedWeapons,
+        primarySlot: WEAPON_CATALOG[raw.primarySlot] ? raw.primarySlot : def.primarySlot,
+        secondarySlot: WEAPON_CATALOG[raw.secondarySlot] ? raw.secondarySlot : def.secondarySlot,
+        activeSlotIndex: raw.activeSlotIndex === 1 ? 1 : 0,
+        upgradeLevels: { ...def.upgradeLevels, ...(raw.upgradeLevels || {}) },
+        forgingStones: typeof raw.forgingStones === 'number' ? raw.forgingStones : def.forgingStones,
+        spiritInk: typeof raw.spiritInk === 'number' ? raw.spiritInk : def.spiritInk,
+        openedChests: Array.isArray(raw.openedChests) ? [...raw.openedChests] : [],
+      };
+    }
+    this.save();
+  }
+
   save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));

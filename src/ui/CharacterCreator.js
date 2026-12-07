@@ -101,6 +101,32 @@ export class CharacterCreator {
     }
   }
 
+  exportConfig() {
+    return { ...this.config };
+  }
+
+  loadConfig(raw, emit = true) {
+    if (!raw || typeof raw !== 'object') {
+      this.config = { ...DEFAULT_CONFIG };
+    } else {
+      this.config = {
+        classId: raw.classId || DEFAULT_CONFIG.classId,
+        headgear: raw.headgear || DEFAULT_CONFIG.headgear,
+        mantle: raw.mantle || DEFAULT_CONFIG.mantle,
+        accent: raw.accent || DEFAULT_CONFIG.accent,
+      };
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.config));
+    } catch {
+      // Ignore storage quota errors
+    }
+    this._syncUI();
+    if (emit && this._onChange) {
+      this._onChange({ ...this.config });
+    }
+  }
+
   open() {
     this.isOpen = true;
     if (this.overlay) {

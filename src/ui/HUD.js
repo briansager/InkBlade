@@ -30,6 +30,9 @@ export class HUD {
     this.playerPostureFill = document.getElementById('player-posture-fill');
     this.playerPostureTrail = document.getElementById('player-posture-trail');
     this.playerStatus = document.getElementById('player-status');
+    this.levelBadgeEl = document.getElementById('player-level-badge');
+    this.xpFillEl = document.getElementById('player-xp-fill');
+    this.cultivateAlertEl = document.getElementById('cultivate-alert');
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponName = document.getElementById('weapon-name');
@@ -115,6 +118,26 @@ export class HUD {
     this.calloutEl.textContent = text;
     this.calloutEl.className = `combat-callout visible ${tone}`;
     this._calloutTimer = 1.2;
+  }
+
+  updateProgression(progression) {
+    if (!progression) return;
+    const st = progression.state;
+    const needed = Math.max(1, progression.getXpNeeded());
+    const pct = Math.max(0, Math.min(100, (st.xp / needed) * 100));
+    if (this.levelBadgeEl) {
+      this.levelBadgeEl.textContent = `LV. ${st.level}`;
+    }
+    if (this.xpFillEl) {
+      this.xpFillEl.style.width = `${pct}%`;
+    }
+    if (this.cultivateAlertEl) {
+      const pts = progression.getUnspentTotal();
+      this.cultivateAlertEl.classList.toggle('hidden', pts <= 0);
+      if (pts > 0) {
+        this.cultivateAlertEl.textContent = `[K] CULTIVATE · ${pts} PT${pts > 1 ? 'S' : ''}`;
+      }
+    }
   }
 
   updateWeapon(weaponType, upgradeLevel = 0) {

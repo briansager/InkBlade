@@ -12,6 +12,7 @@ export class InputManager {
     onToggleLockOn = null,
     onInteract = null,
     onToggleArmory = null,
+    onToggleSkillTree = null,
     onConfirm = null,
     onPointerLockChange = null,
     onCanvasClick = null,
@@ -63,6 +64,7 @@ export class InputManager {
     this.onToggleLockOn = onToggleLockOn;
     this.onInteract = onInteract;
     this.onToggleArmory = onToggleArmory;
+    this.onToggleSkillTree = onToggleSkillTree;
     this.onConfirm = onConfirm;
     this.onPointerLockChange = onPointerLockChange;
     this.onCanvasClick = onCanvasClick;
@@ -169,8 +171,13 @@ export class InputManager {
     }
 
     // F Key: Instant Heavy Attack (Phantom Blade Zero PC binding)
-    if ((code === 'KeyF' || code === 'KeyK') && !event.repeat) {
+    if (code === 'KeyF' && !event.repeat) {
       this.heavyBuffer = 0.24;
+    }
+
+    // K Key: Cultivation / Skill Tree overlay
+    if (code === 'KeyK' && !event.repeat && this.onToggleSkillTree) {
+      this.onToggleSkillTree();
     }
 
     // Secondary keyboard Light Attack fallback

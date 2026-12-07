@@ -227,6 +227,18 @@ export class Fighter {
     // Combat stats (HP & Sha-Chi Posture)
     this.classId = 'shadowRonin';
     this.classModifiers = { ...CHARACTER_CLASSES.shadowRonin };
+    this.progModifiers = {
+      bonusHp: 0,
+      bonusPosture: 0,
+      bonusPostureRegen: 0,
+      atkMult: 1,
+      postureBreakMult: 1,
+      dodgeCdMult: 1,
+      speedMult: 1,
+      agilityGraceSec: 0,
+      reflexBonusSec: 0,
+    };
+    this.phantomCritTimer = 0;
     this.accentColorHex = this.palette.accent;
     this.maxHp = this.palette.maxHp;
     this.hp = this.maxHp;
@@ -1031,13 +1043,7 @@ export class Fighter {
     const cls = CHARACTER_CLASSES[classId] || CHARACTER_CLASSES.shadowRonin;
     this.classId = classId;
     this.classModifiers = { ...cls };
-
-    this.maxHp = Math.round(this.palette.maxHp * cls.hpMult);
-    this.hp = this.maxHp;
-    this.maxPosture = Math.round(this.palette.maxPosture * cls.postureMult);
-    this.posture = this.maxPosture;
-    this.walkSpeed = 5.3 * cls.speedMult;
-    this.sprintSpeed = 8.8 * cls.speedMult;
+    this._recalculateDerivedStats(true);
 
     for (const [key, grp] of Object.entries(this.headgearGroups)) {
       grp.visible = key === headgear;
@@ -1054,6 +1060,35 @@ export class Fighter {
     }
     if (this.eyeMat) {
       this.eyeMat.color.setHex(col.eye);
+    }
+  }
+
+  applyProgression(progressionSystem, preserveRatio = true) {
+    if (this.role !== 'player' || !progressionSystem) return;
+    this.progModifiers = progressionSystem.getComputedModifiers();
+    this._recalculateDerivedStats(!preserveRatio);
+  }
+
+  _recalculateDerivedStats(refillFull = false) {
+    if (this.role !== 'player') return;
+    const hpRatio = this.maxHp > 0 ? this.hp / this.maxHp : 1;
+    const posRatio = this.maxPosture > 0 ? this.posture / this.maxPosture : 1;
+
+    const cls = this.classModifiers;
+    const pm = this.progModifiers;
+
+    this.maxHp = Math.round(this.palette.maxHp * cls.hpMult) + pm.bonusHp;
+    this.maxPosture = Math.round(this.palette.maxPosture * cls.postureMult) + pm.bonusPosture;
+    this.postureRegenRate = 14 + pm.bonusPostureRegen;
+    this.walkSpeed = 5.3 * cls.speedMult * pm.speedMult;
+    this.sprintSpeed = 8.8 * cls.speedMult * pm.speedMult;
+
+    if (refillFull) {
+      this.hp = this.maxHp;
+      this.posture = this.maxPosture;
+    } else {
+      this.hp = Math.min(this.maxHp, Math.max(1, Math.round(this.maxHp * hpRatio)));
+      this.posture = Math.min(this.maxPosture, Math.round(this.maxPosture * posRatio));
     }
   }
 
@@ -1195,6 +1230,7 @@ export class Fighter {
     if (this.hitstunTimer > 0) this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.deflectAnimTimer > 0) this.deflectAnimTimer = Math.max(0, this.deflectAnimTimer - dt);
+    if (this.phantomCritTimer > 0) this.phantomCritTimer = Math.max(0, this.phantomCritTimer - dt);
 
     if (this.isStaggered) {
       this.staggerTimer -= dt;
@@ -1225,7 +1261,9 @@ export class Fighter {
 
       if (this.dodgeTimer >= this.dodgeDuration) {
         this.isDodging = false;
-        this.dodgeCooldown = 0.16 * (this.classModifiers ? this.classModifiers.dodgeCdMult : 1.0);
+        const clsCd = this.classModifiers ? this.classModifiers.dodgeCdMult : 1.0;
+        const agiCd = this.progModifiers ? this.progModifiers.dodgeCdMult : 1.0;
+        this.dodgeCooldown = 0.16 * clsCd * agiCd;
       }
     } else if (this.attack) {
       const atk = this.attack;

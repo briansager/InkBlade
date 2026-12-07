@@ -9,9 +9,10 @@ const DEFAULT_SETTINGS = {
 };
 
 export class PauseMenu {
-  constructor({ onResume, onRestart, onReturnTitle, onSettingsChange }) {
+  constructor({ onResume, onOpenSkillTree, onRestart, onReturnTitle, onSettingsChange }) {
     this.overlay = document.getElementById('pause-overlay');
     this.resumeBtn = document.getElementById('pause-resume-btn');
+    this.cultivateBtn = document.getElementById('pause-cultivate-btn');
     this.restartBtn = document.getElementById('pause-restart-btn');
     this.titleBtn = document.getElementById('pause-title-btn');
 
@@ -32,6 +33,9 @@ export class PauseMenu {
 
     if (this.resumeBtn && onResume) {
       this.resumeBtn.addEventListener('click', () => onResume());
+    }
+    if (this.cultivateBtn && onOpenSkillTree) {
+      this.cultivateBtn.addEventListener('click', () => onOpenSkillTree());
     }
     if (this.restartBtn && onRestart) {
       this.restartBtn.addEventListener('click', () => onRestart());

@@ -9,6 +9,8 @@ import {
 import { Fighter } from './entities/Fighter.js';
 import { BOSS_ROSTER } from './combat/BossRoster.js';
 import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
+import { ProgressionSystem } from './progression/ProgressionSystem.js';
+import { SaveManager } from './progression/SaveManager.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
 import { AudioEngine } from './audio/AudioEngine.js';
@@ -20,6 +22,7 @@ import { EndScreen } from './ui/EndScreen.js';
 import { TitleScreen } from './ui/TitleScreen.js';
 import { PauseMenu } from './ui/PauseMenu.js';
 import { BlacksmithUI } from './ui/BlacksmithUI.js';
+import { SkillTreeUI } from './ui/SkillTreeUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -116,12 +119,42 @@ lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
+const saveManager = new SaveManager();
 const inventory = new Inventory();
 world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
 const flowMedia = new FlowMediaManager({ audioEngine: audio });
 flowMedia.init();
+
+let saveHydrated = false;
+function autoSave() {
+  if (!saveHydrated) return;
+  saveSlainSet(slainBossIds);
+  saveManager.saveActive({
+    character: characterCreator.exportConfig(),
+    progression: progression.exportState(),
+    inventory: inventory.exportState(),
+    slainBossIds: [...slainBossIds],
+  });
+}
+
+const progression = new ProgressionSystem({
+  onLevelUp: (newLevel) => {
+    player.applyProgression(progression, false);
+    impactVfx.spawnPerfectDodgeBurst(player.position);
+    audio.playPerfectDodge();
+    hud.showBanner(
+      'LEVEL UP · CULTIVATION ASCENDED',
+      `LV. ${newLevel} · +1 ATTR PT · +1 SKILL PT · PRESS [K]`,
+      3.0
+    );
+    autoSave();
+  },
+  onChange: () => {
+    hud.updateProgression(progression);
+  },
+});
 
 const playerTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.22 });
 const playerOffhandTrail = new SwordTrail(scene, { edgeColor: 0xd9262e, lifetime: 0.2 });
@@ -158,6 +191,8 @@ function updateControlHints(mode) {
       '<span>RMB</span> Block / Deflect &middot; ' +
       '<span>Space</span> Dodge / Hold Sprint &middot; ' +
       '<span>Q / Wheel</span> Switch &middot; ' +
+      '<span>K</span> Skills &middot; ' +
+      '<span>I</span> Armory &middot; ' +
       '<span>MMB / Tab</span> Lock-On &middot; ' +
       '<span>E</span> Interact';
   }
@@ -192,6 +227,7 @@ function reviveAllWorldBosses() {
   });
   audio.playPerfectDodge();
   hud.showCallout('ALL WORLD BOSSES REVIVED', 'gold');
+  autoSave();
 }
 
 const blacksmithUI = new BlacksmithUI({
@@ -199,6 +235,7 @@ const blacksmithUI = new BlacksmithUI({
   onLoadoutChange: () => {
     updateWeaponVisuals(inventory.getActiveWeaponId());
     audio.playWeaponSwitch();
+    autoSave();
   },
   onUpgrade: (weaponId, newLvl) => {
     audio.playDeflect();
@@ -206,13 +243,36 @@ const blacksmithUI = new BlacksmithUI({
       updateWeaponVisuals(weaponId);
     }
     hud.showCallout(`FORGED ${WEAPON_CATALOG[weaponId].shortName} +${newLvl}`, 'gold');
+    autoSave();
   },
   onResetBosses: () => {
     reviveAllWorldBosses();
   },
   onClose: () => {
     input.clearBuffers();
-    if (appMode === 'playing' && !pauseMenu.isPaused && !combat.duelEnded) {
+    if (appMode === 'playing' && !pauseMenu.isPaused && !skillTreeUI.isOpen && !combat.duelEnded) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
+
+const skillTreeUI = new SkillTreeUI({
+  progression,
+  inventory,
+  player,
+  onChange: (kind) => {
+    player.applyProgression(progression, true);
+    hud.updateProgression(progression);
+    audio.playWeaponSwitch();
+    autoSave();
+    if (kind === 'respec') {
+      hud.showCallout('CULTIVATION RESPEC COMPLETE', 'gold');
+    }
+  },
+  onClose: () => {
+    input.clearBuffers();
+    if (appMode === 'playing' && !pauseMenu.isPaused && !blacksmithUI.isOpen && !combat.duelEnded) {
       input.lockPointer();
     }
     updatePointerLockPill();
@@ -233,6 +293,7 @@ function updatePointerLockPill() {
     appMode === 'playing' &&
     !pauseMenu.isPaused &&
     !blacksmithUI.isOpen &&
+    !skillTreeUI.isOpen &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
@@ -280,6 +341,7 @@ function selectDojoBoss(bossId) {
 
   player.reset();
   player.applyCustomization(characterCreator.config);
+  player.applyProgression(progression, false);
   const px = target.bossConfig.arenaCenter.x;
   const pz = target.bossConfig.arenaCenter.z + 7.5;
   player.position.set(px, getTerrainHeight(px, pz), pz);
@@ -313,16 +375,76 @@ if (dojoSelector) {
 const characterCreator = new CharacterCreator({
   onChange: (cfg) => {
     player.applyCustomization(cfg);
+    player.applyProgression(progression, true);
     updateWeaponVisuals(inventory.getActiveWeaponId());
+    autoSave();
   },
   onClose: () => {
+    autoSave();
     appMode = 'title';
     titleScreen.show();
   },
 });
 
+function loadActiveSaveSlot() {
+  saveHydrated = false;
+  const slotData = saveManager.readSlot(saveManager.activeSlot);
+
+  characterCreator.loadConfig(slotData ? slotData.character : null, false);
+  progression.loadState(slotData ? slotData.progression : null);
+  inventory.loadState(slotData ? slotData.inventory : null);
+  world.syncChestsFromInventory(inventory);
+
+  slainBossIds.clear();
+  if (slotData && Array.isArray(slotData.slainBossIds)) {
+    slotData.slainBossIds.forEach((id) => slainBossIds.add(id));
+  }
+  saveSlainSet(slainBossIds);
+
+  bosses.forEach((b) => {
+    if (slainBossIds.has(b.bossId)) {
+      b.isDead = true;
+      b.hp = 0;
+      b.root.visible = false;
+    } else {
+      b.root.visible = true;
+      b.reset();
+      b.position.y = getTerrainHeight(b.position.x, b.position.z);
+    }
+  });
+
+  player.applyCustomization(characterCreator.config);
+  player.applyProgression(progression, false);
+  updateWeaponVisuals(inventory.getActiveWeaponId());
+  hud.updateProgression(progression);
+  saveHydrated = true;
+}
+
 // Title Screen
 const titleScreen = new TitleScreen({
+  saveManager,
+  onSelectSlot: (slotNum) => {
+    saveManager.setActiveSlot(slotNum);
+    loadActiveSaveSlot();
+    showToast(`ACTIVE SAVE · SLOT ${slotNum}`);
+  },
+  onDeleteSlot: (slotNum) => {
+    saveManager.deleteSlot(slotNum);
+    if (saveManager.activeSlot === slotNum) {
+      loadActiveSaveSlot();
+    }
+    showToast(`CLEARED SAVE SLOT ${slotNum}`);
+  },
+  onImportSlot: (slotNum, rawJson) => {
+    const ok = saveManager.importSlotJson(slotNum, rawJson);
+    if (ok) {
+      saveManager.setActiveSlot(slotNum);
+      loadActiveSaveSlot();
+      showToast(`IMPORTED SAVE INTO SLOT ${slotNum}`);
+    } else {
+      showToast('INVALID SAVE JSON FILE');
+    }
+  },
   onEnterDuel: () => {
     audio.unlock();
     input.clearBuffers();
@@ -377,6 +499,12 @@ const pauseMenu = new PauseMenu({
     input.lockPointer();
     updatePointerLockPill();
   },
+  onOpenSkillTree: () => {
+    pauseMenu.close();
+    skillTreeUI.open();
+    input.unlockPointer();
+    updatePointerLockPill();
+  },
   onRestart: () => {
     pauseMenu.close();
     resetFight();
@@ -398,6 +526,7 @@ const combat = new CombatSystem({
   player,
   boss: activeBoss,
   inventory,
+  progression,
   audio,
   impactVfx,
   camera: lockOnCamera,
@@ -413,6 +542,7 @@ const combat = new CombatSystem({
     slainBossIds.add(b.bossId);
     saveSlainSet(slainBossIds);
     const loot = inventory.awardBossKill(b.bossId);
+    const progGain = progression.awardBossDefeat(b.bossId);
     engagedBoss = null;
     lockOnCamera.setLockedOn(false);
     world.setPhase(1);
@@ -420,11 +550,13 @@ const combat = new CombatSystem({
     if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
     const remaining = bosses.filter((x) => !x.isDead).length;
+    const scrollTxt = progGain.skillScroll ? ' · +1 SKILL SCROLL' : '';
     hud.showBanner(
       'BOSS VANQUISHED',
-      `+${loot.stones} STONES · +${loot.ink} SPIRIT INK · ${remaining > 0 ? `${remaining} REMAINING` : 'ALL BOSSES FELLED'}`,
-      3.2
+      `+${progGain.xpGain} XP${scrollTxt} · +${loot.stones} STONES · +${loot.ink} INK · ${remaining > 0 ? `${remaining} LEFT` : 'ALL FELLED'}`,
+      3.4
     );
+    autoSave();
   },
   onDuelEnd: (outcome, stats) => {
     input.unlockPointer();
@@ -453,7 +585,17 @@ function toggleMute() {
 
 function toggleArmory() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  if (skillTreeUI.isOpen) skillTreeUI.close();
   const nowOpen = blacksmithUI.toggle();
+  if (nowOpen) input.unlockPointer();
+  else input.lockPointer();
+  updatePointerLockPill();
+}
+
+function toggleSkillTree() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
+  if (blacksmithUI.isOpen) blacksmithUI.close();
+  const nowOpen = skillTreeUI.toggle();
   if (nowOpen) input.unlockPointer();
   else input.lockPointer();
   updatePointerLockPill();
@@ -462,6 +604,10 @@ function toggleArmory() {
 function togglePause() {
   if (appMode === 'creator') {
     characterCreator.close();
+    return;
+  }
+  if (skillTreeUI.isOpen) {
+    skillTreeUI.close();
     return;
   }
   if (blacksmithUI.isOpen) {
@@ -500,7 +646,15 @@ function toggleLockOn() {
 }
 
 function handleInteract() {
-  if (appMode !== 'playing' || pauseMenu.isPaused || blacksmithUI.isOpen || combat.duelEnded) return;
+  if (
+    appMode !== 'playing' ||
+    pauseMenu.isPaused ||
+    blacksmithUI.isOpen ||
+    skillTreeUI.isOpen ||
+    combat.duelEnded
+  ) {
+    return;
+  }
 
   // 1. Execute staggered Boss if within range
   if (
@@ -527,11 +681,14 @@ function handleInteract() {
       if (loot.weaponName) parts.push(`UNLOCKED ${loot.weaponName}`);
       if (loot.stones) parts.push(`+${loot.stones} FORGING STONES`);
       if (loot.ink) parts.push(`+${loot.ink} SPIRIT INK`);
+      parts.push('+65 XP');
       hud.showBanner(
         loot.weaponName ? 'WEAPON DISCOVERED' : 'TREASURE FOUND',
         parts.join(' · '),
         3.0
       );
+      progression.addXp(65);
+      autoSave();
     }
     return;
   }
@@ -559,7 +716,8 @@ function handleInteract() {
       reviveAllWorldBosses();
     } else {
       audio.playPerfectDodge();
-      hud.showCallout('WAYFARER SHRINE · RESTORED', 'gold');
+      hud.showCallout('WAYFARER SHRINE · RESTORED & SAVED', 'gold');
+      autoSave();
     }
     impactVfx.spawnPerfectDodgeBurst(player.position);
   }
@@ -580,6 +738,7 @@ function resetFight() {
 
   player.reset();
   player.applyCustomization(characterCreator.config);
+  player.applyProgression(progression, false);
   if (engagedBoss && !engagedBoss.isDead) {
     engagedBoss.reset();
     engagedBoss.position.y = getTerrainHeight(engagedBoss.position.x, engagedBoss.position.z);
@@ -607,13 +766,17 @@ function resetFight() {
 
 function returnToTitle() {
   if (flowMedia.isIntroActive) flowMedia.skipIntro();
+  autoSave();
   pauseMenu.close();
+  blacksmithUI.close();
+  skillTreeUI.close();
   endScreen.hide();
   input.unlockPointer();
   isSparringDojo = false;
   if (dojoSelector) dojoSelector.classList.add('hidden');
   player.reset();
   player.applyCustomization(characterCreator.config);
+  player.applyProgression(progression, false);
   engagedBoss = null;
   combat.reset();
   world.reset();
@@ -644,12 +807,14 @@ const input = new InputManager({
   onToggleLockOn: toggleLockOn,
   onInteract: handleInteract,
   onToggleArmory: toggleArmory,
+  onToggleSkillTree: toggleSkillTree,
   onPointerLockChange: (locked) => {
     if (
       !locked &&
       appMode === 'playing' &&
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
       !combat.duelEnded
     ) {
       pauseMenu.open();
@@ -661,6 +826,7 @@ const input = new InputManager({
       appMode === 'playing' &&
       !pauseMenu.isPaused &&
       !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
       !combat.duelEnded &&
       !input.isPointerLocked()
     ) {
@@ -757,7 +923,7 @@ function fixedUpdate(dt) {
     return;
   }
 
-  if (pauseMenu.isPaused || blacksmithUI.isOpen) return;
+  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen) return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -828,8 +994,8 @@ function fixedUpdate(dt) {
     } else if (distShrine < 10.5 && !combat.duelEnded) {
       interactPrompt.textContent =
         slainBossIds.size > 0
-          ? '[E] REST & RESET WORLD BOSSES'
-          : '[E] REST AT WAYFARER SHRINE';
+          ? '[E] REST & RESET BOSSES · [K] CULTIVATE'
+          : '[E] REST AT WAYFARER SHRINE · [K] CULTIVATE';
       interactPrompt.classList.remove('hidden');
     } else {
       interactPrompt.classList.add('hidden');
@@ -984,7 +1150,11 @@ function updateStatsUI(rawDt) {
 }
 
 function animate(now) {
-  requestAnimationFrame(animate);
+  // Hydrate active save slot at startup
+loadActiveSaveSlot();
+titleScreen.renderSaveSlots();
+
+requestAnimationFrame(animate);
 
   const rawDt = Math.max(0, (now - lastTime) / 1000);
   lastTime = now;
@@ -1000,5 +1170,9 @@ function animate(now) {
   renderer.render(scene, lockOnCamera.camera);
   updateStatsUI(rawDt);
 }
+
+// Hydrate active save slot at startup
+loadActiveSaveSlot();
+titleScreen.renderSaveSlots();
 
 requestAnimationFrame(animate);

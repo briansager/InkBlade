@@ -971,6 +971,7 @@ export class CombatSystem {
     player,
     boss,
     inventory = null,
+    progression = null,
     audio,
     impactVfx,
     camera,
@@ -984,6 +985,7 @@ export class CombatSystem {
     this.player = player;
     this.boss = boss;
     this.inventory = inventory;
+    this.progression = progression;
     this.audio = audio;
     this.impactVfx = impactVfx;
     this.camera = camera;
@@ -1301,11 +1303,54 @@ export class CombatSystem {
     this._tickFighterAttack(this.boss, this.player, dt);
   }
 
+  _hasSkill(id) {
+    return Boolean(this.progression && this.progression.hasSkill(id));
+  }
+
+  _getGraceWindowBonus() {
+    if (!this.progression) return 0;
+    const pm = this.progression.getComputedModifiers();
+    return pm.agilityGraceSec + pm.reflexBonusSec;
+  }
+
+  _firePlayerSlashWave(attacker, defender, bonusDmg, bonusPosture, colorHex = 0xd9262e) {
+    this.impactVfx.spawnSlashWave(attacker.position, attacker.facingYaw, colorHex);
+    if (!defender || defender.isDead || defender.isTransitioning) return;
+
+    const diff = new THREE.Vector3().subVectors(defender.position, attacker.position).setY(0);
+    const dist = diff.length();
+    if (dist > 8.8) return;
+    const fwdX = Math.sin(attacker.facingYaw);
+    const fwdZ = Math.cos(attacker.facingYaw);
+    const dot = dist > 0.01 ? (fwdX * diff.x + fwdZ * diff.z) / dist : 1;
+    if (dot < 0.55) return;
+
+    const mightAtk = this.progression ? this.progression.getComputedModifiers().atkMult : 1;
+    const dmg = Math.round(bonusDmg * mightAtk);
+    defender.hp = Math.max(0, defender.hp - dmg);
+    defender.posture = Math.max(0, defender.posture - bonusPosture);
+    defender.hitFlashTimer = 0.12;
+    this.impactVfx.spawnInkHit(defender.getCenterWorld(new THREE.Vector3()), diff.normalize(), true);
+
+    if (defender.hp <= 0) {
+      this._triggerDeath(defender);
+    } else if (defender.posture <= 0 && !defender.isStaggered) {
+      this._triggerPostureBreak(defender);
+    } else if (defender.role === 'boss') {
+      this._checkPhase2Trigger();
+    }
+  }
+
   _tickFighterAttack(attacker, defender, dt) {
     const atk = attacker.attack;
     if (!atk) return;
 
-    atk.timer += dt;
+    // Branch I - Keen Edge: +12% Basic Attack combo speed
+    const speedMult =
+      attacker.role === 'player' && !atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')
+        ? 1.12
+        : 1.0;
+    atk.timer += dt * speedMult;
 
     if (atk.timer < atk.windup) {
       atk.phase = 'windup';
@@ -1320,6 +1365,12 @@ export class CombatSystem {
             0x181c24
           );
           this.camera.addTrauma(0.42);
+        }
+        // Branch I - Flowing Switch & Sovereign Severance crescent waves
+        if (attacker.role === 'player' && atk.name === 'switchStrike' && this._hasSkill('blade_switch')) {
+          this._firePlayerSlashWave(attacker, defender, 16, 16, 0xe6323a);
+        } else if (attacker.role === 'player' && atk.isHeavy && !atk.isExecution && this._hasSkill('blade_severance')) {
+          this._firePlayerSlashWave(attacker, defender, 24, 22, 0xf0b238);
         }
       }
       if (!atk.hasHit && atk.range > 0) {
@@ -1367,6 +1418,24 @@ export class CombatSystem {
     attacker.postureRegenDelay = 2.6;
     attacker.hitstunTimer = 0.95;
 
+    // Branch II Skill Effects on Ghoststep
+    if (this.progression) this.progression.addXp(25);
+    if (this._hasSkill('ghost_mirage')) {
+      attacker.hp = Math.max(1, attacker.hp - 26);
+      attacker.posture = Math.max(0, attacker.posture - 24);
+      this.impactVfx.spawnPostureBreak(startPos.clone().setY(1.0), 0x2ea2ff);
+    }
+    if (this._hasSkill('ghost_siphon')) {
+      defender.hp = Math.min(defender.maxHp, defender.hp + Math.round(defender.maxHp * 0.08));
+      if (this.inventory) {
+        this.inventory.state.spiritInk += 25;
+        this.inventory.save();
+      }
+    }
+    if (this._hasSkill('ghost_execution')) {
+      defender.phantomCritTimer = 2.4;
+    }
+
     this.stats.ghoststeps += 1;
     this.triggerSlowMo(0.22, 0.45);
     this.audio.playGhoststep();
@@ -1404,7 +1473,8 @@ export class CombatSystem {
 
     // 1. Dodge Invulnerability & Red Flash Perfect Dodge
     if (defender.isInvulnerable && !atk.isExecution) {
-      if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= PERFECT_DODGE_WINDOW) {
+      const pdWindow = PERFECT_DODGE_WINDOW + (defender.role === 'player' ? this._getGraceWindowBonus() : 0);
+      if (defender.role === 'player' && atk.flashType === 'red' && defender.dodgeTimer <= pdWindow) {
         const recoverMult = defender.classModifiers ? defender.classModifiers.recoveryMult : 1.0;
         const sickleBonus = defender.weaponType === 'shadowSickles' ? 1.25 : 1.0;
         defender.posture = Math.min(
@@ -1412,6 +1482,22 @@ export class CombatSystem {
           defender.posture + defender.maxPosture * 0.35 * recoverMult * sickleBonus
         );
         this.stats.perfectDodges += 1;
+        if (this.progression) this.progression.addXp(20);
+        if (this._hasSkill('ghost_mirage') && !attacker.isDead) {
+          attacker.hp = Math.max(1, attacker.hp - 26);
+          attacker.posture = Math.max(0, attacker.posture - 24);
+          this.impactVfx.spawnPostureBreak(defender.position.clone().setY(1.0), 0x2ea2ff);
+        }
+        if (this._hasSkill('ghost_siphon')) {
+          defender.hp = Math.min(defender.maxHp, defender.hp + Math.round(defender.maxHp * 0.08));
+          if (this.inventory) {
+            this.inventory.state.spiritInk += 25;
+            this.inventory.save();
+          }
+        }
+        if (this._hasSkill('ghost_execution')) {
+          defender.phantomCritTimer = 2.4;
+        }
         this.triggerSlowMo(0.3, 0.35);
         this.impactVfx.spawnPerfectDodgeBurst(defender.position);
         this.audio.playPerfectDodge();
@@ -1425,6 +1511,7 @@ export class CombatSystem {
 
     // 2. Guard / Deflect / Ghoststep / Red Flash Guard Shatter
     if (defender.isGuarding && !atk.isExecution) {
+      const graceBonus = defender.role === 'player' ? this._getGraceWindowBonus() : 0;
       if (atk.flashType === 'red') {
         const heavyDmg = Math.round(atk.hpDamage * 0.85);
         defender.hp = Math.max(0, defender.hp - heavyDmg);
@@ -1445,21 +1532,32 @@ export class CombatSystem {
       if (
         defender.role === 'player' &&
         atk.flashType === 'blue' &&
-        defender.guardHoldTime <= GHOSTSTEP_WINDOW
+        defender.guardHoldTime <= GHOSTSTEP_WINDOW + graceBonus
       ) {
         this._triggerGhoststep(attacker, defender, atk);
         return;
       }
 
-      const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW;
+      const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW + graceBonus;
       if (isDeflect) {
-        if (defender.role === 'player') this.stats.deflects += 1;
+        if (defender.role === 'player') {
+          this.stats.deflects += 1;
+          if (this.progression) this.progression.addXp(8);
+          if (this._hasSkill('ghost_siphon')) {
+            defender.hp = Math.min(defender.maxHp, defender.hp + Math.round(defender.maxHp * 0.08));
+            if (this.inventory) {
+              this.inventory.state.spiritInk += 25;
+              this.inventory.save();
+            }
+          }
+        }
         defender.deflectAnimTimer = 0.22;
         const deflectMult = defender.classModifiers ? defender.classModifiers.deflectPostureMult : 1.0;
+        const reboundMult = defender.role === 'player' && this._hasSkill('iron_rebound') ? 1.4 : 1.0;
         defender.posture = Math.min(defender.maxPosture, defender.posture + 10);
         attacker.posture = Math.max(
           0,
-          attacker.posture - Math.round((atk.isHeavy ? 42 : 30) * deflectMult)
+          attacker.posture - Math.round((atk.isHeavy ? 42 : 30) * deflectMult * reboundMult)
         );
         attacker.postureRegenDelay = 2.2;
 
@@ -1476,9 +1574,14 @@ export class CombatSystem {
       }
 
       const chipHp = Math.max(1, Math.round(atk.hpDamage * 0.15));
+      const guardPostureMult =
+        defender.role === 'player' && this._hasSkill('iron_stance') ? 0.75 : 1.0;
       defender.hp = Math.max(0, defender.hp - chipHp);
       if (defender.role === 'player') this.stats.damageTaken += chipHp;
-      defender.posture = Math.max(0, defender.posture - atk.postureDamage * 0.85);
+      defender.posture = Math.max(
+        0,
+        defender.posture - atk.postureDamage * 0.85 * guardPostureMult
+      );
       defender.postureRegenDelay = 1.8;
 
       this.impactVfx.spawnSparks(this._tempHitPos, strikeDir, false);
@@ -1494,7 +1597,7 @@ export class CombatSystem {
       return;
     }
 
-    // 3. Clean Flesh Hit / Execution Strike (scaled by Player weapon upgrade level +0..+5)
+    // 3. Clean Flesh Hit / Execution Strike (scaled by Weapon Upgrades + Might + Skill Tree)
     const atkDmgMult =
       attacker.role === 'player' && this.inventory
         ? this.inventory.getDamageMultiplier(attacker.weaponType)
@@ -1503,12 +1606,52 @@ export class CombatSystem {
       attacker.role === 'player' && this.inventory
         ? this.inventory.getPostureMultiplier(attacker.weaponType)
         : 1.0;
+    const mightAtkMult =
+      attacker.role === 'player' && this.progression
+        ? this.progression.getComputedModifiers().atkMult
+        : 1.0;
+    const mightPosMult =
+      attacker.role === 'player' && this.progression
+        ? this.progression.getComputedModifiers().postureBreakMult
+        : 1.0;
 
-    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult);
+    let skillDmgMult = 1.0;
+    let skillPosMult = 1.0;
+    let isPhantomCrit = false;
+
+    if (attacker.role === 'player') {
+      if (!atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')) {
+        skillDmgMult *= 1.12;
+      }
+      if (atk.name === 'switchStrike' && this._hasSkill('blade_switch')) {
+        skillDmgMult *= 1.35;
+      }
+      if (atk.isExecution && this._hasSkill('iron_earthshatter')) {
+        skillDmgMult *= 1.3;
+      }
+      const isFinisher =
+        atk.isHeavy ||
+        ['twin4', 'odachi3', 'spear3', 'staff3', 'sickle4'].includes(atk.name);
+      if (isFinisher && !atk.isExecution && this._hasSkill('blade_finisher')) {
+        skillPosMult *= 1.35;
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(attacker.maxHp * 0.1));
+      }
+      if (attacker.phantomCritTimer > 0 && !atk.isExecution) {
+        attacker.phantomCritTimer = 0;
+        skillDmgMult *= 1.6;
+        isPhantomCrit = true;
+      }
+    }
+
+    const finalHpDmg = Math.round(atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult);
     defender.hp = Math.max(0, defender.hp - finalHpDmg);
     if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
     defender.postureRegenDelay = 2.1;
+
+    if (isPhantomCrit) {
+      this._emitCallout('PHANTOM CRIT · 1.6×', 'blue');
+    }
 
     if (atk.isExecution) {
       this.stats.executions += 1;
@@ -1531,13 +1674,25 @@ export class CombatSystem {
           : 1.0;
       defender.posture = Math.max(
         0,
-        defender.posture - Math.round(atk.postureDamage * heavyMult * atkPosMult)
+        defender.posture -
+          Math.round(atk.postureDamage * heavyMult * atkPosMult * mightPosMult * skillPosMult)
       );
 
-      const hasHyperArmor =
-        defender.role === 'boss' &&
+      // Branch III - Mountain Resilience: Player gains poise during Heavy Attack windups vs light hits
+      const playerHasPoise =
+        defender.role === 'player' &&
+        this._hasSkill('iron_resilience') &&
         defender.attack &&
-        (defender.attack.isHeavy || defender.attack.flashType !== null);
+        defender.attack.isHeavy &&
+        defender.attack.phase === 'windup' &&
+        !atk.isHeavy &&
+        !atk.flashType;
+
+      const hasHyperArmor =
+        playerHasPoise ||
+        (defender.role === 'boss' &&
+          defender.attack &&
+          (defender.attack.isHeavy || defender.attack.flashType !== null));
 
       if (!hasHyperArmor && !defender.isStaggered) {
         defender.hitstunTimer = atk.isHeavy ? 0.28 : 0.16;
@@ -1574,6 +1729,13 @@ export class CombatSystem {
     fighter.hitstunTimer = 0;
 
     const pos = fighter.getCenterWorld(new THREE.Vector3());
+
+    // Branch III - Earthshatter Counter: breaking a boss's posture unleashes a golden shockwave
+    if (fighter.role === 'boss' && this._hasSkill('iron_earthshatter')) {
+      fighter.hp = Math.max(1, fighter.hp - 24);
+      this.impactVfx.spawnPostureBreak(pos, 0xffd24d);
+    }
+
     this.impactVfx.spawnPostureBreak(
       pos,
       fighter.role === 'boss' ? 0xffb845 : 0xe83238

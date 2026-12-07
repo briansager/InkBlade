@@ -20,6 +20,12 @@
         <h1 class="title-logo">INKBLADE</h1>
         <div class="title-tagline">WUXIA BOSS RUSH &middot; MOONLIT COURTYARD</div>
 
+        <div id="save-slots-panel" class="save-slots-panel">
+          <div class="save-slots-title">CULTIVATION SAVE SLOTS</div>
+          <div id="save-slots-grid" class="save-slots-grid"></div>
+          <input id="save-import-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+
         <div class="title-actions">
           <button id="title-enter-btn" class="primary-btn" type="button">
             ENTER WORLD
@@ -43,6 +49,7 @@
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
             <div class="bind-row"><span>Dodge / Sprint</span><span>Space Tap / Hold (or Shift)</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>Q / 1 / Mouse Wheel</span></div>
+            <div class="bind-row"><span>Cultivation / Armory</span><span>K / I</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
           </div>
           <div class="controls-col">
@@ -159,6 +166,57 @@
       </div>
     </div>
 
+    <!-- Cultivation: Attributes & 3-Branch Sumi-e Skill Tree Overlay (K / Shrine / Pause) -->
+    <div id="skilltree-overlay" class="pause-overlay hidden">
+      <div class="skilltree-card">
+        <div class="st-header">
+          <div>
+            <div class="armory-title">CULTIVATION &amp; SKILL TREE</div>
+            <div class="armory-sub">ATTRIBUTES &middot; THREE MARTIAL BRANCHES</div>
+          </div>
+          <div class="st-header-pills">
+            <div class="res-pill gold"><span id="st-level-label">LV. 1</span> <small id="st-xp-label">XP 0 / 120</small></div>
+            <div class="res-pill">ATTR PTS <span id="st-attr-pts">0</span></div>
+            <div class="res-pill crimson">SKILL PTS <span id="st-skill-pts">0</span></div>
+            <div class="res-pill">INK <span id="st-ink-count">100</span></div>
+          </div>
+        </div>
+
+        <div class="st-body">
+          <div class="st-left">
+            <div class="st-section-label">CORE ATTRIBUTES</div>
+            <div id="st-attr-list" class="st-attr-list"></div>
+          </div>
+
+          <div class="st-right">
+            <div class="st-section-label">MARTIAL ARTS BRANCHES</div>
+            <div id="st-branches-grid" class="st-branches-grid"></div>
+          </div>
+        </div>
+
+        <div class="st-detail-bar">
+          <div class="st-detail-info">
+            <div class="st-detail-head">
+              <span id="st-detail-title" class="st-detail-title">KEEN EDGE</span>
+              <span id="st-detail-branch" class="st-detail-branch">WAY OF THE BLADE</span>
+            </div>
+            <div id="st-detail-desc" class="st-detail-desc"></div>
+            <div id="st-detail-status" class="st-detail-status"></div>
+          </div>
+          <button id="st-unlock-btn" class="armory-btn forge-btn" type="button">LEARN TECHNIQUE (1 PT)</button>
+        </div>
+
+        <div class="armory-footer">
+          <button id="st-respec-btn" class="secondary-btn" type="button">
+            RESPEC ALL &middot; 150 SPIRIT INK
+          </button>
+          <button id="st-close-btn" class="primary-btn" type="button">
+            CLOSE [K / ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pause & Settings Overlay -->
     <div id="pause-overlay" class="pause-overlay hidden">
       <div class="pause-card">
@@ -166,6 +224,7 @@
 
         <div class="pause-actions">
           <button id="pause-resume-btn" class="primary-btn" type="button">RESUME</button>
+          <button id="pause-cultivate-btn" class="secondary-btn" type="button">CULTIVATION [K]</button>
           <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART DUEL</button>
           <button id="pause-title-btn" class="secondary-btn" type="button">RETURN TO TITLE</button>
         </div>
@@ -265,8 +324,12 @@
 
     <!-- Sumi-e Player HUD (Bottom Center) -->
     <div id="player-hud" class="hud-panel player-hud hud-hidden">
+      <div id="cultivate-alert" class="cultivate-alert hidden">[K] CULTIVATE &middot; 1 PT</div>
       <div class="hud-header">
-        <span class="hud-title">INKBLADE</span>
+        <div class="player-title-wrap">
+          <span id="player-level-badge" class="level-badge">LV. 1</span>
+          <span class="hud-title">INKBLADE</span>
+        </div>
         <div class="weapon-badge" id="weapon-badge">
           <span id="weapon-key" class="weapon-key">Q</span>
           <span id="weapon-name" class="weapon-name">TWIN BLADES</span>
@@ -280,6 +343,9 @@
       <div class="bar-track posture-track brush-track">
         <div id="player-posture-trail" class="bar-trail posture-trail"></div>
         <div id="player-posture-fill" class="bar-fill player-posture-fill"></div>
+      </div>
+      <div class="xp-track" aria-label="Experience Progress">
+        <div id="player-xp-fill" class="xp-fill"></div>
       </div>
     </div>
 
@@ -339,6 +405,8 @@
       <span>RMB</span> Block / Deflect &middot;
       <span>Space</span> Dodge / Hold Sprint &middot;
       <span>Q / Wheel</span> Switch &middot;
+      <span>K</span> Skills &middot;
+      <span>I</span> Armory &middot;
       <span>MMB / Tab</span> Lock-On &middot;
       <span>E</span> Interact
     </div>

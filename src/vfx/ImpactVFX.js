@@ -102,6 +102,57 @@ export class ImpactVFX {
 
     // Pre-allocate Ghoststep ink-silhouette afterimage pool
     this._buildAfterimagePool();
+    this._buildSlashWaves();
+  }
+
+  _buildSlashWaves() {
+    this.slashWaves = [];
+    const geo = new THREE.RingGeometry(0.95, 1.55, 24, 1, -Math.PI * 0.36, Math.PI * 0.72);
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xd9262e,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.slashWaves.push({
+        mesh,
+        mat,
+        active: false,
+        vel: new THREE.Vector3(),
+        age: 0,
+        life: 0.42,
+      });
+    }
+  }
+
+  /**
+   * M11: Forward crescent ink-blade energy wave for Flowing Switch & Sovereign Severance.
+   */
+  spawnSlashWave(pos, yaw, colorHex = 0xd9262e) {
+    for (let i = 0; i < this.slashWaves.length; i++) {
+      const w = this.slashWaves[i];
+      if (!w.active) {
+        w.active = true;
+        w.age = 0;
+        w.life = 0.42;
+        const fwdX = Math.sin(yaw);
+        const fwdZ = Math.cos(yaw);
+        w.mesh.position.set(pos.x + fwdX * 0.9, pos.y + 1.05, pos.z + fwdZ * 0.9);
+        w.mesh.rotation.set(-Math.PI / 2, 0, yaw - Math.PI / 2);
+        w.mesh.scale.setScalar(0.95);
+        w.vel.set(fwdX * 19, 0, fwdZ * 19);
+        w.mat.color.setHex(colorHex);
+        w.mat.opacity = 0.92;
+        w.mesh.visible = true;
+        return;
+      }
+    }
   }
 
   _buildAfterimagePool() {
@@ -362,6 +413,22 @@ export class ImpactVFX {
       const t = img.age / img.life;
       img.mat.opacity = (1 - t) * 0.72;
       img.root.scale.setScalar(1 + t * 0.08);
+    }
+
+    // Update forward crescent slash waves
+    for (let i = 0; i < this.slashWaves.length; i++) {
+      const w = this.slashWaves[i];
+      if (!w.active) continue;
+      w.age += dt;
+      if (w.age >= w.life) {
+        w.active = false;
+        w.mesh.visible = false;
+        continue;
+      }
+      w.mesh.position.addScaledVector(w.vel, dt);
+      const t = w.age / w.life;
+      w.mesh.scale.setScalar(0.95 + t * 1.1);
+      w.mat.opacity = (1 - t) * 0.9;
     }
 
     if (this.flashTimer > 0) {
