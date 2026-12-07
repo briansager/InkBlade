@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight } from '../world/OpenWorld.js';
+import { getTerrainHeight, VILLAGES } from '../world/OpenWorld.js';
 import { applyInkOutline } from '../vfx/InkStyle.js';
 
 /**
@@ -672,8 +672,15 @@ export class VillageNPC {
     this.currentYaw = this.baseYaw;
     this.animTime = Math.random() * 10;
 
-    const y = getTerrainHeight(def.x, def.z);
-    this.position = new THREE.Vector3(def.x, y, def.z);
+    // Dynamically map NPC offset onto the active 1000x1000 village center!
+    const village = VILLAGES.find((v) => v.id === def.villageId);
+    const oldCx = def.villageId === 'cloudMistOutpost' ? -78 : 46;
+    const oldCz = def.villageId === 'cloudMistOutpost' ? -54 : 78;
+    const wx = village ? village.x + (def.x - oldCx) : def.x;
+    const wz = village ? village.z + (def.z - oldCz) : def.z;
+
+    const y = getTerrainHeight(wx, wz);
+    this.position = new THREE.Vector3(wx, y, wz);
 
     this.root = new THREE.Group();
     this.root.position.copy(this.position);
@@ -684,71 +691,131 @@ export class VillageNPC {
   }
 
   _buildVisualRig(d) {
-    const sc = d.heightScale || 1.0;
+    // M21: Match Player Heroic Height (~1.22x) with 75-80% Player Anatomical Fidelity!
+    const sc = (d.heightScale || 1.0) * 1.22;
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.scale.setScalar(sc);
     this.root.add(this.bodyGroup);
 
-    const robeMat = new THREE.MeshStandardMaterial({ color: d.robeHex, roughness: 0.78 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: d.trimHex, roughness: 0.52, metalness: 0.2 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: d.skinHex, roughness: 0.65 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2028, roughness: 0.85 });
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: d.robeHex,
+      roughness: 0.72,
+      metalness: 0.08,
+    });
+    // Subtle Fresnel ink-rim highlight matching player silhouette readability
+    robeMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `vec3 vDir = normalize(vViewPosition);
+         float rim = pow(1.0 - max(dot(normalize(normal), vDir), 0.0), 3.0);
+         gl_FragColor.rgb += vec3(0.22, 0.24, 0.28) * rim * 0.45;
+         #include <dithering_fragment>`
+      );
+    };
+    const trimMat = new THREE.MeshStandardMaterial({ color: d.trimHex, roughness: 0.48, metalness: 0.26 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: d.skinHex, roughness: 0.62 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.82 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x624024, roughness: 0.8 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.35, metalness: 0.78 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.34, metalness: 0.78 });
 
-    // Lower robe / skirt silhouette
-    const lowerRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.31, 0.84, 10), robeMat);
-    lowerRobe.position.y = 0.42;
-    lowerRobe.castShadow = true;
-    this.bodyGroup.add(lowerRobe);
+    // Articulated boots, calves & flared pleated hakama trouser legs
+    [-0.125, 0.125].forEach((lx) => {
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.22), darkMat);
+      boot.position.set(lx, 0.06, 0.03);
+      boot.castShadow = true;
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.36, 8), darkMat);
+      calf.position.set(lx, 0.28, 0);
+      calf.castShadow = true;
+      const hakamaLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.155, 0.46, 8), robeMat);
+      hakamaLeg.position.set(lx, 0.62, 0);
+      hakamaLeg.castShadow = true;
+      this.bodyGroup.add(boot, calf, hakamaLeg);
+    });
 
-    // Waist sash (obi)
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.14, 10), trimMat);
-    sash.position.y = 0.86;
+    // Front & back pleated hakama skirt panels over pelvis
+    const lowerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.32, 0.52, 10), robeMat);
+    lowerSkirt.scale.set(1.08, 1.0, 0.84);
+    lowerSkirt.position.y = 0.64;
+    lowerSkirt.castShadow = true;
+    this.bodyGroup.add(lowerSkirt);
+
+    // Layered Waist Sash (Obi) + hanging knot ribbons
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.15, 10), trimMat);
+    sash.scale.set(1.08, 1.0, 0.86);
+    sash.position.y = 0.89;
     this.bodyGroup.add(sash);
+    [-0.08, 0.08].forEach((tx, idx) => {
+      const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.025), trimMat);
+      tassel.position.set(tx, 0.72, 0.19);
+      tassel.rotation.z = idx === 0 ? 0.12 : -0.12;
+      this.bodyGroup.add(tassel);
+    });
 
-    // Upper torso tunic
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.56, 10), robeMat);
-    torso.position.y = 1.18;
+    // Sculpted V-Tapered Haori Upper Chest & Crossed Collar Lapels
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.19, 0.58, 10), robeMat);
+    torso.scale.set(1.12, 1.0, 0.84);
+    torso.position.y = 1.21;
     torso.castShadow = true;
     this.bodyGroup.add(torso);
 
-    // Embroidered lapel trim / apron
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.36), trimMat);
-    lapel.position.set(0, 1.16, 0.04);
-    this.bodyGroup.add(lapel);
-
-    // Arms & flowing sleeves
     [-1, 1].forEach((side) => {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.5, 8), robeMat);
-      arm.position.set(side * 0.28, 1.14, 0.04);
-      arm.rotation.z = side * 0.18;
-      arm.rotation.x = -0.2;
-      arm.castShadow = true;
-      this.bodyGroup.add(arm);
-
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 7, 7), skinMat);
-      hand.position.set(side * 0.32, 0.88, 0.1);
-      this.bodyGroup.add(hand);
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.42, 0.035), trimMat);
+      lapel.position.set(side * 0.075, 1.24, 0.195);
+      lapel.rotation.z = side * 0.28;
+      this.bodyGroup.add(lapel);
     });
 
-    // Articulated head group (turns gently toward player!)
+    // Sculpted Shoulder Deltoids, Upper Arms, Forearm Bracers (Kote) & Hands
+    [-1, 1].forEach((side) => {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 7), robeMat);
+      shoulder.scale.set(1.1, 0.9, 1.0);
+      shoulder.position.set(side * 0.3, 1.42, 0);
+      shoulder.castShadow = true;
+
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.3, 8), robeMat);
+      upperArm.position.set(side * 0.33, 1.25, 0.03);
+      upperArm.rotation.z = side * 0.14;
+      upperArm.castShadow = true;
+
+      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.26, 8), darkMat);
+      bracer.position.set(side * 0.35, 1.02, 0.1);
+      bracer.rotation.x = -0.34;
+      bracer.castShadow = true;
+
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.015, 6, 12), trimMat);
+      cuff.rotation.x = Math.PI * 0.5;
+      cuff.position.set(side * 0.35, 1.12, 0.06);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 7, 7), skinMat);
+      hand.position.set(side * 0.36, 0.89, 0.16);
+      this.bodyGroup.add(shoulder, upperArm, bracer, cuff, hand);
+    });
+
+    // Neck + Articulated Head Group with Eyes & Expressive Eyebrows
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, 0.12, 8), skinMat);
+    neck.position.y = 1.52;
+    this.bodyGroup.add(neck);
+
     this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 1.54, 0);
+    this.headGroup.position.set(0, 1.56, 0);
     this.bodyGroup.add(this.headGroup);
 
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 10), skinMat);
-    head.position.y = 0.08;
+    head.position.y = 0.09;
     head.castShadow = true;
     this.headGroup.add(head);
 
-    // Crisp expressive eyes
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x161820 });
-    [-0.052, 0.052].forEach((ex) => {
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14161e });
+    const browMat = new THREE.MeshBasicMaterial({ color: d.role === 'elder' ? 0xdad6ce : 0x1c1a18 });
+    [-1, 1].forEach((side) => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), eyeMat);
-      eye.position.set(ex, 0.09, 0.14);
+      eye.position.set(side * 0.052, 0.095, 0.142);
       eye.userData.skipInkOutline = true;
-      this.headGroup.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.014, 0.016), browMat);
+      brow.position.set(side * 0.052, 0.132, 0.142);
+      brow.rotation.z = -side * 0.12;
+      brow.userData.skipInkOutline = true;
+      this.headGroup.add(eye, brow);
     });
 
     // Optional Elder / Blacksmith beard

@@ -296,7 +296,8 @@ export class Fighter {
           eyeGlow: bossConfig.eyeGlow,
           guard: bossConfig.accent,
           staggerColor: bossConfig.accent,
-          scale: (bossConfig.scale || 1.18) * 1.18,
+          // M21: Explicit towering boss scale (1.38x–1.56x human grandmasters, 2.08x–2.15x mythical/sovereign!)
+          scale: bossConfig.scale || 1.44,
           shoulderHalfWidth: (bossConfig.shoulderHalfWidth || 0.28) * 1.06,
           maxHp: bossConfig.maxHp,
           maxPosture: bossConfig.maxPosture,

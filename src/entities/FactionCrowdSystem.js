@@ -148,7 +148,8 @@ export class FactionCrowdSystem {
           currentYaw: baseYaw,
           kataGroup,
           phase: rng() * Math.PI * 2,
-          scale: tier === 'elder' ? 1.15 : tier === 'inner' ? 1.05 : 0.96 + rng() * 0.08,
+          // M21: Player-Height Sect Disciples (1.20x–1.24x Outer/Inner, 1.38x Elders!)
+          scale: tier === 'elder' ? 1.38 : tier === 'inner' ? 1.25 : 1.19 + rng() * 0.06,
           state: 'instanced', // 'instanced' | 'promoted' | 'defeated'
           respawnTimer: 0,
         });
@@ -253,44 +254,71 @@ export class FactionCrowdSystem {
     const count = this.disciples.length;
     const matBase = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.72,
+      roughness: 0.68,
       metalness: 0.14,
     });
+    // Subtle Fresnel ink-rim highlight for crisp silhouette separation across 300 instanced disciples
+    matBase.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `vec3 vDir = normalize(vViewPosition);
+         float rim = pow(1.0 - max(dot(normalize(normal), vDir), 0.0), 3.0);
+         gl_FragColor.rgb += vec3(0.24, 0.26, 0.32) * rim * 0.45;
+         #include <dithering_fragment>`
+      );
+    };
     const sashMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.5,
-      metalness: 0.25,
+      roughness: 0.48,
+      metalness: 0.28,
     });
     const skinMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.65,
+      roughness: 0.62,
     });
     const hatMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.62,
-      metalness: 0.18,
+      roughness: 0.58,
+      metalness: 0.22,
     });
     const weaponMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.3,
-      metalness: 0.78,
+      roughness: 0.28,
+      metalness: 0.8,
     });
 
-    // 1. Sculpted Martial Robe / Hakama Silhouette
-    const robeGeo = new THREE.CylinderGeometry(0.24, 0.42, 1.38, 7);
-    robeGeo.translate(0, 0.72, 0);
-    // 2. Shoulder Mantle & Waist Obi Sash
-    const sashGeo = new THREE.CylinderGeometry(0.32, 0.3, 0.42, 7);
-    sashGeo.translate(0, 1.18, 0);
+    // 1. Sculpted Lathe V-Tapered Haori + Flared Hakama Martial Silhouette (75% Player Fidelity in 1 draw call!)
+    const robePts = [
+      new THREE.Vector2(0.01, 0.0),
+      new THREE.Vector2(0.22, 0.02), // Boots base
+      new THREE.Vector2(0.18, 0.26), // Tapered ankles
+      new THREE.Vector2(0.39, 0.42), // Flared pleated hakama hem
+      new THREE.Vector2(0.29, 0.82), // Hip / waist taper
+      new THREE.Vector2(0.21, 0.94), // Narrow athletic waist
+      new THREE.Vector2(0.34, 1.38), // Broad V-tapered haori chest & shoulders
+      new THREE.Vector2(0.14, 1.5),  // Collar / neck base
+      new THREE.Vector2(0.01, 1.51),
+    ];
+    const robeGeo = new THREE.LatheGeometry(robePts, 9);
+    // 2. Sculpted Obi Waist Sash + Shoulder Mantle Band
+    const sashPts = [
+      new THREE.Vector2(0.23, 0.86),
+      new THREE.Vector2(0.255, 0.96),
+      new THREE.Vector2(0.23, 1.02),
+      new THREE.Vector2(0.365, 1.36),
+      new THREE.Vector2(0.32, 1.46),
+      new THREE.Vector2(0.16, 1.49),
+    ];
+    const sashGeo = new THREE.LatheGeometry(sashPts, 9);
     // 3. Head
-    const headGeo = new THREE.SphereGeometry(0.19, 8, 7);
-    headGeo.translate(0, 1.62, 0);
+    const headGeo = new THREE.SphereGeometry(0.175, 8, 7);
+    headGeo.translate(0, 1.66, 0);
     // 4. Conical Kasa / Martial Crown
-    const hatGeo = new THREE.ConeGeometry(0.42, 0.22, 8);
-    hatGeo.translate(0, 1.8, 0);
+    const hatGeo = new THREE.ConeGeometry(0.44, 0.22, 8);
+    hatGeo.translate(0, 1.84, 0);
     // 5. Carried Martial Blade (Jian / Sabre / Cleaver)
-    const weaponGeo = new THREE.BoxGeometry(0.06, 1.18, 0.11);
-    weaponGeo.translate(0.38, 1.18, 0.24);
+    const weaponGeo = new THREE.BoxGeometry(0.06, 1.24, 0.11);
+    weaponGeo.translate(0.4, 1.2, 0.24);
 
     this.robeMesh = new THREE.InstancedMesh(robeGeo, matBase, count);
     this.sashMesh = new THREE.InstancedMesh(sashGeo, sashMat, count);
@@ -329,6 +357,8 @@ export class FactionCrowdSystem {
       const root = new THREE.Group();
       root.position.copy(lt.pos);
       root.rotation.y = lt.baseYaw;
+      // M21: Player-Height Heroic Lieutenant Scale (1.26x!)
+      root.scale.setScalar(1.26);
 
       const robeMat = new THREE.MeshStandardMaterial({
         color: pal.elder.robe,

@@ -1,6 +1,8 @@
 import {
   WORLD_BOUND,
   WORLD_LANDMARKS,
+  WORLD_ROADS,
+  BROKEN_HUT_POS,
   VILLAGES,
   FACTION_STRONGHOLDS,
   BIOME_LAKES,
@@ -11,7 +13,7 @@ import {
   getBiomeAt,
 } from '../world/OpenWorld.js';
 
-const RADAR_RADIUS_METERS = 115; // Crisp 115m player-centered radar radius across the 640x640 world
+const RADAR_RADIUS_METERS = 135; // Crisp 135m player-centered radar radius across the 1000x1000 world
 
 export class Minimap {
   constructor() {
@@ -43,6 +45,9 @@ export class Minimap {
   }
 
   _getCurrentZoneName(px, pz) {
+    if (Math.hypot(px - BROKEN_HUT_POS.x, pz - BROKEN_HUT_POS.z) < 34) {
+      return 'RUINED BAMBOO HUT';
+    }
     const dBoss = Math.hypot(px - WORLD_LANDMARKS.bossArena.x, pz - WORLD_LANDMARKS.bossArena.z);
     if (dBoss < 28) return 'CRIMSON MAPLE RUINS';
 
@@ -147,11 +152,12 @@ export class Minimap {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawBiomeWash(0, 32, 92, 'rgba(255, 160, 200, 0.36)');
-    drawBiomeWash(152, 28, 132, 'rgba(58, 172, 96, 0.34)');
-    drawBiomeWash(0, -162, 134, 'rgba(222, 68, 54, 0.32)');
-    drawBiomeWash(-156, -42, 128, 'rgba(235, 190, 56, 0.36)');
-    drawBiomeWash(-124, 92, 126, 'rgba(136, 98, 224, 0.34)');
+    drawBiomeWash(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 130, 'rgba(255, 160, 200, 0.36)');
+    drawBiomeWash(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 92, 'rgba(58, 172, 96, 0.36)');
+    drawBiomeWash(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 175, 'rgba(58, 172, 96, 0.34)');
+    drawBiomeWash(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 185, 'rgba(222, 68, 54, 0.32)');
+    drawBiomeWash(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 175, 'rgba(235, 190, 56, 0.36)');
+    drawBiomeWash(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 155, 'rgba(136, 98, 224, 0.34)');
 
     // 2. Subtle world-anchored grid lines (scroll smoothly as the player moves!)
     ctx.strokeStyle = 'rgba(20, 24, 34, 0.075)';
@@ -176,22 +182,20 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // 3. Stone Pilgrimage Trails connecting Sanctuary -> Bridges -> Biomes
-    ctx.strokeStyle = 'rgba(116, 108, 96, 0.42)';
-    ctx.lineWidth = Math.max(2.4, 5.2 * scale);
+    // 3. Natural Dirt/Stone Forkroads & Pilgrimage Highways across 1000x1000
+    ctx.strokeStyle = 'rgba(116, 104, 86, 0.56)';
     ctx.lineCap = 'round';
-    const drawRoad = (x1, z1, x2, z2) => {
-      const p1 = this._worldToRadar(x1, z1, playerPos, size);
-      const p2 = this._worldToRadar(x2, z2, playerPos, size);
+    ctx.lineJoin = 'round';
+    WORLD_ROADS.forEach((road) => {
+      ctx.lineWidth = Math.max(2.2, road.width * 1.15 * scale);
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      road.points.forEach(([rx, rz], idx) => {
+        const pt = this._worldToRadar(rx, rz, playerPos, size);
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
       ctx.stroke();
-    };
-    drawRoad(0, 44, 0, -162);
-    drawRoad(0, 28, 152, 28);
-    drawRoad(0, 42, -124, 92);
-    drawRoad(-4, -36, -156, -42);
+    });
 
     // 3.5. Stepped Climbable Cliff Plateaus
     ctx.fillStyle = 'rgba(92, 84, 74, 0.24)';
@@ -231,8 +235,8 @@ export class Minimap {
     ctx.lineWidth = Math.max(6, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    const minRX = Math.max(-320, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
-    const maxRX = Math.min(320, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
+    const minRX = Math.max(-500, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
+    const maxRX = Math.min(500, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
     let startedRiver = false;
     for (let wx = minRX; wx <= maxRX; wx += 6) {
       const pt = this._worldToRadar(wx, getRiverCenterZ(wx), playerPos, size);

@@ -1,6 +1,10 @@
 import {
   WORLD_SIZE,
   WORLD_BOUND,
+  WORLD_LANDMARKS,
+  WORLD_ROADS,
+  BROKEN_HUT_POS,
+  SPAWN_TERRACE_POS,
   VILLAGES,
   FACTION_STRONGHOLDS,
   BIOME_LAKES,
@@ -13,20 +17,33 @@ import { BOSS_ROSTER, REGIONAL_BOSS_IDS, ALL_BOSS_IDS } from '../combat/BossRost
 import { MOB_ARCHETYPES, MOB_ARCHETYPE_IDS } from '../entities/MobCatalog.js';
 
 const FAST_TRAVEL_NODES = [
-  { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 44, alwaysOpen: true },
+  {
+    id: 'bambooHut',
+    name: 'Ruined Bamboo Hut (Start)',
+    x: SPAWN_TERRACE_POS.x,
+    z: SPAWN_TERRACE_POS.z,
+    alwaysOpen: true,
+  },
   {
     id: 'blossomTown',
     name: 'Blossom-Creek Market Town',
-    x: 46,
-    z: 62,
+    x: VILLAGES[0].fastTravelPos.x,
+    z: VILLAGES[0].fastTravelPos.z,
     alwaysOpen: true,
     isVillage: true,
   },
   {
+    id: 'shrine',
+    name: 'Sakura Sanctuary Shrine',
+    x: WORLD_LANDMARKS.shrine.x,
+    z: WORLD_LANDMARKS.shrine.z + 12,
+    alwaysOpen: true,
+  },
+  {
     id: 'cloudMistOutpost',
     name: 'Cloud-Mist Ridge Outpost',
-    x: -78,
-    z: -38,
+    x: VILLAGES[1].fastTravelPos.x,
+    z: VILLAGES[1].fastTravelPos.z,
     alwaysOpen: true,
     isVillage: true,
   },
@@ -34,18 +51,18 @@ const FAST_TRAVEL_NODES = [
     id: 'sealAltar',
     name: 'Ancient Ink Seal Altar',
     x: SEAL_ALTAR_POS.x,
-    z: SEAL_ALTAR_POS.z + 5.5,
+    z: SEAL_ALTAR_POS.z + 8.0,
     alwaysOpen: true,
   },
-  { id: 'bossArena', name: 'Crimson Maple Ruins', x: 0, z: -132, bossId: 'kurogane' },
-  { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 124, z: 28, bossId: 'vermilion' },
-  { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -128, z: -32, bossId: 'zenko' },
-  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -94, z: 74, bossId: 'kageyama' },
-  { id: 'skyPavilion', name: 'Orthodox Sky Citadel Gate', x: 168, z: -108, bossId: 'sword-saint', isStronghold: true },
-  { id: 'crimsonRavine', name: 'Unorthodox Crimson Fortress Gate', x: 168, z: 106, bossId: 'blood-warlord', isStronghold: true },
-  { id: 'lotusPavilion', name: 'Moonlit Lotus Pavilion', x: 56, z: 106, bossId: 'phantom-courtesan' },
-  { id: 'dragonCataract', name: 'Jade Dragon Cataract', x: -94, z: -158, bossId: 'jade-dragon' },
-  { id: 'demonAltar', name: 'Heavenly Demon Castle Gate', x: -188, z: -110, bossId: 'heavenly-demon', isStronghold: true },
+  { id: 'bossArena', name: 'Crimson Maple Ruins', x: WORLD_LANDMARKS.bossArena.x, z: WORLD_LANDMARKS.bossArena.z + 30, bossId: 'kurogane' },
+  { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: WORLD_LANDMARKS.bambooGrove.x - 30, z: WORLD_LANDMARKS.bambooGrove.z, bossId: 'vermilion' },
+  { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: WORLD_LANDMARKS.mountainSummit.x + 30, z: WORLD_LANDMARKS.mountainSummit.z, bossId: 'zenko' },
+  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: WORLD_LANDMARKS.shadowGorge.x + 34, z: WORLD_LANDMARKS.shadowGorge.z - 14, bossId: 'kageyama' },
+  { id: 'skyPavilion', name: 'Orthodox Sky Citadel Gate', x: FACTION_STRONGHOLDS[1].gatePos.x, z: FACTION_STRONGHOLDS[1].gatePos.z + 4, bossId: 'sword-saint', isStronghold: true },
+  { id: 'crimsonRavine', name: 'Unorthodox Crimson Fortress Gate', x: FACTION_STRONGHOLDS[2].gatePos.x, z: FACTION_STRONGHOLDS[2].gatePos.z - 4, bossId: 'blood-warlord', isStronghold: true },
+  { id: 'lotusPavilion', name: 'Moonlit Lotus Pavilion', x: WORLD_LANDMARKS.lotusPavilion.x, z: WORLD_LANDMARKS.lotusPavilion.z - 34, bossId: 'phantom-courtesan' },
+  { id: 'dragonCataract', name: 'Jade Dragon Cataract', x: WORLD_LANDMARKS.dragonCataract.x, z: WORLD_LANDMARKS.dragonCataract.z + 36, bossId: 'jade-dragon' },
+  { id: 'demonAltar', name: 'Heavenly Demon Castle Gate', x: FACTION_STRONGHOLDS[0].gatePos.x, z: FACTION_STRONGHOLDS[0].gatePos.z + 4, bossId: 'heavenly-demon', isStronghold: true },
 ];
 
 // Dynamically build the 60-entry Chronicle Bestiary (10 Bosses + 50 Unique Mob Variations)
@@ -422,16 +439,17 @@ export class WorldMapUI {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawMapBiome(0, 32, 98, 'rgba(255, 148, 196, 0.38)');
-    drawMapBiome(152, 28, 142, 'rgba(54, 174, 96, 0.36)');
-    drawMapBiome(0, -162, 144, 'rgba(224, 68, 48, 0.34)');
-    drawMapBiome(-156, -42, 138, 'rgba(238, 192, 52, 0.38)');
-    drawMapBiome(-124, 92, 136, 'rgba(136, 94, 228, 0.35)');
+    drawMapBiome(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 145, 'rgba(255, 148, 196, 0.38)');
+    drawMapBiome(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 108, 'rgba(54, 174, 96, 0.36)');
+    drawMapBiome(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 200, 'rgba(54, 174, 96, 0.36)');
+    drawMapBiome(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 210, 'rgba(224, 68, 48, 0.34)');
+    drawMapBiome(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 195, 'rgba(238, 192, 52, 0.38)');
+    drawMapBiome(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 180, 'rgba(136, 94, 228, 0.35)');
 
-    // 2. World-Anchored Cartography Grid (640x640 realm — pans & zooms smoothly)
+    // 2. World-Anchored Cartography Grid (1000x1000 realm — pans & zooms smoothly)
     ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
     ctx.lineWidth = 1;
-    for (let g = -300; g <= 300; g += 50) {
+    for (let g = -480; g <= 480; g += 60) {
       const px = this._worldToCanvas(g, 0, size).x;
       const py = this._worldToCanvas(0, g, size).y;
       ctx.beginPath();
@@ -450,22 +468,30 @@ export class WorldMapUI {
     ctx.strokeRect(tl.x, tl.y, WORLD_BOUND * 2 * scale, WORLD_BOUND * 2 * scale);
     ctx.setLineDash([]);
 
-    // 4. Pilgrimage Roads
-    ctx.strokeStyle = 'rgba(104, 96, 86, 0.42)';
-    ctx.lineWidth = Math.max(3, 4.8 * scale);
+    // 4. Natural Dirt/Stone Forkroads & Pilgrimage Highways across 1000x1000
+    ctx.strokeStyle = 'rgba(108, 96, 78, 0.56)';
     ctx.lineCap = 'round';
-    const drawRoad = (x1, z1, x2, z2) => {
-      const p1 = this._worldToCanvas(x1, z1, size);
-      const p2 = this._worldToCanvas(x2, z2, size);
+    ctx.lineJoin = 'round';
+    WORLD_ROADS.forEach((road) => {
+      ctx.lineWidth = Math.max(2.6, road.width * 1.1 * scale);
       ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
+      road.points.forEach(([rx, rz], idx) => {
+        const pt = this._worldToCanvas(rx, rz, size);
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
       ctx.stroke();
-    };
-    drawRoad(0, 44, 0, -162);
-    drawRoad(0, 28, 152, 28);
-    drawRoad(0, 42, -124, 92);
-    drawRoad(-4, -36, -156, -42);
+    });
+
+    // Broken Bamboo Hut Origin Marker
+    const hutPt = this._worldToCanvas(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, size);
+    ctx.fillStyle = '#2e8c52';
+    ctx.strokeStyle = '#181a22';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(hutPt.x, hutPt.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
     // 4.5. Stepped Climbable Cliff Plateaus
     ctx.fillStyle = 'rgba(92, 84, 72, 0.24)';
@@ -497,9 +523,9 @@ export class WorldMapUI {
     ctx.lineWidth = Math.max(10, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -316; wx <= 316; wx += 8) {
+    for (let wx = -496; wx <= 496; wx += 10) {
       const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
-      if (wx === -316) ctx.moveTo(pt.x, pt.y);
+      if (wx === -496) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

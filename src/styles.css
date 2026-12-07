@@ -4001,3 +4001,15 @@ body.victory-vignette::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* === Milestone 21: Murim Regressor Title Prologue Styling === */
+.title-regressor-lore {
+  margin: 4px 0 6px 0;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 1.48;
+  font-style: italic;
+  color: rgba(34, 28, 22, 0.86);
+  background: rgba(28, 24, 18, 0.06);
+  border-left: 2.5px solid #9e2226;
+}

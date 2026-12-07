@@ -1767,6 +1767,27 @@ export class CombatSystem {
         b.position.copy(endPos);
         this.audio.playWhoosh(false);
       },
+      onBossEvade: (b, style, dir) => {
+        // M21: Acrobatic Boss Backflip / Sidestep against Player Heavy Windups!
+        const startPos = b.position.clone();
+        const fwdX = Math.sin(b.facingYaw);
+        const fwdZ = Math.cos(b.facingYaw);
+        let evadeDir;
+        if (style === 'backflip') {
+          evadeDir = new THREE.Vector3(-fwdX, 0, -fwdZ);
+        } else {
+          evadeDir = new THREE.Vector3(Math.cos(b.facingYaw) * dir, 0, -Math.sin(b.facingYaw) * dir);
+        }
+        b.startDodge(evadeDir, { isSprinting: false });
+        this.impactVfx.spawnAfterimages(
+          startPos,
+          startPos.clone().addScaledVector(evadeDir, 2.2),
+          b.facingYaw,
+          2
+        );
+        this.audio.playWhoosh(false);
+        this._emitCallout(style === 'backflip' ? 'BOSS BACKFLIP EVADE' : 'BOSS SIDESTEP', 'blue');
+      },
     });
 
     this._tempDiff = new THREE.Vector3();
@@ -2694,6 +2715,10 @@ export class CombatSystem {
     defender.hitFlashTimer = 0.12;
     this.impactVfx.spawnInkHit(defender.getCenterWorld(new THREE.Vector3()), diff.normalize(), true);
 
+    if (defender.isBoss && attacker.role === 'player' && this.bossAI) {
+      this.bossAI.notifyBossStruck(atk);
+    }
+
     if (defender.hp <= 0) {
       this._triggerDeath(defender);
     } else if (defender.posture <= 0 && !defender.isStaggered) {
@@ -2873,7 +2898,16 @@ export class CombatSystem {
 
     this._tempDiff.subVectors(defender.position, attacker.position).setY(0);
     const dist = this._tempDiff.length();
-    if (dist > atk.range) return;
+    // M21: Account for towering boss hitbox radius so player hits always connect smoothly!
+    const effectiveRange =
+      atk.range +
+      (defender.isBoss && defender.palette && defender.palette.scale > 1.3
+        ? (defender.palette.scale - 1.22) * 0.85
+        : 0) +
+      (attacker.isBoss && attacker.palette && attacker.palette.scale > 1.3
+        ? (attacker.palette.scale - 1.22) * 0.65
+        : 0);
+    if (dist > effectiveRange) return;
 
     const fwdX = Math.sin(attacker.facingYaw);
     const fwdZ = Math.cos(attacker.facingYaw);
@@ -2966,6 +3000,22 @@ export class CombatSystem {
         return;
       }
 
+      // M21: Heavy Attacks & Martial Kicks shatter active Boss Guard!
+      if (defender.isBoss && (atk.isHeavy || atk.isKick)) {
+        defender.isGuarding = false;
+        if (this.bossAI) this.bossAI.guardTimer = 0;
+        defender.posture = Math.max(0, defender.posture - Math.round(atk.postureDamage * 1.15));
+        defender.hitstunTimer = 0.42;
+        this.impactVfx.spawnSparks(this._tempHitPos, strikeDir, true, 0xff8a30);
+        this.audio.playSlashHit(true);
+        this.triggerHitstop(0.065);
+        this._emitCallout('GUARD CRUSHED!', 'gold');
+        if (defender.posture <= 0) {
+          this._triggerPostureBreak(defender);
+        }
+        return;
+      }
+
       const isDeflect = defender.guardHoldTime <= DEFLECT_WINDOW + graceBonus;
       if (isDeflect) {
         if (defender.role === 'player') {
@@ -2999,7 +3049,13 @@ export class CombatSystem {
         this.triggerHitstop(0.075);
         this.camera.addTrauma(0.46);
         this.camera.addDirectionalRecoil(strikeDir.clone().negate(), 0.22);
-        this._emitCallout('DEFLECT', 'gold');
+        if (defender.isBoss) {
+          attacker.velocity.addScaledVector(strikeDir.clone().negate(), 5.5);
+          if (this.bossAI) this.bossAI.notifyBossDeflectSuccess();
+          this._emitCallout('BOSS DEFLECT! USE HEAVY / KICK', 'crimson');
+        } else {
+          this._emitCallout('DEFLECT', 'gold');
+        }
         if (defender.role === 'player') this._emitEvent('deflect');
 
         if (attacker.posture <= 0) {
@@ -3275,6 +3331,10 @@ export class CombatSystem {
       if (defender.posture <= 0 && !defender.isStaggered && defender.hp > 0) {
         this._triggerPostureBreak(defender);
       }
+    }
+
+    if (defender.isBoss && attacker.role === 'player' && this.bossAI) {
+      this.bossAI.notifyBossStruck(atk);
     }
 
     if (defender.hp <= 0) {

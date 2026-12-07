@@ -9,11 +9,13 @@ import {
   VILLAGES,
   isInVillageSafeZone,
   SPAWN_TERRACE_POS,
+  FORKROAD_POS,
   BRIDGES,
   BLACKSMITH_POS,
   SEAL_ALTAR_POS,
   RIVER_HALF_WIDTH,
   getRiverCenterZ,
+  getRoadInfoAt,
   getWaterSurfaceAt,
   resolveWorldCollision,
   getTerrainHeight,
@@ -99,8 +101,8 @@ player.facingYaw = SPAWN_TERRACE_POS.yaw;
 player.pillBuffs = { cuiti: 0, xuesha: 0, qingfeng: 0 };
 scene.add(player.root);
 
-// M18: Wayfarer Shrine Apothecary Chest position (opposite the Shrine Blacksmith)
-const SHRINE_APOTHECARY_POS = { x: -5.4, z: 29.0 };
+// M18/M21: Wayfarer Shrine Apothecary Chest position (opposite the Shrine Blacksmith at (0, 56))
+const SHRINE_APOTHECARY_POS = { x: -5.4, z: 53.0 };
 
 // Persistent World Boss Slain State
 function loadSlainSet() {
@@ -1253,6 +1255,7 @@ const titleScreen = new TitleScreen({
     pauseMenu.setDojoModeVisible(false);
     setRoamingVisible(true);
     setVillageNpcsVisible(true);
+    factionCrowd.setVisible(true);
     hud.updateGourd(inventory);
     hud.updatePill(inventory, player.pillBuffs);
     hud.updateMount(mountSystem, inventory);
@@ -1274,6 +1277,11 @@ const titleScreen = new TitleScreen({
       hud.setVisible(true);
       minimap.setVisible(true);
       if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+      hud.showBanner(
+        'AWAKENED IN RUIN · BAMBOO FOOTHILLS',
+        'MEMORIES FRAGMENTED, MARTIAL INSTINCT UNBROKEN · LEFT FORK: VILLAGE · RIGHT FORK: LAKE & SHRINE',
+        4.2
+      );
       updatePointerLockPill();
     });
   },
@@ -1640,6 +1648,16 @@ function handleInteract() {
     return;
   }
 
+  // 2.35. Read the Natural Forkroad Wooden Signpost outside the Ruined Bamboo Hut
+  if (!isSparringDojo && Math.hypot(player.position.x - FORKROAD_POS.x, player.position.z - FORKROAD_POS.z) < 4.5) {
+    hud.showBanner(
+      'BAMBOO FOOTHILL FORKROAD',
+      'LEFT / NE TRAIL → BLOSSOM-CREEK MARKET TOWN · RIGHT / EAST TRAIL → SAKURA MIRROR LAKE & SHRINE',
+      3.8
+    );
+    return;
+  }
+
   // 2.4. Talk to nearest Named Sect Lieutenant / Envoy (9 interactive Lieutenants across 3 Strongholds!)
   const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
   if (nearLt) {
@@ -1990,8 +2008,8 @@ function getFootstepSurface(pos) {
     }
   }
 
-  // 3. Stone courtyards, shrines, ruins, summit, or main central cobblestone road
-  if (Math.abs(pos.x) < 4.5 && pos.z > -106 && pos.z < 48) return 'stone';
+  // 3. Stone courtyards, shrines, ruins, summit, or any natural forkroad/pilgrimage highway
+  if (getRoadInfoAt(pos.x, pos.z).onRoad) return 'stone';
   const stoneLandmarks = [
     WORLD_LANDMARKS.shrine,
     WORLD_LANDMARKS.sealAltar,
@@ -2191,6 +2209,9 @@ function fixedUpdate(dt) {
   // Contextual [E] Interact Prompt (Execution > Chest > Village NPC > Shrine Apothecary > Blacksmith > Altar > Shrine)
   if (interactPrompt) {
     const nearChest = world.getNearestClosedChest(player.position, 3.2);
+    const nearSignpost =
+      !isSparringDojo &&
+      Math.hypot(player.position.x - FORKROAD_POS.x, player.position.z - FORKROAD_POS.z) < 4.5;
     const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
     const nearNpc = getNearestVillageNpc(3.4);
     const distShrineApoth = Math.hypot(
@@ -2216,6 +2237,9 @@ function fixedUpdate(dt) {
       interactPrompt.classList.remove('hidden');
     } else if (nearChest && !combat.duelEnded) {
       interactPrompt.textContent = `[E] OPEN CHEST · ${nearChest.def.name.toUpperCase()}`;
+      interactPrompt.classList.remove('hidden');
+    } else if (nearSignpost && !combat.duelEnded) {
+      interactPrompt.textContent = '[E] READ FORKROAD SIGNPOST (LEFT: VILLAGE · RIGHT: LAKE & SHRINE)';
       interactPrompt.classList.remove('hidden');
     } else if (nearLt && !combat.duelEnded) {
       interactPrompt.textContent = `[E] SPEAK WITH ${nearLt.name.toUpperCase()} (${nearLt.title.toUpperCase()})`;

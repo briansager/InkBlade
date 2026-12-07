@@ -74,9 +74,19 @@ export class RoamingEnemy {
   _buildVisual() {
     this.inkMat = new THREE.MeshStandardMaterial({
       color: this.cfg.bodyHex !== undefined ? this.cfg.bodyHex : 0x243044,
-      roughness: this.family === 'mythical' ? 0.42 : 0.68,
-      metalness: this.rigType === 'brute' ? 0.28 : this.family === 'mythical' ? 0.22 : 0.12,
+      roughness: this.family === 'mythical' ? 0.42 : 0.66,
+      metalness: this.rigType === 'brute' ? 0.28 : this.family === 'mythical' ? 0.22 : 0.14,
     });
+    // M21: Subtle Fresnel ink-rim highlight matching player readability
+    this.inkMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `vec3 vDir = normalize(vViewPosition);
+         float rim = pow(1.0 - max(dot(normalize(normal), vDir), 0.0), 3.0);
+         gl_FragColor.rgb += vec3(0.26, 0.28, 0.34) * rim * 0.48;
+         #include <dithering_fragment>`
+      );
+    };
     this.inkDarkMat = new THREE.MeshStandardMaterial({
       color: this.cfg.clothHex !== undefined ? this.cfg.clothHex : 0x161b26,
       roughness: 0.76,
@@ -344,8 +354,8 @@ export class RoamingEnemy {
   }
 
   _buildBruteVisual() {
-    // Hulking Armored Brute / Grizzly / Jade Terracotta / Crimson Oni Berserker
-    this.bodyGroup.scale.setScalar(1.26 * (this.cfg.scale || 1.0));
+    // M21: Towering Brute Proportions (1.46x–1.58x!) with sculpted armor & muscle silhouette
+    this.bodyGroup.scale.setScalar(1.46 * (this.cfg.scale || 1.0));
 
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.24, 0.82, 8), this.inkMat);
     torso.scale.set(1.22, 1.0, 0.9);
@@ -449,34 +459,65 @@ export class RoamingEnemy {
   }
 
   _buildHumanoidVisual() {
-    this.bodyGroup.scale.setScalar(this.cfg.scale || 1.0);
+    // M21: Player-Height Humanoid Mobs (~1.22x base) with 75-80% Player Anatomical Fidelity!
+    this.bodyGroup.scale.setScalar((this.cfg.scale || 1.0) * 1.22);
 
-    // Colorful multi-tone V-tapered haori torso + obi sash + lapels
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.16, 0.74, 8), this.inkMat);
-    torso.scale.set(1.12, 1.0, 0.84);
-    torso.position.set(0, 1.14, 0);
+    // Sculpted V-tapered haori chest + layered obi sash + crossed lapels + shoulder pauldrons
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.17, 0.74, 9), this.inkMat);
+    torso.scale.set(1.14, 1.0, 0.85);
+    torso.position.set(0, 1.16, 0);
     torso.castShadow = true;
     this.bodyGroup.add(torso);
 
-    const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.11, 10), this.accentMat);
-    obi.scale.set(1.1, 1, 0.86);
-    obi.position.set(0, 0.82, 0);
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.24), this.inkDarkMat);
+    chestPlate.position.set(0, 1.24, 0.04);
+    this.bodyGroup.add(chestPlate);
+
+    const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.13, 10), this.accentMat);
+    obi.scale.set(1.12, 1, 0.88);
+    obi.position.set(0, 0.83, 0);
     this.bodyGroup.add(obi);
 
+    // Waist sash hanging ribbons
+    [-0.08, 0.08].forEach((ox, idx) => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.3, 0.024), this.accentMat);
+      rib.position.set(ox, 0.67, 0.16);
+      rib.rotation.z = idx === 0 ? 0.1 : -0.1;
+      this.bodyGroup.add(rib);
+    });
+
+    // Sculpted Shoulder Deltoid Pauldrons & Crossed Haori Lapels
     [-1, 1].forEach((side) => {
-      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.025), this.accentMat);
-      lapel.position.set(side * 0.075, 1.24, 0.145);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 7), this.inkDarkMat);
+      pauldron.scale.set(1.22, 0.85, 1.08);
+      pauldron.position.set(side * 0.31, 1.44, 0);
+      pauldron.castShadow = true;
+      this.bodyGroup.add(pauldron);
+
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.34, 0.028), this.accentMat);
+      lapel.position.set(side * 0.08, 1.25, 0.168);
       lapel.rotation.z = side * 0.26;
       this.bodyGroup.add(lapel);
     });
 
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.12, 8), this.inkDarkMat);
+    neck.position.set(0, 1.54, 0);
+    this.bodyGroup.add(neck);
+
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), this.inkDarkMat);
-    head.position.set(0, 1.67, 0);
+    head.position.set(0, 1.68, 0);
     this.bodyGroup.add(head);
 
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.028, 0.04), this.accentMat);
-    eye.position.set(0, 1.67, 0.142);
-    this.bodyGroup.add(eye);
+    // Expressive eyes + fierce slanted brows
+    [-1, 1].forEach((side) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.024, 0.036), this.accentMat);
+      eye.position.set(side * 0.052, 1.68, 0.144);
+      eye.userData.skipInkOutline = true;
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, 0.02), this.inkMat);
+      brow.position.set(side * 0.052, 1.715, 0.146);
+      brow.rotation.z = side * 0.22;
+      this.bodyGroup.add(eye, brow);
+    });
 
     const hv = this.cfg.headVisual || 'jingasa';
     if (hv === 'hood') {
@@ -541,9 +582,9 @@ export class RoamingEnemy {
       this.bodyGroup.add(hat, hatTrim);
     }
 
-    // Wide uncrossed legs with hakama panels
+    // Wide uncrossed martial legs with pleated hakama panels, calf greaves & boots
     this.legs = [];
-    const legGeo = new THREE.CylinderGeometry(0.072, 0.052, 0.78, 7);
+    const legGeo = new THREE.CylinderGeometry(0.078, 0.056, 0.78, 7);
     [-0.155, 0.155].forEach((lx, idx) => {
       const legPivot = new THREE.Group();
       legPivot.position.set(lx, 0.78, 0);
@@ -553,9 +594,13 @@ export class RoamingEnemy {
       leg.castShadow = true;
       legPivot.add(leg);
 
-      const hakama = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.135, 0.38, 7), this.inkMat);
-      hakama.position.y = -0.2;
+      const hakama = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.16, 0.44, 7), this.inkMat);
+      hakama.position.y = -0.22;
       legPivot.add(hakama);
+
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.22), this.inkDarkMat);
+      boot.position.set(0, -0.74, 0.04);
+      legPivot.add(boot);
 
       this.bodyGroup.add(legPivot);
       this.legs.push(legPivot);
