@@ -15,6 +15,7 @@ export class PauseMenu {
     onResume,
     onReconfigureDojo = null,
     onOpenSkillTree,
+    onOpenFactions = null,
     onRestart,
     onReturnTitle,
     onSettingsChange,
@@ -25,6 +26,7 @@ export class PauseMenu {
     this.resumeBtn = document.getElementById('pause-resume-btn');
     this.dojoBtn = document.getElementById('pause-dojo-btn');
     this.cultivateBtn = document.getElementById('pause-cultivate-btn');
+    this.factionsBtn = document.getElementById('pause-factions-btn');
     this.restartBtn = document.getElementById('pause-restart-btn');
     this.titleBtn = document.getElementById('pause-title-btn');
 
@@ -57,6 +59,9 @@ export class PauseMenu {
     }
     if (this.cultivateBtn && onOpenSkillTree) {
       this.cultivateBtn.addEventListener('click', () => onOpenSkillTree());
+    }
+    if (this.factionsBtn && onOpenFactions) {
+      this.factionsBtn.addEventListener('click', () => onOpenFactions());
     }
     if (this.restartBtn && onRestart) {
       this.restartBtn.addEventListener('click', () => onRestart());

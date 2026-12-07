@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBiomeAt, isInVillageSafeZone } from '../world/OpenWorld.js';
+import { getBiomeAt, isInVillageSafeZone, getFactionStrongholdAt } from '../world/OpenWorld.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || './';
 const INTRO_VIDEO_URL = `${BASE}media/boss-intro.mp4`;
@@ -26,9 +26,9 @@ const FRIENDLY_TITLES = {
   'scenic-5.mp3': 'Wayfarer’s Dawn Pilgrimage',
   'scenic-6.mp3': 'Still Waters of Sakura Lake',
   'scenic-7.mp3': 'Lanterns of Blossom Creek',
-  'scenic-8.mp3': 'Cloud-Mist Mountain Tea',
-  'scenic-9.mp3': 'Echoes of the Ancient Scroll',
-  'scenic-10.mp3': 'Twilight Above the Cataract',
+  'scenic-8.mp3': 'White-Jade Pavilion (Orthodox Sky Citadel)',
+  'scenic-9.mp3': 'Black-Iron Ravine (Unorthodox Stronghold)',
+  'scenic-10.mp3': 'Nine-Nether Citadel (Heavenly Demon Castle)',
   'battle-theme-1.mp3': 'Bachi & Steel',
   'battle-0.mp3': 'Spray & Steel on the Crossing',
   'battle-1.mp3': 'Bachi & Steel',
@@ -39,9 +39,9 @@ const FRIENDLY_TITLES = {
   'battle-5.mp3': 'Iron Drums of the Ravine',
   'battle-6.mp3': 'Shadow Step Ambush',
   'battle-7.mp3': 'Whirlwind of Eight Trigrams',
-  'battle-8.mp3': 'Fangs in the Wisteria Mist',
-  'battle-9.mp3': 'Crimson Sabre Reckoning',
-  'battle-10.mp3': 'Thunder Over the Highlands',
+  'battle-8.mp3': 'Clash at the White-Jade Pavilion',
+  'battle-9.mp3': 'Crimson Brawl of Black-Iron Ravine',
+  'battle-10.mp3': 'Siege of the Nine-Nether Citadel',
   'boss-theme.mp3': 'Blade of the Iron Peak (Kurogane)',
   'boss-theme-2.mp3': 'Iron Titan March (Master Zenkō)',
   'boss-theme-3.mp3': 'Eclipse of the Sovereign (Final Boss)',
@@ -609,16 +609,22 @@ export class FlowMediaManager {
       }
     }
 
-    // 5. Priority-based dynamic track routing (Boss > Battle Skirmish > Village Theme > Scenic Rotation)
+    // 5. Priority-based dynamic track routing (Boss > Stronghold/Battle Skirmish > Village/Stronghold Scenic > Scenic Rotation)
     let desiredTrack = this._activeScenicId;
     const inVillage =
       playerPos && appMode === 'playing' ? isInVillageSafeZone(playerPos.x, playerPos.z) : null;
+    const inStronghold =
+      playerPos && appMode === 'playing' ? getFactionStrongholdAt(playerPos.x, playerPos.z) : null;
     if (appMode === 'title' || appMode === 'creator' || appMode === 'intro') {
       desiredTrack = REGISTRY.scenicIds[0];
     } else if (engagedBoss && !engagedBoss.isDead) {
       desiredTrack = REGISTRY.bossTrackMap[engagedBoss.bossId] || REGISTRY.bossTrackMap.kurogane;
     } else if (this._skirmishHoldTimer > 0) {
-      desiredTrack = this._activeBattleId;
+      const shBattleKey = inStronghold ? `battle:${inStronghold.battleTrack}` : null;
+      desiredTrack =
+        shBattleKey && SOUNDTRACK_CATALOG[shBattleKey] ? shBattleKey : this._activeBattleId;
+    } else if (inStronghold && SOUNDTRACK_CATALOG[`scenic:${inStronghold.scenicTrack}`]) {
+      desiredTrack = `scenic:${inStronghold.scenicTrack}`;
     } else if (inVillage && SOUNDTRACK_CATALOG['scenic:scenic-7.mp3']) {
       desiredTrack = 'scenic:scenic-7.mp3';
     } else {

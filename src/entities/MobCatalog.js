@@ -1024,21 +1024,21 @@ export const ROAMING_SPAWNS = [
   { id: 'sp_ronin_2', archetype: 'ronin', x: 4, z: -64 },
   { id: 'sp_wolf_2', archetype: 'wolf', x: 122, z: 52 },
 
-  // C. Unorthodox Crimson Ravine — South-East Badlands (6)
-  { id: 'sp_unortho_bandit_1', archetype: 'unorthodoxBandit', x: 124, z: 146 },
-  { id: 'sp_ravine_raider_1', archetype: 'crimsonRavineRaider', x: 148, z: 124 },
-  { id: 'sp_ashen_hyena_1', archetype: 'ashenHyena', x: 112, z: 184 },
-  { id: 'sp_crimson_oni_1', archetype: 'crimsonOni', x: 204, z: 126 },
-  { id: 'sp_unortho_bandit_2', archetype: 'unorthodoxBandit', x: 184, z: 208 },
-  { id: 'sp_ashen_hyena_2', archetype: 'ashenHyena', x: 136, z: 204 },
+  // C. Unorthodox Crimson Ravine — South-East Badlands (6, safely outside 58m Fortress Walls)
+  { id: 'sp_unortho_bandit_1', archetype: 'unorthodoxBandit', x: 102, z: 146 },
+  { id: 'sp_ravine_raider_1', archetype: 'crimsonRavineRaider', x: 124, z: 104 },
+  { id: 'sp_ashen_hyena_1', archetype: 'ashenHyena', x: 100, z: 194 },
+  { id: 'sp_crimson_oni_1', archetype: 'crimsonOni', x: 234, z: 126 },
+  { id: 'sp_unortho_bandit_2', archetype: 'unorthodoxBandit', x: 196, z: 228 },
+  { id: 'sp_ashen_hyena_2', archetype: 'ashenHyena', x: 126, z: 222 },
 
-  // D. Orthodox Sky-Pavilion Ridge — North-East (6)
-  { id: 'sp_ortho_sword_1', archetype: 'orthodoxSwordsman', x: 122, z: -132 },
-  { id: 'sp_ortho_elder_1', archetype: 'orthodoxElder', x: 132, z: -176 },
-  { id: 'sp_azure_crane_1', archetype: 'azureCrane', x: 208, z: -124 },
-  { id: 'sp_snow_wolf_1', archetype: 'snowSilverWolf', x: 118, z: -204 },
-  { id: 'sp_frost_kitsune_1', archetype: 'frostKitsune', x: 198, z: -206 },
-  { id: 'sp_ortho_sword_2', archetype: 'orthodoxSwordsman', x: 96, z: -116 },
+  // D. Orthodox Sky-Pavilion Ridge — North-East (6, safely outside 58m Citadel Walls)
+  { id: 'sp_ortho_sword_1', archetype: 'orthodoxSwordsman', x: 102, z: -132 },
+  { id: 'sp_ortho_elder_1', archetype: 'orthodoxElder', x: 104, z: -182 },
+  { id: 'sp_azure_crane_1', archetype: 'azureCrane', x: 232, z: -124 },
+  { id: 'sp_snow_wolf_1', archetype: 'snowSilverWolf', x: 112, z: -222 },
+  { id: 'sp_frost_kitsune_1', archetype: 'frostKitsune', x: 212, z: -224 },
+  { id: 'sp_ortho_sword_2', archetype: 'orthodoxSwordsman', x: 96, z: -102 },
 
   // E. Crimson Maple Ruins & Jade Dragon Cataract — North (9)
   { id: 'sp_naginata_1', archetype: 'naginata', x: -4, z: -96 },
@@ -1058,9 +1058,9 @@ export const ROAMING_SPAWNS = [
   { id: 'sp_iron_boar_1', archetype: 'ironTuskBoar', x: -48, z: -94 },
   { id: 'sp_grizzly_1', archetype: 'ginkgoGrizzly', x: -204, z: -46 },
   { id: 'sp_xiezhi_1', archetype: 'lightningXiezhi', x: -162, z: 14 },
-  { id: 'sp_demon_acolyte_1', archetype: 'demonBloodAcolyte', x: -146, z: -136 },
-  { id: 'sp_demon_sabre_1', archetype: 'demonSabreDisciple', x: -158, z: -208 },
-  { id: 'sp_hellhound_1', archetype: 'obsidianHellhound', x: -214, z: -124 },
+  { id: 'sp_demon_acolyte_1', archetype: 'demonBloodAcolyte', x: -126, z: -128 },
+  { id: 'sp_demon_sabre_1', archetype: 'demonSabreDisciple', x: -158, z: -234 },
+  { id: 'sp_hellhound_1', archetype: 'obsidianHellhound', x: -236, z: -108 },
 
   // G. Indigo Wisteria Gorge — South-West (7)
   { id: 'sp_kunai_1', archetype: 'kunai', x: -64, z: 54 },

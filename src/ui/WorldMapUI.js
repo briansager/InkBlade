@@ -2,6 +2,7 @@ import {
   WORLD_SIZE,
   WORLD_BOUND,
   VILLAGES,
+  FACTION_STRONGHOLDS,
   BIOME_LAKES,
   CLIMBABLE_PLATEAUS,
   BRIDGES,
@@ -40,11 +41,11 @@ const FAST_TRAVEL_NODES = [
   { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 124, z: 28, bossId: 'vermilion' },
   { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -128, z: -32, bossId: 'zenko' },
   { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -94, z: 74, bossId: 'kageyama' },
-  { id: 'skyPavilion', name: 'Orthodox Sky-Pavilion', x: 168, z: -132, bossId: 'sword-saint' },
-  { id: 'crimsonRavine', name: 'Unorthodox Crimson Ravine', x: 168, z: 128, bossId: 'blood-warlord' },
+  { id: 'skyPavilion', name: 'Orthodox Sky Citadel Gate', x: 168, z: -108, bossId: 'sword-saint', isStronghold: true },
+  { id: 'crimsonRavine', name: 'Unorthodox Crimson Fortress Gate', x: 168, z: 106, bossId: 'blood-warlord', isStronghold: true },
   { id: 'lotusPavilion', name: 'Moonlit Lotus Pavilion', x: 56, z: 106, bossId: 'phantom-courtesan' },
   { id: 'dragonCataract', name: 'Jade Dragon Cataract', x: -94, z: -158, bossId: 'jade-dragon' },
-  { id: 'demonAltar', name: 'Obsidian Demon Altar', x: -188, z: -134, bossId: 'heavenly-demon' },
+  { id: 'demonAltar', name: 'Heavenly Demon Castle Gate', x: -188, z: -110, bossId: 'heavenly-demon', isStronghold: true },
 ];
 
 // Dynamically build the 60-entry Chronicle Bestiary (10 Bosses + 50 Unique Mob Variations)
@@ -85,9 +86,10 @@ const MAX_ZOOM = 2.8;
 const DEFAULT_ZOOM = 1.35;
 
 export class WorldMapUI {
-  constructor({ onFastTravel, onClose }) {
+  constructor({ onFastTravel, onClose, onOpenFactions = null }) {
     this.onFastTravel = onFastTravel;
     this.onClose = onClose;
+    this.onOpenFactions = onOpenFactions;
 
     this.overlay = document.getElementById('worldmap-overlay');
     this.canvas = document.getElementById('worldmap-canvas');
@@ -95,6 +97,7 @@ export class WorldMapUI {
     this.closeBtn = document.getElementById('wm-close-btn');
     this.tabMapBtn = document.getElementById('wm-tab-map');
     this.tabBestiaryBtn = document.getElementById('wm-tab-bestiary');
+    this.factionsBtn = document.getElementById('wm-factions-btn');
     this.mapPane = document.getElementById('wm-pane-map');
     this.bestiaryPane = document.getElementById('wm-pane-bestiary');
     this.statsEl = document.getElementById('wm-stats-bar');
@@ -129,6 +132,11 @@ export class WorldMapUI {
     }
     if (this.tabBestiaryBtn) {
       this.tabBestiaryBtn.addEventListener('click', () => this._switchTab('bestiary'));
+    }
+    if (this.factionsBtn) {
+      this.factionsBtn.addEventListener('click', () => {
+        if (this.onOpenFactions) this.onOpenFactions();
+      });
     }
     if (this.centerBtn) {
       this.centerBtn.addEventListener('click', () => this.centerOnPlayer());
@@ -533,6 +541,26 @@ export class WorldMapUI {
         ctx.lineWidth = 1.1;
         ctx.stroke();
       }
+    });
+
+    // 8.4. M20: Three Great Murim Faction Stronghold Footprints & Gate Icons
+    FACTION_STRONGHOLDS.forEach((s) => {
+      const sp = this._worldToCanvas(s.x, s.z, size);
+      const sr = s.radius * scale;
+      ctx.fillStyle = s.fillColor;
+      ctx.strokeStyle = s.mapColor;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Castle battlement emblem at stronghold center
+      ctx.fillStyle = s.mapColor;
+      ctx.strokeStyle = '#12141a';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(sp.x - 8, sp.y - 6, 16, 12);
+      ctx.strokeRect(sp.x - 8, sp.y - 6, 16, 12);
     });
 
     // 8.5. Murim Safe-Zone Villages (lantern-gold house icons + safe-zone wash)

@@ -23,10 +23,12 @@ import { MountSystem, MOUNT_CATALOG } from './world/MountSystem.js';
 import { Fighter } from './entities/Fighter.js';
 import { RoamingEnemy, ROAMING_SPAWNS } from './entities/RoamingEnemy.js';
 import { VillageNPC, VILLAGE_NPC_ROSTER } from './entities/VillageNPC.js';
+import { FactionCrowdSystem } from './entities/FactionCrowdSystem.js';
 import { BOSS_ROSTER, REGIONAL_BOSS_IDS } from './combat/BossRoster.js';
 import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
 import { PILL_CATALOG } from './progression/PillCatalog.js';
 import { ProgressionSystem } from './progression/ProgressionSystem.js';
+import { FactionSystem } from './progression/FactionSystem.js';
 import { SaveManager } from './progression/SaveManager.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
@@ -44,6 +46,7 @@ import { SkillTreeUI } from './ui/SkillTreeUI.js';
 import { WorldMapUI } from './ui/WorldMapUI.js';
 import { DojoLobbyUI } from './ui/DojoLobbyUI.js';
 import { NPCInteractionUI } from './ui/NPCInteractionUI.js';
+import { FactionUI } from './ui/FactionUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -256,6 +259,8 @@ const mountSystem = new MountSystem({ scene, impactVfx, audio });
 const lockOnReticle = new LockOnReticle(scene);
 const saveManager = new SaveManager();
 const inventory = new Inventory();
+const factionSystem = new FactionSystem();
+const factionCrowd = new FactionCrowdSystem(scene);
 world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
@@ -301,6 +306,7 @@ function autoSave() {
     ngPlusCycle,
     sovereignDefeated,
     killCounts,
+    factions: factionSystem.exportState(),
   });
 }
 
@@ -443,6 +449,7 @@ function ascendNewGamePlus() {
     e.respawn();
     e.applyNgPlusScaling(ngPlusCycle);
   });
+  factionCrowd.resetAll();
 
   engagedBoss = null;
   lockedRoamingEnemy = null;
@@ -516,7 +523,13 @@ const blacksmithUI = new BlacksmithUI({
   },
   onClose: () => {
     input.clearBuffers();
-    if (appMode === 'playing' && !pauseMenu.isPaused && !skillTreeUI.isOpen && !combat.duelEnded) {
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !skillTreeUI.isOpen &&
+      !factionUI.isOpen &&
+      !combat.duelEnded
+    ) {
       input.lockPointer();
     }
     updatePointerLockPill();
@@ -538,7 +551,63 @@ const skillTreeUI = new SkillTreeUI({
   },
   onClose: () => {
     input.clearBuffers();
-    if (appMode === 'playing' && !pauseMenu.isPaused && !blacksmithUI.isOpen && !combat.duelEnded) {
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !factionUI.isOpen &&
+      !combat.duelEnded
+    ) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
+
+const factionUI = new FactionUI({
+  factionSystem,
+  inventory,
+  progression,
+  onStandingChanged: (factionId, kind) => {
+    if (kind === 'pacified') {
+      factionCrowd.pacifyFaction(factionId);
+      audio.playGourdSip();
+    } else {
+      audio.playWeaponSwitch();
+    }
+    autoSave();
+  },
+  onPurchase: () => {
+    audio.playDeflect();
+    hud.updatePill(inventory, player.pillBuffs);
+    hud.updateGourd(inventory);
+    player.applyTalismanModifiers(inventory);
+    autoSave();
+  },
+  onDirectiveClaimed: (reward) => {
+    audio.playPerfectDodge();
+    triggerQiAbsorption(player.position, 18, 0xf5cf64);
+    hud.showBanner(
+      'SECT DIRECTIVE COMPLETE',
+      `${reward.factionName} · +${reward.standing} STANDING · +${reward.ink} INK · +${reward.stones} STONES · +${reward.xp} XP`,
+      3.4
+    );
+    autoSave();
+  },
+  onToast: (title, sub, tone) => {
+    hud.showCallout(`${title} · ${sub}`, tone || 'gold');
+  },
+  onClose: () => {
+    input.clearBuffers();
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
+      !npcUI.isOpen &&
+      !combat.duelEnded
+    ) {
       input.lockPointer();
     }
     updatePointerLockPill();
@@ -546,6 +615,12 @@ const skillTreeUI = new SkillTreeUI({
 });
 
 const worldMapUI = new WorldMapUI({
+  onOpenFactions: () => {
+    worldMapUI.close();
+    input.unlockPointer();
+    factionUI.open();
+    updatePointerLockPill();
+  },
   onFastTravel: (node) => {
     engagedBoss = null;
     lockedRoamingEnemy = null;
@@ -554,6 +629,7 @@ const worldMapUI = new WorldMapUI({
     if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
     traversal.reset(player);
+    factionCrowd.resetAll();
     player.position.set(node.x, getTerrainHeight(node.x, node.z), node.z);
     player.hp = player.maxHp;
     player.posture = player.maxPosture;
@@ -576,6 +652,7 @@ const worldMapUI = new WorldMapUI({
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
       !npcUI.isOpen &&
+      !factionUI.isOpen &&
       !combat.duelEnded
     ) {
       input.lockPointer();
@@ -661,6 +738,7 @@ const npcUI = new NPCInteractionUI({
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
       !worldMapUI.isOpen &&
+      !factionUI.isOpen &&
       !combat.duelEnded
     ) {
       input.lockPointer();
@@ -677,6 +755,7 @@ function handleCyclePill() {
     skillTreeUI.isOpen ||
     worldMapUI.isOpen ||
     npcUI.isOpen ||
+    factionUI.isOpen ||
     combat.duelEnded
   ) {
     return;
@@ -698,6 +777,7 @@ function handleConsumePill() {
     skillTreeUI.isOpen ||
     worldMapUI.isOpen ||
     npcUI.isOpen ||
+    factionUI.isOpen ||
     combat.duelEnded ||
     player.isDead
   ) {
@@ -758,6 +838,7 @@ function handleToggleMount() {
     skillTreeUI.isOpen ||
     worldMapUI.isOpen ||
     npcUI.isOpen ||
+    factionUI.isOpen ||
     combat.duelEnded ||
     player.isDead
   ) {
@@ -822,6 +903,7 @@ function updatePointerLockPill() {
     !skillTreeUI.isOpen &&
     !worldMapUI.isOpen &&
     !npcUI.isOpen &&
+    !factionUI.isOpen &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
@@ -886,6 +968,7 @@ function stageDojoPreview(cfg) {
   lockedRoamingEnemy = null;
   setRoamingVisible(false);
   setVillageNpcsVisible(false);
+  factionCrowd.setVisible(false);
   clearDojoRoamingEnemy();
   inventory.refillGourd();
   hud.updateGourd(inventory);
@@ -965,6 +1048,7 @@ function openDojoLobby() {
   skillTreeUI.close();
   worldMapUI.close();
   npcUI.close();
+  factionUI.close();
   mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
@@ -1082,6 +1166,8 @@ function loadActiveSaveSlot() {
   characterCreator.loadConfig(slotData ? slotData.character : null, false);
   progression.loadState(slotData ? slotData.progression : null);
   inventory.loadState(slotData ? slotData.inventory : null);
+  factionSystem.loadState(slotData ? slotData.factions : null);
+  factionCrowd.resetAll();
   world.syncChestsFromInventory(inventory);
 
   slainBossIds.clear();
@@ -1113,6 +1199,7 @@ function loadActiveSaveSlot() {
     e.respawn();
     e.applyNgPlusScaling(ngPlusCycle);
   });
+  factionCrowd.resetAll();
 
   syncSealAltar();
 
@@ -1222,6 +1309,12 @@ pauseMenu = new PauseMenu({
   onOpenSkillTree: () => {
     pauseMenu.close();
     skillTreeUI.open();
+    input.unlockPointer();
+    updatePointerLockPill();
+  },
+  onOpenFactions: () => {
+    pauseMenu.close();
+    factionUI.open();
     input.unlockPointer();
     updatePointerLockPill();
   },
@@ -1369,6 +1462,7 @@ function toggleArmory() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
   if (skillTreeUI.isOpen) skillTreeUI.close();
   if (npcUI.isOpen) npcUI.close();
+  if (factionUI.isOpen) factionUI.close();
   const nowOpen = blacksmithUI.toggle();
   if (nowOpen) input.unlockPointer();
   else input.lockPointer();
@@ -1379,6 +1473,7 @@ function toggleSkillTree() {
   if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded) return;
   if (blacksmithUI.isOpen) blacksmithUI.close();
   if (npcUI.isOpen) npcUI.close();
+  if (factionUI.isOpen) factionUI.close();
   const nowOpen = skillTreeUI.toggle();
   if (nowOpen) input.unlockPointer();
   else input.lockPointer();
@@ -1390,10 +1485,7 @@ function toggleWorldMap() {
   if (blacksmithUI.isOpen) blacksmithUI.close();
   if (skillTreeUI.isOpen) skillTreeUI.close();
   if (npcUI.isOpen) npcUI.close();
-  if (npcUI.isOpen) {
-    npcUI.close();
-    return;
-  }
+  if (factionUI.isOpen) factionUI.close();
   if (worldMapUI.isOpen) {
     worldMapUI.close();
   } else {
@@ -1422,6 +1514,10 @@ function togglePause() {
   }
   if (appMode === 'dojoLobby') {
     returnToTitle();
+    return;
+  }
+  if (factionUI.isOpen) {
+    factionUI.close();
     return;
   }
   if (npcUI.isOpen) {
@@ -1465,7 +1561,8 @@ function toggleLockOn() {
     let nearestRoaming = null;
     let bestRoamingDist = 24;
     if (!isSparringDojo) {
-      for (const e of roamingEnemies) {
+      const lockCandidates = [...roamingEnemies, ...factionCrowd.activeFighters];
+      for (const e of lockCandidates) {
         if (e.isDead || !e.root.visible) continue;
         const d = player.position.distanceTo(e.position);
         if (d < bestRoamingDist) {
@@ -1497,6 +1594,8 @@ function handleInteract() {
     blacksmithUI.isOpen ||
     skillTreeUI.isOpen ||
     worldMapUI.isOpen ||
+    npcUI.isOpen ||
+    factionUI.isOpen ||
     combat.duelEnded
   ) {
     return;
@@ -1538,6 +1637,16 @@ function handleInteract() {
       progression.addXp(65);
       autoSave();
     }
+    return;
+  }
+
+  // 2.4. Talk to nearest Named Sect Lieutenant / Envoy (9 interactive Lieutenants across 3 Strongholds!)
+  const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
+  if (nearLt) {
+    if (mountSystem.isMounted) mountSystem.dismount(player);
+    input.unlockPointer();
+    factionUI.open(nearLt.factionId, nearLt);
+    updatePointerLockPill();
     return;
   }
 
@@ -1620,6 +1729,7 @@ function handleInteract() {
     inventory.refillGourd();
     hud.updateGourd(inventory);
     respawnAllRoamingEnemies();
+    factionCrowd.resetAll();
     showToast('GOURD REPLENISHED');
 
     if (slainBossIds.size > 0) {
@@ -1668,8 +1778,10 @@ function resetFight() {
   inventory.refillGourd();
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
+  factionCrowd.resetAll();
   setRoamingVisible(true);
   setVillageNpcsVisible(true);
+  factionCrowd.setVisible(true);
   if (engagedBoss && !engagedBoss.isDead) {
     engagedBoss.reset();
     engagedBoss.position.y = getTerrainHeight(engagedBoss.position.x, engagedBoss.position.z);
@@ -1708,6 +1820,7 @@ function returnToTitle() {
   skillTreeUI.close();
   worldMapUI.close();
   npcUI.close();
+  factionUI.close();
   mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
@@ -1723,8 +1836,10 @@ function returnToTitle() {
   inventory.refillGourd();
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
+  factionCrowd.resetAll();
   setRoamingVisible(true);
   setVillageNpcsVisible(true);
+  factionCrowd.setVisible(true);
   engagedBoss = null;
   combat.reset();
   world.reset();
@@ -1767,6 +1882,8 @@ const input = new InputManager({
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
       !worldMapUI.isOpen &&
+      !npcUI.isOpen &&
+      !factionUI.isOpen &&
       !combat.duelEnded
     ) {
       if (combat.useHealingGourd()) {
@@ -1785,6 +1902,8 @@ const input = new InputManager({
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
       !worldMapUI.isOpen &&
+      !npcUI.isOpen &&
+      !factionUI.isOpen &&
       !combat.duelEnded
     ) {
       pauseMenu.open();
@@ -1798,6 +1917,8 @@ const input = new InputManager({
       !blacksmithUI.isOpen &&
       !skillTreeUI.isOpen &&
       !worldMapUI.isOpen &&
+      !npcUI.isOpen &&
+      !factionUI.isOpen &&
       !combat.duelEnded &&
       !input.isPointerLocked()
     ) {
@@ -1917,6 +2038,18 @@ function handleRoamingEnemyKilled(slainEnemy) {
       }
     }
   }
+  const dirProg = factionSystem.recordKill({
+    mobFamily: slainEnemy.cfg?.family || null,
+    archetypeId: slainEnemy.archetype || null,
+    factionId: slainEnemy.factionId || null,
+  });
+  if (dirProg) {
+    if (dirProg.progress >= dirProg.targetCount) {
+      showToast(`SECT DIRECTIVE READY · CLAIM IN MURIM FACTIONS`);
+    } else {
+      showToast(`DIRECTIVE ${dirProg.title}: ${dirProg.progress}/${dirProg.targetCount}`);
+    }
+  }
   autoSave();
 }
 
@@ -1942,9 +2075,10 @@ function fixedUpdate(dt) {
   const anyRoamingAggro =
     appMode === 'playing' &&
     !isSparringDojo &&
-    roamingEnemies.some(
+    (roamingEnemies.some(
       (e) => !e.isDead && (e.aiState === 'chase' || e.aiState === 'attack')
-    );
+    ) ||
+      factionCrowd.activeFighters.some((e) => !e.isDead));
   flowMedia.update(dt, {
     appMode,
     engagedBoss,
@@ -2004,7 +2138,15 @@ function fixedUpdate(dt) {
     return;
   }
 
-  if (pauseMenu.isPaused || blacksmithUI.isOpen || skillTreeUI.isOpen || worldMapUI.isOpen || npcUI.isOpen) return;
+  if (
+    pauseMenu.isPaused ||
+    blacksmithUI.isOpen ||
+    skillTreeUI.isOpen ||
+    worldMapUI.isOpen ||
+    npcUI.isOpen ||
+    factionUI.isOpen
+  )
+    return;
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -2049,6 +2191,7 @@ function fixedUpdate(dt) {
   // Contextual [E] Interact Prompt (Execution > Chest > Village NPC > Shrine Apothecary > Blacksmith > Altar > Shrine)
   if (interactPrompt) {
     const nearChest = world.getNearestClosedChest(player.position, 3.2);
+    const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
     const nearNpc = getNearestVillageNpc(3.4);
     const distShrineApoth = Math.hypot(
       player.position.x - SHRINE_APOTHECARY_POS.x,
@@ -2073,6 +2216,9 @@ function fixedUpdate(dt) {
       interactPrompt.classList.remove('hidden');
     } else if (nearChest && !combat.duelEnded) {
       interactPrompt.textContent = `[E] OPEN CHEST · ${nearChest.def.name.toUpperCase()}`;
+      interactPrompt.classList.remove('hidden');
+    } else if (nearLt && !combat.duelEnded) {
+      interactPrompt.textContent = `[E] SPEAK WITH ${nearLt.name.toUpperCase()} (${nearLt.title.toUpperCase()})`;
       interactPrompt.classList.remove('hidden');
     } else if (nearNpc && !combat.duelEnded) {
       interactPrompt.textContent = `[E] TALK TO ${nearNpc.name} (${nearNpc.title.toUpperCase()})`;
@@ -2139,6 +2285,10 @@ function fixedUpdate(dt) {
       const e = roamingEnemies[i];
       if (!e.isDead && e.root.visible) combatTargets.push(e);
     }
+    for (let i = 0; i < factionCrowd.activeFighters.length; i++) {
+      const f = factionCrowd.activeFighters[i];
+      if (!f.isDead && f.root.visible) combatTargets.push(f);
+    }
   } else if (dojoRoamingEnemy && !dojoRoamingEnemy.isDead) {
     combatTargets.push(dojoRoamingEnemy);
   }
@@ -2170,6 +2320,31 @@ function fixedUpdate(dt) {
   if (!isSparringDojo) {
     for (let i = 0; i < villageNpcs.length; i++) {
       villageNpcs[i].update(simDt, player.position);
+    }
+    factionCrowd.update(simDt, {
+      player,
+      factionSystem,
+      ngPlusCycle,
+      engagedBoss,
+    });
+    const provoked = factionCrowd.checkPlayerAttackProvocation(player, factionSystem, ngPlusCycle);
+    if (provoked) {
+      audio.playDeflect();
+      impactVfx.spawnSparks(
+        player.position.clone().add(new THREE.Vector3(0, 1.3, 0)),
+        new THREE.Vector3(0, 1, 0),
+        true
+      );
+      if (provoked.becameHostile) {
+        hud.showBanner(
+          `${provoked.faction.name} HOSTILE!`,
+          'STRONGHOLD DISCIPLES HAVE DRAWN STEEL · PAY TRIBUTE IN MURIM FACTIONS TO PACIFY',
+          3.4
+        );
+      } else {
+        hud.showCallout(`${provoked.faction.name} REINFORCEMENTS ENGAGED`, 'crimson');
+      }
+      autoSave();
     }
   }
 
@@ -2332,7 +2507,7 @@ function fixedUpdate(dt) {
       ? dojoRoamingEnemy
         ? [dojoRoamingEnemy]
         : []
-      : roamingEnemies;
+      : [...roamingEnemies, ...factionCrowd.activeFighters];
     combat.triggerPlungeShockwave(bosses, plungeRoamers, handleRoamingEnemyKilled);
   } else if (player.justLanded) {
     const landSurface = getFootstepSurface(player.position);
@@ -2424,7 +2599,8 @@ function fixedUpdate(dt) {
   }
 
   const activeDojoRoamers = dojoRoamingEnemy ? [dojoRoamingEnemy] : [];
-  const activeRoamers = isSparringDojo ? activeDojoRoamers : roamingEnemies;
+  const openWorldRoamers = [...roamingEnemies, ...factionCrowd.activeFighters];
+  const activeRoamers = isSparringDojo ? activeDojoRoamers : openWorldRoamers;
   const onDojoRoamerSlain = (slain) => {
     triggerQiAbsorption(slain.position, 14, 0x52e8a8);
     hud.showCallout(`${slain.name} DEFEATED · RESPAWNING`, 'gold');
@@ -2436,7 +2612,7 @@ function fixedUpdate(dt) {
   };
   combat.updateAttacks(simDt, activeRoamers, isSparringDojo ? onDojoRoamerSlain : handleRoamingEnemyKilled);
 
-  // Update & fight Roaming Enemies (58 spawns across 50 unique M17 archetypes; Villages remain 100% safe zones!)
+  // Update & fight Roaming Enemies + Promoted Sect Disciples (Villages remain 100% safe zones!)
   if (!combat.duelEnded) {
     if (!isSparringDojo) {
       for (let i = 0; i < roamingEnemies.length; i++) {
@@ -2445,7 +2621,7 @@ function fixedUpdate(dt) {
           e.update(simDt, player, e === lockedRoamingEnemy, roamingEnemies);
         }
       }
-      combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled, simDt);
+      combat.updateRoamingCombat(openWorldRoamers, handleRoamingEnemyKilled, simDt);
     } else if (dojoRoamingEnemy) {
       if (!dojoRoamingEnemy.isDead) {
         if (combat.isPassiveDummy) {

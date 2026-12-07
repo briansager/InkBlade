@@ -3570,3 +3570,434 @@ body.victory-vignette::after {
   width: 15px;
   height: 15px;
 }
+
+/* === Milestone 20: Washi Rice-Paper Murim Factions & Sect Hierarchy Modal === */
+.faction-modal-card {
+  width: min(860px, 95vw);
+  max-height: 90vh;
+  background: linear-gradient(180deg, #f4ece0 0%, #eadec9 100%);
+  color: #1d1a16;
+  border: 1.5px solid #5c4b36;
+  border-top: 3px solid #9e2226;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72);
+}
+
+.faction-modal-card .armory-title {
+  color: #1c1814;
+}
+
+.faction-modal-card .armory-sub,
+.faction-modal-card .npc-dlg-hint {
+  color: #5e5140;
+}
+
+.faction-modal-card .res-pill {
+  background: rgba(28, 24, 20, 0.08);
+  border-color: rgba(92, 75, 54, 0.45);
+  color: #2b231b;
+}
+
+.faction-modal-card .res-pill span {
+  color: #9e2226;
+}
+
+.fac-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fac-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: rgba(255, 250, 240, 0.72);
+  border: 1.5px solid rgba(92, 75, 54, 0.35);
+  color: #231e18;
+  cursor: pointer;
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.fac-tab-btn:hover {
+  background: rgba(255, 252, 245, 0.96);
+  border-color: #8c6a3e;
+}
+
+.fac-tab-btn.active {
+  background: #1c1e26;
+  border-color: #d49e38;
+  color: #f6efe0;
+}
+
+.fac-tab-seal {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #9e2226;
+  font-family: serif;
+  font-size: 17px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.fac-tab-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fac-tab-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fac-tab-rank {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.fac-greeting-box {
+  margin-bottom: 10px;
+  padding: 10px 13px;
+  background: rgba(28, 24, 20, 0.07);
+  border: 1px solid rgba(92, 75, 54, 0.35);
+  border-left: 3px solid #9e2226;
+}
+
+.fac-greeting-box.hidden {
+  display: none;
+}
+
+.fac-lt-greet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #211a14;
+  margin-bottom: 4px;
+}
+
+.fac-lt-greet-head span {
+  font-size: 10px;
+  color: #6b5842;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fac-lt-greet-text {
+  margin: 0;
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.45;
+  color: #2e261d;
+}
+
+.fac-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.fac-hero-banner {
+  padding: 12px 14px;
+  background: rgba(255, 252, 245, 0.72);
+  border: 1px solid rgba(92, 75, 54, 0.3);
+  border-left: 4px solid #4ea8e6;
+}
+
+.fac-hero-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.fac-stronghold-name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #191612;
+  text-transform: uppercase;
+}
+
+.fac-leader-line {
+  font-size: 11px;
+  color: #5a4b38;
+  margin-top: 2px;
+}
+
+.fac-standing-badge {
+  padding: 4px 10px;
+  border: 1.5px solid #8a8275;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.fac-lore {
+  margin: 0 0 10px 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #3a3126;
+}
+
+.fac-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fac-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #6b5b47;
+}
+
+.fac-meter-track {
+  height: 8px;
+  background: rgba(34, 28, 22, 0.18);
+  border: 1px solid rgba(92, 75, 54, 0.35);
+  overflow: hidden;
+}
+
+.fac-meter-fill {
+  height: 100%;
+  transition: width 220ms ease;
+}
+
+.fac-tribute-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(158, 34, 38, 0.35);
+}
+
+.fac-tribute-note {
+  font-size: 11px;
+  color: #8c1e22;
+}
+
+.fac-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fac-section-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #5c4832;
+  border-bottom: 1px solid rgba(92, 75, 54, 0.25);
+  padding-bottom: 4px;
+}
+
+.fac-hierarchy-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fac-h-pill {
+  padding: 4px 8px;
+  background: rgba(28, 24, 20, 0.08);
+  border: 1px solid rgba(92, 75, 54, 0.3);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #362d23;
+}
+
+.fac-lt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.fac-lt-chip {
+  padding: 7px 9px;
+  background: rgba(255, 252, 245, 0.65);
+  border: 1px solid rgba(92, 75, 54, 0.28);
+}
+
+.fac-lt-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1f1a15;
+}
+
+.fac-lt-role {
+  font-size: 9.5px;
+  color: #695640;
+  margin-top: 2px;
+}
+
+.fac-active-dir {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  background: rgba(212, 158, 56, 0.16);
+  border: 1.5px solid #c48d28;
+}
+
+.fac-active-dir.ready {
+  background: rgba(56, 168, 104, 0.16);
+  border-color: #2c8f58;
+}
+
+.fac-dir-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  color: #825b16;
+}
+
+.fac-dir-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1c1814;
+}
+
+.fac-dir-desc {
+  font-size: 10.5px;
+  color: #4a3d2e;
+}
+
+.fac-dir-prog {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7d5918;
+  white-space: nowrap;
+}
+
+.fac-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fac-item-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 11px;
+  background: rgba(255, 252, 245, 0.72);
+  border: 1px solid rgba(92, 75, 54, 0.28);
+}
+
+.fac-item-card.locked {
+  opacity: 0.7;
+}
+
+.fac-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fac-item-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.fac-kind-badge,
+.fac-rank-req {
+  padding: 2px 6px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: rgba(28, 24, 20, 0.12);
+  color: #3d3124;
+}
+
+.fac-rank-req.ok {
+  background: rgba(44, 143, 88, 0.18);
+  color: #1d6b40;
+}
+
+.fac-item-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1e1914;
+}
+
+.fac-item-desc {
+  font-size: 10.5px;
+  color: #4d4031;
+}
+
+.fac-item-rewards {
+  font-size: 10px;
+  font-weight: 700;
+  color: #8c5a18;
+}
+
+.fac-action-btn {
+  padding: 7px 12px;
+  background: #232630;
+  border: 1px solid #484238;
+  color: #f6efe0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fac-action-btn:hover:not(:disabled) {
+  background: #363b4a;
+  border-color: #d49e38;
+}
+
+.fac-action-btn.gold {
+  background: #9e6b18;
+  border-color: #d49e38;
+  color: #fffaf0;
+}
+
+.fac-action-btn.danger {
+  background: #9e2226;
+  border-color: #d9383c;
+  color: #fff6f6;
+}
+
+.fac-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .fac-tabs,
+  .fac-lt-grid {
+    grid-template-columns: 1fr;
+  }
+}

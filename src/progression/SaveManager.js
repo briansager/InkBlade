@@ -72,6 +72,8 @@ export class SaveManager {
         slainBossIds: Array.isArray(parsed.slainBossIds) ? parsed.slainBossIds : [],
         killCounts:
           parsed.killCounts && typeof parsed.killCounts === 'object' ? parsed.killCounts : {},
+        factions:
+          parsed.factions && typeof parsed.factions === 'object' ? parsed.factions : null,
       };
     } catch {
       return null;
@@ -91,6 +93,7 @@ export class SaveManager {
       ngPlusCycle: Number.isFinite(cycle) && cycle >= 0 ? Math.floor(cycle) : 0,
       sovereignDefeated: Boolean(data.sovereignDefeated),
       killCounts: data.killCounts && typeof data.killCounts === 'object' ? { ...data.killCounts } : {},
+      factions: data.factions && typeof data.factions === 'object' ? data.factions : null,
     };
     try {
       localStorage.setItem(this._slotKey(slotNum), JSON.stringify(payload));

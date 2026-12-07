@@ -74,6 +74,74 @@ export function isInVillageSafeZone(x, z) {
   return null;
 }
 
+// M20: The Three Great Murim Faction Strongholds (built cleanly around each Faction Leader's arena!)
+export const FACTION_STRONGHOLDS = [
+  {
+    id: 'demon',
+    name: 'Nine-Nether Obsidian Citadel',
+    factionName: 'Heavenly Demon Cult',
+    shortName: 'HEAVENLY DEMON CASTLE',
+    seal: '天魔',
+    leaderId: 'heavenly-demon',
+    leaderName: 'Mo Tianxuan',
+    x: -188,
+    z: -168,
+    radius: 56,
+    elevation: 7.8,
+    gatePos: { x: -188, z: -112 },
+    mapColor: '#a836ff',
+    fillColor: 'rgba(154, 48, 224, 0.24)',
+    scenicTrack: 'scenic-10.mp3',
+    battleTrack: 'battle-10.mp3',
+  },
+  {
+    id: 'orthodox',
+    name: 'Ten-Thousand-Sword White-Jade Pavilion',
+    factionName: 'Orthodox Alliance',
+    shortName: 'ORTHODOX SKY CITADEL',
+    seal: '正派',
+    leaderId: 'sword-saint',
+    leaderName: 'Sword Saint Qingfeng',
+    x: 168,
+    z: -164,
+    radius: 54,
+    elevation: 5.4,
+    gatePos: { x: 168, z: -110 },
+    mapColor: '#48b8f0',
+    fillColor: 'rgba(72, 184, 240, 0.22)',
+    scenicTrack: 'scenic-8.mp3',
+    battleTrack: 'battle-8.mp3',
+  },
+  {
+    id: 'unorthodox',
+    name: 'Black-Iron Ravine Stronghold',
+    factionName: 'Unorthodox Alliance',
+    shortName: 'UNORTHODOX FORTRESS',
+    seal: '邪派',
+    leaderId: 'blood-warlord',
+    leaderName: 'Scarlet Cleaver Baoshan',
+    x: 168,
+    z: 162,
+    radius: 54,
+    elevation: 1.4,
+    gatePos: { x: 168, z: 108 },
+    mapColor: '#e63238',
+    fillColor: 'rgba(230, 50, 56, 0.22)',
+    scenicTrack: 'scenic-9.mp3',
+    battleTrack: 'battle-9.mp3',
+  },
+];
+
+export function getFactionStrongholdAt(x, z) {
+  for (let i = 0; i < FACTION_STRONGHOLDS.length; i++) {
+    const s = FACTION_STRONGHOLDS[i];
+    if (Math.hypot(x - s.x, z - s.z) <= s.radius + 4) {
+      return s;
+    }
+  }
+  return null;
+}
+
 // 3 Scenic Swimmable Reflection Lakes across the 640x640 realm (depth > 2.8m)
 export const BIOME_LAKES = [
   {
@@ -367,11 +435,11 @@ export function getGroundOnlyHeight(x, z) {
     smoothstep(23, 36, dBamboo) *
     smoothstep(22, 36, dSummit) *
     smoothstep(27, 42, dGorge) *
-    smoothstep(28, 44, dSky) *
-    smoothstep(28, 44, dRavine) *
+    smoothstep(55, 68, dSky) *
+    smoothstep(55, 68, dRavine) *
     smoothstep(28, 44, dLotus) *
     smoothstep(29, 45, dDragon) *
-    smoothstep(29, 45, dDemon) *
+    smoothstep(57, 70, dDemon) *
     smoothstep(35, 46, dBlossom) *
     smoothstep(35, 46, dCloudMist);
 
@@ -428,12 +496,12 @@ export function getGroundOnlyHeight(x, z) {
     h = THREE.MathUtils.lerp(0.25, h, gorgeFloorBlend);
   }
 
-  // M17: Carve 5 spacious flat scenic arenas (radius >= 27m flat floors, zero slope clipping!)
-  if (dSky < 44) {
-    h = THREE.MathUtils.lerp(5.4, h, smoothstep(28.0, 44.0, dSky));
+  // M17 & M20: Spacious flat stronghold plateaus (54–56m flat fortress floors + 26–27m obstacle-free boss interiors!)
+  if (dSky < 68) {
+    h = THREE.MathUtils.lerp(5.4, h, smoothstep(55.0, 68.0, dSky));
   }
-  if (dRavine < 44) {
-    h = THREE.MathUtils.lerp(1.4, h, smoothstep(28.0, 44.0, dRavine));
+  if (dRavine < 68) {
+    h = THREE.MathUtils.lerp(1.4, h, smoothstep(55.0, 68.0, dRavine));
   }
   if (dLotus < 44) {
     h = THREE.MathUtils.lerp(0.75, h, smoothstep(28.0, 44.0, dLotus));
@@ -441,8 +509,8 @@ export function getGroundOnlyHeight(x, z) {
   if (dDragon < 45) {
     h = THREE.MathUtils.lerp(2.2, h, smoothstep(29.0, 45.0, dDragon));
   }
-  if (dDemon < 45) {
-    h = THREE.MathUtils.lerp(7.8, h, smoothstep(29.0, 45.0, dDemon));
+  if (dDemon < 70) {
+    h = THREE.MathUtils.lerp(7.8, h, smoothstep(57.0, 70.0, dDemon));
   }
   // M18/M19: Smooth flat village plateaus (radius 35m flat for 32 architectural buildings!)
   if (dBlossom < 46) {
@@ -711,6 +779,7 @@ export class OpenWorld {
     this._buildRegionalLandmarks();
     this._buildM17BossArenas();
     this._buildMurimVillages();
+    this._buildFactionStrongholds();
     this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
     this._buildEmeraldSunbeams();
@@ -2038,6 +2107,387 @@ export class OpenWorld {
     }
   }
 
+  /**
+   * M20: The Three Great Murim Faction Strongholds:
+   *  1. Heavenly Demon Cult Grand Castle — Nine-Nether Obsidian Citadel (-188, -168)
+   *     (Demon Gatehouse, Crimson Torch Causeway, Outer Disciples' Quarters, Inner Elder/Guardian Quarters, Grand Throne Keep)
+   *  2. Orthodox Alliance Sky Citadel — Ten-Thousand-Sword White-Jade Pavilion (168, -164)
+   *     (White-Jade Ascent, Righteous Archway, Outer/Inner Disciple Quarters, Sword-Form Plazas, Hall of Righteousness)
+   *  3. Unorthodox Alliance Crimson Fortress — Black-Iron Ravine Stronghold (168, 162)
+   *     (Spiked Iron Palisade Gate & Watchtowers, Raider Quarters, Outlaw Tavern, Sunken Brawl Pits, Blood-Blade Keep)
+   *
+   * Every structure sits cleanly outside the central r=27m boss combat floor with solid anti-clipping colliders!
+   */
+  _buildFactionStrongholds() {
+    const addKeepHall = (
+      parent,
+      x,
+      z,
+      baseY,
+      { w = 14, d = 9, h = 5.4, tiers = 3, wallMat, roofMat, trimMat, glowHex = 0xff5a36, yaw = 0, tag = 'strongholdKeep' }
+    ) => {
+      const g = new THREE.Group();
+      g.position.set(x, baseY, z);
+      g.rotation.y = yaw;
+
+      // Stepped stone foundation terrace
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, 1.1, d + 2.4), wallMat);
+      plinth.position.y = 0.55;
+      plinth.receiveShadow = true;
+      g.add(plinth);
+
+      let curY = 1.1;
+      for (let t = 0; t < tiers; t++) {
+        const s = 1 - t * 0.22;
+        const tw = w * s;
+        const td = d * s;
+        const th = h * (t === 0 ? 1.0 : 0.72);
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(tw, th, td), wallMat);
+        body.position.y = curY + th * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        // Corner pillars & glowing cornice trim
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, th + 0.15, 7), trimMat);
+          pil.position.set(sx * (tw * 0.5 + 0.08), curY + th * 0.5, sz * (td * 0.5 + 0.08));
+          g.add(pil);
+        });
+
+        // Curved horned pagoda eave roof
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(tw, td) * 0.84, 2.5, 4), roofMat);
+        roof.position.y = curY + th + 1.15;
+        roof.rotation.y = Math.PI * 0.25;
+        roof.scale.set((tw / Math.max(tw, td)) * 1.18, 1.0, (td / Math.max(tw, td)) * 1.18);
+        roof.castShadow = true;
+        g.add(roof);
+
+        curY += th + 0.85;
+      }
+
+      // Grand doorway & glowing sect plaque
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.26), trimMat);
+      door.position.set(0, 2.8, d * 0.5 + 0.12);
+      const glowMat = new THREE.MeshBasicMaterial({ color: glowHex });
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.22), glowMat);
+      plaque.position.set(0, 5.1, d * 0.5 + 0.18);
+      plaque.userData.skipInkOutline = true;
+      g.add(door, plaque);
+
+      parent.add(g);
+      const hw = (Math.abs(Math.cos(yaw)) * (w + 1.6) + Math.abs(Math.sin(yaw)) * (d + 1.6)) * 0.5;
+      const hd = (Math.abs(Math.sin(yaw)) * (w + 1.6) + Math.abs(Math.cos(yaw)) * (d + 1.6)) * 0.5;
+      this._registerBoxCollider(x, z, hw, hd, curY + 2.0, { baseY, tag });
+    };
+
+    const addQuarterWing = (parent, x, z, baseY, w, d, h, wallMat, roofMat, trimMat, yaw = 0, twoStory = false) => {
+      addKeepHall(parent, x, z, baseY, {
+        w,
+        d,
+        h,
+        tiers: twoStory ? 2 : 1,
+        wallMat,
+        roofMat,
+        trimMat,
+        glowHex: 0xffc66e,
+        yaw,
+        tag: 'strongholdQuarter',
+      });
+    };
+
+    const addBrazier = (parent, x, z, baseY, flameHex) => {
+      const b = new THREE.Group();
+      b.position.set(x, baseY, z);
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.68, 0.42, 0.95, 8),
+        new THREE.MeshStandardMaterial({ color: 0x262830, roughness: 0.55, metalness: 0.72 })
+      );
+      bowl.position.y = 0.48;
+      const flameMat = new THREE.MeshBasicMaterial({ color: flameHex });
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.92, 6), flameMat);
+      flame.position.y = 1.25;
+      flame.userData.skipInkOutline = true;
+      b.add(bowl, flame);
+      parent.add(b);
+      this.lanternCores.push({ material: flameMat, phase: x * 0.12 + z * 0.08 });
+      this._registerCylinderCollider(x, z, 0.72, 1.5, { baseY, tag: 'lantern' });
+    };
+
+    const addStrongholdGate = (parent, gx, gz, baseY, yaw, wallMat, roofMat, trimMat, flameHex) => {
+      const g = new THREE.Group();
+      g.position.set(gx, baseY, gz);
+      g.rotation.y = yaw;
+      [-5.4, 5.4].forEach((px) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.2, 3.4), wallMat);
+        tower.position.set(px, 3.6, 0);
+        tower.castShadow = true;
+        tower.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.2, 4), roofMat);
+        cap.position.set(px, 8.2, 0);
+        cap.rotation.y = Math.PI * 0.25;
+        g.add(tower, cap);
+        const wx = gx + Math.cos(yaw) * px;
+        const wz = gz - Math.sin(yaw) * px;
+        this._registerBoxCollider(wx, wz, 1.85, 1.85, 8.5, { baseY, tag: 'strongholdGate' });
+      });
+      // Overhead gatehouse bridge & horned eaves (walkable 7m-wide center archway!)
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.4, 2.8), wallMat);
+      lintel.position.y = 6.2;
+      lintel.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.55, 4.0), roofMat);
+      roof.position.y = 7.25;
+      const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 1.1, 0.24),
+        new THREE.MeshBasicMaterial({ color: flameHex })
+      );
+      banner.position.set(0, 5.8, 1.45);
+      banner.userData.skipInkOutline = true;
+      g.add(lintel, roof, banner);
+      parent.add(g);
+    };
+
+    const addPerimeterWalls = (parent, cx, cz, cy, radius, wallMat, trimMat, openIndexSet) => {
+      const segs = 20;
+      const segLen = (2 * Math.PI * radius) / segs + 0.6;
+      for (let i = 0; i < segs; i++) {
+        if (openIndexSet.has(i)) continue;
+        const ang = (i / segs) * Math.PI * 2;
+        const wx = cx + Math.cos(ang) * radius;
+        const wz = cz + Math.sin(ang) * radius;
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4.2, segLen), wallMat);
+        wall.position.set(wx, cy + 2.1, wz);
+        wall.rotation.y = -ang;
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.36, segLen + 0.2), trimMat);
+        cap.position.set(wx, cy + 4.35, wz);
+        cap.rotation.y = -ang;
+        parent.add(wall, cap);
+
+        const hw = (Math.abs(Math.cos(ang)) * 1.65 + Math.abs(Math.sin(ang)) * segLen) * 0.5;
+        const hd = (Math.abs(Math.sin(ang)) * 1.65 + Math.abs(Math.cos(ang)) * segLen) * 0.5;
+        this._registerBoxCollider(wx, wz, hw, hd, 4.5, { baseY: cy, tag: 'strongholdWall' });
+      }
+    };
+
+    // =========================================================================
+    // 1. HEAVENLY DEMON CULT GRAND CASTLE — Nine-Nether Obsidian Citadel (-188, -168)
+    // =========================================================================
+    {
+      const cx = -188;
+      const cz = -168;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+
+      const obsWall = new THREE.MeshStandardMaterial({ color: 0x1b1526, roughness: 0.72, metalness: 0.35 });
+      const obsRoof = new THREE.MeshStandardMaterial({ color: 0x641226, roughness: 0.58, metalness: 0.28 });
+      const obsTrim = new THREE.MeshStandardMaterial({ color: 0x9b2442, roughness: 0.42, metalness: 0.58 });
+
+      // Expansive Obsidian Compound Courtyard Floor (radius 54m)
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(54, 48),
+        new THREE.MeshStandardMaterial({ color: 0x241d30, roughness: 0.85 })
+      );
+      floor.rotation.x = -Math.PI * 0.5;
+      floor.position.set(cx, cy + 0.02, cz);
+      floor.receiveShadow = true;
+      floor.userData.skipInkOutline = true;
+      grp.add(floor);
+
+      // Crimson Torch Causeway (South Gate -> Boss Altar)
+      const causeway = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.08, 28),
+        new THREE.MeshStandardMaterial({ color: 0x421622, roughness: 0.8 })
+      );
+      causeway.position.set(cx, cy + 0.05, cz + 39);
+      causeway.userData.skipInkOutline = true;
+      grp.add(causeway);
+      for (let t = 0; t < 4; t++) {
+        addBrazier(grp, cx - 4.4, cz + 30 + t * 5.8, cy, 0xff3058);
+        addBrazier(grp, cx + 4.4, cz + 30 + t * 5.8, cy, 0xff3058);
+      }
+
+      // Demon Gatehouse (South Entrance, open wall index 5 = +Z!)
+      addStrongholdGate(grp, cx, cz + 51.5, cy, 0, obsWall, obsRoof, obsTrim, 0xd838ff);
+      addPerimeterWalls(grp, cx, cz, cy, 52.5, obsWall, obsTrim, new Set([5]));
+
+      // OUTER DISCIPLES' QUARTERS & MARTIAL COURTYARD (South-West & South-East wings!)
+      addQuarterWing(grp, cx - 26, cz + 34, cy, 12.0, 6.2, 3.6, obsWall, obsRoof, obsTrim, 0.22, false);
+      addQuarterWing(grp, cx + 26, cz + 34, cy, 12.0, 6.2, 3.6, obsWall, obsRoof, obsTrim, -0.22, false);
+      addQuarterWing(grp, cx - 38, cz + 20, cy, 9.5, 5.8, 3.6, obsWall, obsRoof, obsTrim, 1.2, false);
+      addQuarterWing(grp, cx + 38, cz + 20, cy, 9.5, 5.8, 3.6, obsWall, obsRoof, obsTrim, -1.2, false);
+
+      // INNER ELDER & GUARDIAN QUARTERS (Raised 2-Story Obsidian Dormitory Wings — West & East!)
+      addQuarterWing(grp, cx - 39, cz - 4, cy, 12.4, 7.2, 4.2, obsWall, obsRoof, obsTrim, Math.PI * 0.5, true);
+      addQuarterWing(grp, cx + 39, cz - 4, cy, 12.4, 7.2, 4.2, obsWall, obsRoof, obsTrim, -Math.PI * 0.5, true);
+      addQuarterWing(grp, cx - 32, cz - 26, cy, 10.2, 6.2, 4.0, obsWall, obsRoof, obsTrim, 0.55, true);
+      addQuarterWing(grp, cx + 32, cz - 26, cy, 10.2, 6.2, 4.0, obsWall, obsRoof, obsTrim, -0.55, true);
+
+      // GRAND HEAVENLY DEMON THRONE HALL & CRIMSON MOON KEEP (Towering North Keep!)
+      addKeepHall(grp, cx, cz - 39, cy, {
+        w: 18.5,
+        d: 11.5,
+        h: 6.2,
+        tiers: 3,
+        wallMat: obsWall,
+        roofMat: obsRoof,
+        trimMat: obsTrim,
+        glowHex: 0xd438ff,
+        yaw: 0,
+      });
+
+      const demonLight = new THREE.PointLight(0xc238ff, 3.2, 75, 1.5);
+      demonLight.position.set(cx, cy + 12, cz - 28);
+      grp.add(demonLight);
+      this.lanternLights.push({ light: demonLight, baseIntensity: 3.2, phase: 0.4 });
+
+      applyInkOutline(grp, { thickness: 0.022 });
+      this.group.add(grp);
+    }
+
+    // =========================================================================
+    // 2. ORTHODOX ALLIANCE SKY CITADEL — Ten-Thousand-Sword White-Jade Pavilion (168, -164)
+    // =========================================================================
+    {
+      const cx = 168;
+      const cz = -164;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+
+      const jadeWall = new THREE.MeshStandardMaterial({ color: 0xe6ecee, roughness: 0.68 });
+      const jadeRoof = new THREE.MeshStandardMaterial({ color: 0x1e7468, roughness: 0.54, metalness: 0.22 });
+      const jadeTrim = new THREE.MeshStandardMaterial({ color: 0xe2b84a, roughness: 0.34, metalness: 0.72 });
+
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(52, 48),
+        new THREE.MeshStandardMaterial({ color: 0xdce4e6, roughness: 0.82 })
+      );
+      floor.rotation.x = -Math.PI * 0.5;
+      floor.position.set(cx, cy + 0.02, cz);
+      floor.receiveShadow = true;
+      floor.userData.skipInkOutline = true;
+      grp.add(floor);
+
+      // White-Jade Ascent Causeway & Righteous Archway (South Gate, wall index 5)
+      const walkway = new THREE.Mesh(
+        new THREE.BoxGeometry(7.0, 0.08, 26),
+        new THREE.MeshStandardMaterial({ color: 0xf4f6f4, roughness: 0.75 })
+      );
+      walkway.position.set(cx, cy + 0.05, cz + 38);
+      walkway.userData.skipInkOutline = true;
+      grp.add(walkway);
+      for (let t = 0; t < 3; t++) {
+        addBrazier(grp, cx - 4.2, cz + 31 + t * 6.5, cy, 0x62d8ff);
+        addBrazier(grp, cx + 4.2, cz + 31 + t * 6.5, cy, 0x62d8ff);
+      }
+
+      addStrongholdGate(grp, cx, cz + 49.5, cy, 0, jadeWall, jadeRoof, jadeTrim, 0x62d8ff);
+      addPerimeterWalls(grp, cx, cz, cy, 50.5, jadeWall, jadeTrim, new Set([5]));
+
+      // Outer & Inner Disciple Quarters + Meditation Pavilions
+      addQuarterWing(grp, cx - 25, cz + 32, cy, 11.4, 6.0, 3.6, jadeWall, jadeRoof, jadeTrim, 0.2, false);
+      addQuarterWing(grp, cx + 25, cz + 32, cy, 11.4, 6.0, 3.6, jadeWall, jadeRoof, jadeTrim, -0.2, false);
+      addQuarterWing(grp, cx - 37, cz - 2, cy, 11.6, 6.8, 4.0, jadeWall, jadeRoof, jadeTrim, Math.PI * 0.5, true);
+      addQuarterWing(grp, cx + 37, cz - 2, cy, 11.6, 6.8, 4.0, jadeWall, jadeRoof, jadeTrim, -Math.PI * 0.5, true);
+      addQuarterWing(grp, cx - 30, cz - 24, cy, 9.6, 5.8, 3.8, jadeWall, jadeRoof, jadeTrim, 0.52, true);
+      addQuarterWing(grp, cx + 30, cz - 24, cy, 9.6, 5.8, 3.8, jadeWall, jadeRoof, jadeTrim, -0.52, true);
+
+      // Hall of Righteousness & Sky-Sword Sanctum (North Keep!)
+      addKeepHall(grp, cx, cz - 37, cy, {
+        w: 17.5,
+        d: 10.8,
+        h: 5.8,
+        tiers: 3,
+        wallMat: jadeWall,
+        roofMat: jadeRoof,
+        trimMat: jadeTrim,
+        glowHex: 0x62d8ff,
+        yaw: 0,
+      });
+
+      const orthoLight = new THREE.PointLight(0x88e0ff, 2.8, 72, 1.5);
+      orthoLight.position.set(cx, cy + 12, cz - 26);
+      grp.add(orthoLight);
+      this.lanternLights.push({ light: orthoLight, baseIntensity: 2.8, phase: 1.5 });
+
+      applyInkOutline(grp, { thickness: 0.02 });
+      this.group.add(grp);
+    }
+
+    // =========================================================================
+    // 3. UNORTHODOX ALLIANCE CRIMSON FORTRESS — Black-Iron Ravine Stronghold (168, 162)
+    // =========================================================================
+    {
+      const cx = 168;
+      const cz = 162;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+
+      const ironWall = new THREE.MeshStandardMaterial({ color: 0x362420, roughness: 0.78, metalness: 0.42 });
+      const ironRoof = new THREE.MeshStandardMaterial({ color: 0x8c1e24, roughness: 0.62, metalness: 0.3 });
+      const ironTrim = new THREE.MeshStandardMaterial({ color: 0xc23828, roughness: 0.48, metalness: 0.55 });
+
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(52, 48),
+        new THREE.MeshStandardMaterial({ color: 0x4c342a, roughness: 0.88 })
+      );
+      floor.rotation.x = -Math.PI * 0.5;
+      floor.position.set(cx, cy + 0.02, cz);
+      floor.receiveShadow = true;
+      floor.userData.skipInkOutline = true;
+      grp.add(floor);
+
+      // Spiked Iron Palisade Gate on the North Approach (wall index 15 = -Z!)
+      addStrongholdGate(grp, cx, cz - 49.5, cy, Math.PI, ironWall, ironRoof, ironTrim, 0xff4628);
+      addPerimeterWalls(grp, cx, cz, cy, 50.5, ironWall, ironTrim, new Set([15]));
+      for (let t = 0; t < 3; t++) {
+        addBrazier(grp, cx - 4.4, cz - 31 - t * 6.2, cy, 0xff5224);
+        addBrazier(grp, cx + 4.4, cz - 31 - t * 6.2, cy, 0xff5224);
+      }
+
+      // Raider Quarters, Outlaw Tavern & Sunken Brawl Pits
+      addQuarterWing(grp, cx - 25, cz - 32, cy, 11.4, 6.0, 3.6, ironWall, ironRoof, ironTrim, Math.PI - 0.2, false);
+      addQuarterWing(grp, cx + 25, cz - 32, cy, 11.4, 6.0, 3.6, ironWall, ironRoof, ironTrim, Math.PI + 0.2, false);
+      // Outlaw Tavern (West, 2-Story) & Raider Armoury (East, 2-Story)
+      addQuarterWing(grp, cx - 37, cz + 2, cy, 12.0, 6.8, 4.0, ironWall, ironRoof, ironTrim, Math.PI * 0.5, true);
+      addQuarterWing(grp, cx + 37, cz + 2, cy, 12.0, 6.8, 4.0, ironWall, ironRoof, ironTrim, -Math.PI * 0.5, true);
+      // Sunken Brawl Pit Rings (flanking NW & NE inner courtyard)
+      [-21, 21].forEach((bx) => {
+        const pit = new THREE.Mesh(
+          new THREE.RingGeometry(4.2, 5.1, 24),
+          new THREE.MeshBasicMaterial({ color: 0xe63828, side: THREE.DoubleSide })
+        );
+        pit.rotation.x = -Math.PI * 0.5;
+        pit.position.set(cx + bx, cy + 0.07, cz - 14);
+        pit.userData.skipInkOutline = true;
+        grp.add(pit);
+      });
+
+      // Blood-Blade Warlord's Keep (South Keep!)
+      addKeepHall(grp, cx, cz + 37, cy, {
+        w: 17.5,
+        d: 10.8,
+        h: 5.8,
+        tiers: 3,
+        wallMat: ironWall,
+        roofMat: ironRoof,
+        trimMat: ironTrim,
+        glowHex: 0xff3228,
+        yaw: Math.PI,
+      });
+
+      const unorthoLight = new THREE.PointLight(0xff5228, 3.0, 72, 1.5);
+      unorthoLight.position.set(cx, cy + 12, cz + 26);
+      grp.add(unorthoLight);
+      this.lanternLights.push({ light: unorthoLight, baseIntensity: 3.0, phase: 2.6 });
+
+      applyInkOutline(grp, { thickness: 0.022 });
+      this.group.add(grp);
+    }
+  }
+
   _buildFiveBiomeForests() {
     const trunkData = [];
     const branchData = [];
@@ -2051,11 +2501,11 @@ export class OpenWorld {
       if (Math.hypot(x - 152, z - 28) < 25.5) return false;  // Lady Vermilion Arena
       if (Math.hypot(x + 156, z + 42) < 25.0) return false;  // Master Zenkō Arena
       if (Math.hypot(x + 124, z - 92) < 30.5) return false;  // Kageyama Arena
-      if (Math.hypot(x - 168, z + 164) < 32.5) return false; // Sword Saint Arena
-      if (Math.hypot(x - 168, z - 162) < 32.5) return false; // Blood Warlord Arena
+      if (Math.hypot(x - 168, z + 164) < 62.0) return false; // Orthodox Sky Citadel
+      if (Math.hypot(x - 168, z - 162) < 62.0) return false; // Unorthodox Crimson Fortress
       if (Math.hypot(x - 56, z - 138) < 32.5) return false;  // Phantom Courtesan Arena
       if (Math.hypot(x + 94, z + 192) < 34.0) return false;  // Jade Dragon Arena
-      if (Math.hypot(x + 188, z + 168) < 34.0) return false; // Heavenly Demon Arena
+      if (Math.hypot(x + 188, z + 168) < 64.0) return false; // Heavenly Demon Grand Castle
       if (Math.hypot(x - 46, z - 78) < 38.5) return false;   // Blossom-Creek Market Town (17 buildings)
       if (Math.hypot(x + 78, z + 54) < 38.5) return false;   // Cloud-Mist Ridge Outpost (15 buildings)
       // Keep roads clear

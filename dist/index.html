@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="/InkBlade/assets/index-Di2oVHnL.js"></script>
-    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-CRRuIEzl.css">
+    <script type="module" crossorigin src="/InkBlade/assets/index-_KBR5Dfr.js"></script>
+    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-DUL9SRcp.css">
   </head>
   <body>
     <!-- Inline SVG Sumi-e Brush-Stroke Clip-Path for Ink-Bleed HUD Bars -->
@@ -272,6 +272,7 @@
           <div class="wm-tabs">
             <button id="wm-tab-map" class="armory-btn active" type="button">WORLD MAP</button>
             <button id="wm-tab-bestiary" class="armory-btn" type="button">INK CHRONICLE</button>
+            <button id="wm-factions-btn" class="armory-btn" type="button">MURIM FACTIONS</button>
           </div>
         </div>
 
@@ -352,6 +353,32 @@
       </div>
     </div>
 
+    <!-- M20: Washi Rice-Paper Murim Factions, Sect Hierarchy & Directives Overlay -->
+    <div id="faction-overlay" class="pause-overlay hidden">
+      <div class="armory-card faction-modal-card">
+        <div class="armory-header">
+          <div>
+            <div class="armory-title">MURIM FACTIONS &amp; SECT HIERARCHY</div>
+            <div class="armory-sub">THREE GREAT STRONGHOLDS &middot; STANDING &middot; DIRECTIVES &middot; QUARTERMASTER</div>
+          </div>
+          <div class="armory-resources">
+            <div class="res-pill">SPIRIT INK <span id="fac-ink-val">180</span></div>
+          </div>
+        </div>
+
+        <div id="fac-tabs" class="fac-tabs"></div>
+        <div id="fac-greeting-box" class="fac-greeting-box hidden"></div>
+        <div id="fac-body" class="armory-scroll-body fac-body"></div>
+
+        <div class="armory-footer">
+          <div class="npc-dlg-hint">Press [E] beside any Named Sect Lieutenant or attack disciples at your own peril.</div>
+          <button id="fac-close-btn" class="primary-btn" type="button">
+            CLOSE [ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- M14: Peaceful Pre-Fight Sparring Dojo & Tutorial Staging Lobby -->
     <div id="dojo-lobby-overlay" class="dojo-lobby-overlay hidden">
       <div class="dojo-lobby-card">
@@ -420,6 +447,7 @@
           <button id="pause-resume-btn" class="primary-btn" type="button">RESUME</button>
           <button id="pause-dojo-btn" class="secondary-btn hidden" type="button">RECONFIGURE DOJO</button>
           <button id="pause-cultivate-btn" class="secondary-btn" type="button">CULTIVATION [K]</button>
+          <button id="pause-factions-btn" class="secondary-btn" type="button">MURIM FACTIONS</button>
           <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART DUEL</button>
           <button id="pause-title-btn" class="secondary-btn" type="button">RETURN TO TITLE</button>
         </div>

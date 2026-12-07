@@ -2,6 +2,7 @@ import {
   WORLD_BOUND,
   WORLD_LANDMARKS,
   VILLAGES,
+  FACTION_STRONGHOLDS,
   BIOME_LAKES,
   CLIMBABLE_PLATEAUS,
   BRIDGES,
@@ -72,6 +73,13 @@ export class Minimap {
       pz - WORLD_LANDMARKS.shadowGorge.z
     );
     if (dGorge < 36) return 'INDIGO WISTERIA GORGE';
+
+    for (let i = 0; i < FACTION_STRONGHOLDS.length; i++) {
+      const s = FACTION_STRONGHOLDS[i];
+      if (Math.hypot(px - s.x, pz - s.z) < s.radius + 4) {
+        return s.shortName;
+      }
+    }
 
     if (Math.hypot(px - WORLD_LANDMARKS.skyPavilion.x, pz - WORLD_LANDMARKS.skyPavilion.z) < 34)
       return 'ORTHODOX SKY-PAVILION';
@@ -249,7 +257,24 @@ export class Minimap {
       ctx.stroke();
     });
 
-    // 7. Central Wayfarer Shrine, Murim Villages & Ancient Ink Seal Altar
+    // 7. Central Wayfarer Shrine, Murim Villages, Faction Strongholds & Ancient Ink Seal Altar
+    FACTION_STRONGHOLDS.forEach((s) => {
+      const sp = this._worldToRadar(s.x, s.z, playerPos, size);
+      const sr = s.radius * scale;
+      if (sp.x + sr < 0 || sp.x - sr > size || sp.y + sr < 0 || sp.y - sr > size) return;
+      ctx.fillStyle = s.fillColor;
+      ctx.strokeStyle = s.mapColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const gp = this._worldToRadar(s.gatePos.x, s.gatePos.z, playerPos, size);
+      ctx.fillStyle = s.mapColor;
+      ctx.fillRect(gp.x - 3.5, gp.y - 3.5, 7, 7);
+    });
+
     VILLAGES.forEach((v) => {
       const vp = this._worldToRadar(v.x, v.z, playerPos, size);
       ctx.fillStyle = '#e59d2c';
