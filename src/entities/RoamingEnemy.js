@@ -6,23 +6,50 @@ import {
   WORLD_LANDMARKS,
 } from '../world/OpenWorld.js';
 
+// 32 Roaming Open-World Enemies across all 5 vibrant biomes & 6 distinct archetypes
+// Spaced safely outside Shrine safe zone (r >= 22m), Boss arena interiors (r >= 26–32m), and river water.
 export const ROAMING_SPAWNS = [
-  { id: 'ashigaru_sakura_west', archetype: 'ashigaru', x: -20, z: 22 },
-  { id: 'ashigaru_sakura_east', archetype: 'ashigaru', x: 24, z: 24 },
-  { id: 'wolf_sakura_south', archetype: 'wolf', x: 34, z: 48 },
-  { id: 'wolf_bamboo_entry_1', archetype: 'wolf', x: 54, z: 32 },
-  { id: 'wolf_bamboo_entry_2', archetype: 'wolf', x: 62, z: 24 },
+  // A. Wayfarer Sakura Sanctuary Outskirts & Pilgrimage Roads (5)
+  { id: 'ashigaru_sakura_west', archetype: 'ashigaru', x: -24, z: 24 },
+  { id: 'ashigaru_sakura_east', archetype: 'ashigaru', x: 25, z: 25 },
+  { id: 'ashigaru_sakura_south', archetype: 'ashigaru', x: -14, z: 58 },
+  { id: 'wolf_sakura_southeast', archetype: 'wolf', x: 28, z: 56 },
+  { id: 'ronin_inkspan_north', archetype: 'ronin', x: 4, z: -54 },
+
+  // B. Emerald Bamboo Sea — East (7)
+  { id: 'wolf_bamboo_entry_1', archetype: 'wolf', x: 52, z: 34 },
+  { id: 'wolf_bamboo_entry_2', archetype: 'wolf', x: 58, z: 22 },
   { id: 'ronin_bamboo_bridge', archetype: 'ronin', x: 74, z: -22 },
-  { id: 'ashigaru_bamboo_north', archetype: 'ashigaru', x: 46, z: -38 },
-  { id: 'ronin_maple_gate', archetype: 'ronin', x: 4, z: -56 },
-  { id: 'ashigaru_maple_west', archetype: 'ashigaru', x: -24, z: -64 },
-  { id: 'ashigaru_maple_east', archetype: 'ashigaru', x: 26, z: -68 },
-  { id: 'ronin_ginkgo_pass', archetype: 'ronin', x: -56, z: -4 },
-  { id: 'wolf_ginkgo_slope', archetype: 'wolf', x: -72, z: -48 },
-  { id: 'ashigaru_ginkgo_ridge', archetype: 'ashigaru', x: -46, z: -54 },
+  { id: 'ronin_bamboo_south', archetype: 'ronin', x: 86, z: 56 },
+  { id: 'ashigaru_bamboo_north', archetype: 'ashigaru', x: 48, z: -36 },
+  { id: 'wolf_bamboo_deep_1', archetype: 'wolf', x: 126, z: 26 },
+  { id: 'ronin_bamboo_east', archetype: 'ronin', x: 124, z: 2 },
+
+  // C. Crimson Maple Ruins — North (7 — Crimson Naginata Sentinels)
+  { id: 'naginata_maple_gate', archetype: 'naginata', x: -4, z: -66 },
+  { id: 'naginata_maple_west', archetype: 'naginata', x: -34, z: -84 },
+  { id: 'naginata_maple_east', archetype: 'naginata', x: 34, z: -86 },
+  { id: 'naginata_maple_north', archetype: 'naginata', x: 0, z: -128 },
+  { id: 'ashigaru_maple_sw', archetype: 'ashigaru', x: -24, z: -56 },
+  { id: 'ashigaru_maple_se', archetype: 'ashigaru', x: 28, z: -58 },
+  { id: 'ronin_maple_ridge', archetype: 'ronin', x: 44, z: -108 },
+
+  // D. Indigo Wisteria Gorge — West / South-West (7 — Wisteria Kunai Assassins)
+  { id: 'kunai_wisteria_arch', archetype: 'kunai', x: -44, z: 42 },
+  { id: 'kunai_wisteria_east', archetype: 'kunai', x: -42, z: 66 },
+  { id: 'kunai_wisteria_south', archetype: 'kunai', x: -74, z: 92 },
+  { id: 'kunai_wisteria_west', archetype: 'kunai', x: -114, z: 58 },
+  { id: 'wolf_wisteria_pack_1', archetype: 'wolf', x: -50, z: 78 },
+  { id: 'wolf_wisteria_pack_2', archetype: 'wolf', x: -104, z: 82 },
   { id: 'ronin_wisteria_bridge', archetype: 'ronin', x: -68, z: -4 },
-  { id: 'wolf_wisteria_trail', archetype: 'wolf', x: -42, z: 48 },
-  { id: 'ashigaru_wisteria_arch', archetype: 'ashigaru', x: -52, z: 66 },
+
+  // E. Golden Ginkgo & Pine Summit — West / North-West (6 — Ginkgo Stone-Fist Brutes)
+  { id: 'brute_ginkgo_pass', archetype: 'brute', x: -54, z: -8 },
+  { id: 'brute_ginkgo_north', archetype: 'brute', x: -84, z: -56 },
+  { id: 'brute_ginkgo_west', archetype: 'brute', x: -128, z: -32 },
+  { id: 'brute_ginkgo_south', archetype: 'brute', x: -108, z: 12 },
+  { id: 'ashigaru_ginkgo_ridge', archetype: 'ashigaru', x: -46, z: -54 },
+  { id: 'wolf_ginkgo_slope', archetype: 'wolf', x: -64, z: -54 },
 ];
 
 const ARCHETYPE_CONFIG = {
@@ -30,37 +57,85 @@ const ARCHETYPE_CONFIG = {
     name: 'INK ASHIGARU',
     maxHp: 95,
     maxPosture: 68,
-    moveSpeed: 4.1,
+    moveSpeed: 4.15,
     radius: 0.56,
-    aggroRadius: 12.5,
-    leashRadius: 25,
+    aggroRadius: 13.0,
+    leashRadius: 26,
     xpReward: 42,
     inkReward: 48,
-    barHeight: 2.35,
+    barHeight: 2.38,
+    accentHex: 0xd9262e,
+    mapDotColor: '#1b202b',
   },
   wolf: {
     name: 'SHADOW INK WOLF',
-    maxHp: 72,
+    maxHp: 74,
     maxPosture: 48,
-    moveSpeed: 5.5,
+    moveSpeed: 5.55,
     radius: 0.55,
-    aggroRadius: 13.5,
-    leashRadius: 27,
+    aggroRadius: 14.0,
+    leashRadius: 28,
     xpReward: 38,
     inkReward: 42,
-    barHeight: 1.55,
+    barHeight: 1.58,
+    accentHex: 0xe62b34,
+    mapDotColor: '#2d2430',
   },
   ronin: {
     name: 'BAMBOO RONIN GUARDIAN',
-    maxHp: 155,
-    maxPosture: 105,
-    moveSpeed: 3.45,
+    maxHp: 158,
+    maxPosture: 108,
+    moveSpeed: 3.5,
     radius: 0.66,
-    aggroRadius: 12.0,
-    leashRadius: 24,
-    xpReward: 75,
-    inkReward: 85,
-    barHeight: 2.65,
+    aggroRadius: 12.8,
+    leashRadius: 25,
+    xpReward: 78,
+    inkReward: 88,
+    barHeight: 2.68,
+    accentHex: 0xdba33b,
+    mapDotColor: '#3a1c1e',
+  },
+  naginata: {
+    name: 'CRIMSON NAGINATA SENTINEL',
+    maxHp: 148,
+    maxPosture: 102,
+    moveSpeed: 3.75,
+    radius: 0.64,
+    aggroRadius: 14.0,
+    leashRadius: 27,
+    xpReward: 82,
+    inkReward: 92,
+    barHeight: 2.75,
+    accentHex: 0xd92e28,
+    mapDotColor: '#8c1d1d',
+  },
+  kunai: {
+    name: 'WISTERIA KUNAI ASSASSIN',
+    maxHp: 108,
+    maxPosture: 72,
+    moveSpeed: 4.85,
+    radius: 0.54,
+    aggroRadius: 16.5,
+    leashRadius: 30,
+    xpReward: 72,
+    inkReward: 82,
+    barHeight: 2.38,
+    accentHex: 0xa46eff,
+    mapDotColor: '#5c36a8',
+  },
+  brute: {
+    name: 'GINKGO STONE-FIST BRUTE',
+    maxHp: 225,
+    maxPosture: 148,
+    moveSpeed: 2.85,
+    radius: 0.82,
+    aggroRadius: 13.5,
+    leashRadius: 26,
+    xpReward: 105,
+    inkReward: 118,
+    barHeight: 3.05,
+    accentHex: 0xe6b83a,
+    mapDotColor: '#8c6818',
   },
 };
 
@@ -99,6 +174,16 @@ export class RoamingEnemy {
     this.hitFlashTimer = 0;
     this.attack = null;
 
+    // Special events consumed by CombatSystem
+    this.pendingProjectile = null;
+    this.pendingShockwave = null;
+    this.pendingSmokeStep = null;
+
+    // Wisteria Kunai Assassin smoke-step backflip state
+    this.backflipTimer = 0;
+    this.backflipCooldown = 0;
+    this.backflipDir = new THREE.Vector3();
+
     this.aiState = 'patrol'; // 'patrol' | 'chase' | 'attack' | 'leash'
     this.patrolAngle = Math.random() * Math.PI * 2;
     this.aiCooldown = 0.4 + Math.random() * 0.5;
@@ -114,151 +199,398 @@ export class RoamingEnemy {
 
   _buildVisual() {
     this.inkMat = new THREE.MeshStandardMaterial({
-      color: 0x0c0e13,
+      color: this.archetype === 'brute' ? 0x161820 : 0x0c0e13,
       roughness: 0.72,
-      metalness: 0.08,
+      metalness: this.archetype === 'brute' ? 0.18 : 0.08,
+    });
+    this.inkDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x080a0f,
+      roughness: 0.8,
+      metalness: 0.1,
     });
     this.accentMat = new THREE.MeshBasicMaterial({
-      color: this.archetype === 'ronin' ? 0xdba33b : 0xd9262e,
+      color: this.cfg.accentHex || 0xd9262e,
     });
     this.bladeMat = new THREE.MeshStandardMaterial({
-      color: 0x161a24,
-      roughness: 0.35,
-      metalness: 0.75,
+      color: 0x1b202c,
+      roughness: 0.32,
+      metalness: 0.82,
+    });
+    this.metalGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xc99c3c,
+      roughness: 0.38,
+      metalness: 0.68,
     });
 
     this.bodyGroup = new THREE.Group();
     this.root.add(this.bodyGroup);
 
     if (this.archetype === 'wolf') {
-      // Quadruped Shadow Ink Wolf
-      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.72, 6, 10), this.inkMat);
-      torso.rotation.x = Math.PI * 0.5;
-      torso.position.set(0, 0.56, 0);
-      torso.castShadow = true;
-      this.bodyGroup.add(torso);
-
-      const head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 6), this.inkMat);
-      head.rotation.x = Math.PI * 0.48;
-      head.position.set(0, 0.72, 0.58);
-      this.bodyGroup.add(head);
-
-      // Glowing crimson wolf eyes
-      const eyeGeo = new THREE.BoxGeometry(0.06, 0.035, 0.04);
-      const eyeL = new THREE.Mesh(eyeGeo, this.accentMat);
-      eyeL.position.set(-0.08, 0.78, 0.64);
-      const eyeR = new THREE.Mesh(eyeGeo, this.accentMat);
-      eyeR.position.set(0.08, 0.78, 0.64);
-      this.bodyGroup.add(eyeL, eyeR);
-
-      // Ears & tail
-      const earGeo = new THREE.ConeGeometry(0.055, 0.18, 4);
-      const earL = new THREE.Mesh(earGeo, this.inkMat);
-      earL.position.set(-0.1, 0.92, 0.46);
-      const earR = new THREE.Mesh(earGeo, this.inkMat);
-      earR.position.set(0.1, 0.92, 0.46);
-      this.bodyGroup.add(earL, earR);
-
-      this.tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.55, 5), this.inkMat);
-      this.tail.rotation.x = -Math.PI * 0.32;
-      this.tail.position.set(0, 0.68, -0.62);
-      this.bodyGroup.add(this.tail);
-
-      this.legs = [];
-      const legGeo = new THREE.CylinderGeometry(0.065, 0.045, 0.52, 6);
-      const legOffsets = [
-        [-0.18, 0.26, 0.32],
-        [0.18, 0.26, 0.32],
-        [-0.18, 0.26, -0.32],
-        [0.18, 0.26, -0.32],
-      ];
-      legOffsets.forEach(([x, y, z]) => {
-        const leg = new THREE.Mesh(legGeo, this.inkMat);
-        leg.position.set(x, y, z);
-        this.bodyGroup.add(leg);
-        this.legs.push(leg);
-      });
+      this._buildWolfVisual();
+    } else if (this.archetype === 'brute') {
+      this._buildBruteVisual();
     } else {
-      // Humanoid Ink Ashigaru or Bamboo Ronin Guardian
-      const isRonin = this.archetype === 'ronin';
-      const scale = isRonin ? 1.14 : 0.96;
-      this.bodyGroup.scale.setScalar(scale);
-
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.74, 8), this.inkMat);
-      torso.position.set(0, 1.12, 0);
-      torso.castShadow = true;
-      this.bodyGroup.add(torso);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), this.inkMat);
-      head.position.set(0, 1.66, 0);
-      this.bodyGroup.add(head);
-
-      // Hat (iron jingasa for Ashigaru, wide straw kasa + shoulder plates for Ronin)
-      const hat = new THREE.Mesh(
-        new THREE.ConeGeometry(isRonin ? 0.48 : 0.34, isRonin ? 0.22 : 0.18, 12),
-        this.inkMat
-      );
-      hat.position.set(0, 1.82, 0);
-      this.bodyGroup.add(hat);
-
-      const hatTrim = new THREE.Mesh(
-        new THREE.TorusGeometry(isRonin ? 0.46 : 0.32, 0.018, 6, 16),
-        this.accentMat
-      );
-      hatTrim.rotation.x = Math.PI * 0.5;
-      hatTrim.position.set(0, 1.72, 0);
-      this.bodyGroup.add(hatTrim);
-
-      if (isRonin) {
-        const pauldronGeo = new THREE.BoxGeometry(0.24, 0.14, 0.24);
-        const pL = new THREE.Mesh(pauldronGeo, this.accentMat);
-        pL.position.set(-0.32, 1.4, 0);
-        const pR = new THREE.Mesh(pauldronGeo, this.accentMat);
-        pR.position.set(0.32, 1.4, 0);
-        this.bodyGroup.add(pL, pR);
-      }
-
-      // Eyes
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.028, 0.04), this.accentMat);
-      eye.position.set(0, 1.66, 0.14);
-      this.bodyGroup.add(eye);
-
-      // Legs
-      this.legs = [];
-      const legGeo = new THREE.CylinderGeometry(0.08, 0.055, 0.76, 6);
-      [-0.14, 0.14].forEach((lx) => {
-        const leg = new THREE.Mesh(legGeo, this.inkMat);
-        leg.position.set(lx, 0.38, 0);
-        this.bodyGroup.add(leg);
-        this.legs.push(leg);
-      });
-
-      // Weapon arm + blade
-      this.weaponPivot = new THREE.Group();
-      this.weaponPivot.position.set(0.26, 1.32, 0.08);
-      this.bodyGroup.add(this.weaponPivot);
-
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.52, 6), this.inkMat);
-      arm.position.set(0, -0.22, 0.12);
-      arm.rotation.x = -0.5;
-      this.weaponPivot.add(arm);
-
-      const bladeLen = isRonin ? 1.55 : 1.1;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, bladeLen, 0.08), this.bladeMat);
-      blade.position.set(0, -0.36, 0.42 + bladeLen * 0.32);
-      blade.rotation.x = Math.PI * 0.42;
-      this.weaponPivot.add(blade);
+      this._buildHumanoidVisual();
     }
 
     // Flash tell orb (blue / red flash ring above weapon)
     this.flashRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.32, 0.045, 8, 20),
+      new THREE.TorusGeometry(0.34, 0.048, 8, 20),
       new THREE.MeshBasicMaterial({ color: 0x0099ff, transparent: true, opacity: 0 })
     );
-    this.flashRing.position.set(0, this.archetype === 'wolf' ? 0.9 : 1.55, 0.55);
+    this.flashRing.position.set(
+      0,
+      this.archetype === 'wolf' ? 0.92 : this.archetype === 'brute' ? 2.15 : 1.62,
+      0.55
+    );
     this.bodyGroup.add(this.flashRing);
 
     applyInkOutline(this.bodyGroup, { thickness: 0.025 });
+  }
+
+  _buildWolfVisual() {
+    // Sleek quadruped Shadow Ink Wolf with spiked ink mane & glowing crimson eyes
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.76, 6, 10), this.inkMat);
+    torso.rotation.x = Math.PI * 0.5;
+    torso.position.set(0, 0.58, 0);
+    torso.castShadow = true;
+    this.bodyGroup.add(torso);
+
+    // Sculpted shadow mane hackles along shoulders
+    for (let m = 0; m < 4; m++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 5), this.inkDarkMat);
+      spike.position.set(0, 0.78 - m * 0.03, 0.26 - m * 0.16);
+      spike.rotation.x = -0.55;
+      this.bodyGroup.add(spike);
+    }
+
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.54, 6), this.inkMat);
+    head.rotation.x = Math.PI * 0.48;
+    head.position.set(0, 0.74, 0.6);
+    head.castShadow = true;
+    this.bodyGroup.add(head);
+
+    const eyeGeo = new THREE.BoxGeometry(0.065, 0.035, 0.04);
+    const eyeL = new THREE.Mesh(eyeGeo, this.accentMat);
+    eyeL.position.set(-0.085, 0.8, 0.66);
+    const eyeR = new THREE.Mesh(eyeGeo, this.accentMat);
+    eyeR.position.set(0.085, 0.8, 0.66);
+    this.bodyGroup.add(eyeL, eyeR);
+
+    const earGeo = new THREE.ConeGeometry(0.055, 0.2, 4);
+    const earL = new THREE.Mesh(earGeo, this.inkMat);
+    earL.position.set(-0.1, 0.94, 0.48);
+    const earR = new THREE.Mesh(earGeo, this.inkMat);
+    earR.position.set(0.1, 0.94, 0.48);
+    this.bodyGroup.add(earL, earR);
+
+    this.tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.62, 5), this.inkMat);
+    this.tail.rotation.x = -Math.PI * 0.34;
+    this.tail.position.set(0, 0.7, -0.64);
+    this.bodyGroup.add(this.tail);
+
+    this.legs = [];
+    const legGeo = new THREE.CylinderGeometry(0.068, 0.042, 0.56, 6);
+    const legOffsets = [
+      [-0.19, 0.28, 0.34],
+      [0.19, 0.28, 0.34],
+      [-0.19, 0.28, -0.34],
+      [0.19, 0.28, -0.34],
+    ];
+    legOffsets.forEach(([x, y, z]) => {
+      const leg = new THREE.Mesh(legGeo, this.inkMat);
+      leg.position.set(x, y, z);
+      leg.castShadow = true;
+      this.bodyGroup.add(leg);
+      this.legs.push(leg);
+    });
+  }
+
+  _buildBruteVisual() {
+    // Hulking Ginkgo Stone-Fist Brute wielding a studded iron Kanabo war club
+    this.bodyGroup.scale.setScalar(1.32);
+
+    // Massive broad chest & hunched traps
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.24, 0.82, 8), this.inkMat);
+    torso.scale.set(1.22, 1.0, 0.9);
+    torso.position.set(0, 1.24, 0);
+    torso.castShadow = true;
+    this.bodyGroup.add(torso);
+
+    // Armored golden-bronze breastplate + waist shimenawa rope sash
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.38), this.inkDarkMat);
+    plate.position.set(0, 1.32, 0.04);
+    this.bodyGroup.add(plate);
+
+    const obi = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.065, 8, 16), this.accentMat);
+    obi.rotation.x = Math.PI * 0.5;
+    obi.position.set(0, 0.86, 0);
+    this.bodyGroup.add(obi);
+
+    // Horned Oni shoulder pauldrons
+    [-1, 1].forEach((side) => {
+      const pauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), this.inkDarkMat);
+      pauldron.scale.set(1.25, 0.9, 1.1);
+      pauldron.position.set(side * 0.46, 1.54, 0);
+      pauldron.castShadow = true;
+      this.bodyGroup.add(pauldron);
+
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 5), this.accentMat);
+      horn.position.set(side * 0.56, 1.7, 0.04);
+      horn.rotation.z = -side * 0.55;
+      this.bodyGroup.add(horn);
+    });
+
+    // Armored kabuto head & fierce golden-amber eye slit
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), this.inkMat);
+    head.position.set(0, 1.78, 0.04);
+    this.bodyGroup.add(head);
+
+    const helm = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 8), this.inkDarkMat);
+    helm.position.set(0, 1.92, 0.02);
+    this.bodyGroup.add(helm);
+
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.04), this.accentMat);
+    crest.position.set(0, 1.98, 0.16);
+    this.bodyGroup.add(crest);
+
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.036, 0.04), this.accentMat);
+    eye.position.set(0, 1.78, 0.2);
+    this.bodyGroup.add(eye);
+
+    // Wide uncrossed armored legs with hakama tassets
+    this.legs = [];
+    const legGeo = new THREE.CylinderGeometry(0.13, 0.09, 0.82, 7);
+    [-0.22, 0.22].forEach((lx) => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(lx, 0.82, 0);
+      const leg = new THREE.Mesh(legGeo, this.inkMat);
+      leg.position.y = -0.41;
+      leg.castShadow = true;
+      legPivot.add(leg);
+      const tasset = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.36, 7), this.inkDarkMat);
+      tasset.position.y = -0.18;
+      legPivot.add(tasset);
+      this.bodyGroup.add(legPivot);
+      this.legs.push(legPivot);
+    });
+
+    // Offhand heavy arm
+    const offArm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.68, 7), this.inkMat);
+    offArm.position.set(-0.44, 1.15, 0.12);
+    offArm.rotation.z = 0.18;
+    offArm.rotation.x = -0.35;
+    this.bodyGroup.add(offArm);
+
+    // Main weapon pivot + massive studded iron Kanabo club
+    this.weaponPivot = new THREE.Group();
+    this.weaponPivot.position.set(0.44, 1.44, 0.08);
+    this.bodyGroup.add(this.weaponPivot);
+
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.62, 7), this.inkMat);
+    arm.position.set(0, -0.26, 0.14);
+    arm.rotation.x = -0.5;
+    this.weaponPivot.add(arm);
+
+    const clubGroup = new THREE.Group();
+    clubGroup.position.set(0, -0.42, 0.46);
+    clubGroup.rotation.x = Math.PI * 0.42;
+
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.52, 7), this.inkDarkMat);
+    handle.position.y = -0.12;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.068, 1.28, 8), this.bladeMat);
+    barrel.position.y = 0.72;
+    barrel.castShadow = true;
+    clubGroup.add(handle, barrel);
+
+    // Iron studs encircling the kanabo barrel
+    const studGeo = new THREE.ConeGeometry(0.036, 0.085, 4);
+    for (let row = 0; row < 4; row++) {
+      const sy = 0.35 + row * 0.28;
+      for (let s = 0; s < 4; s++) {
+        const ang = (s / 4) * Math.PI * 2 + row * 0.4;
+        const stud = new THREE.Mesh(studGeo, this.metalGoldMat);
+        stud.position.set(Math.cos(ang) * 0.12, sy, Math.sin(ang) * 0.12);
+        stud.rotation.z = -Math.cos(ang) * Math.PI * 0.5;
+        stud.rotation.x = Math.sin(ang) * Math.PI * 0.5;
+        clubGroup.add(stud);
+      }
+    }
+    this.weaponPivot.add(clubGroup);
+  }
+
+  _buildHumanoidVisual() {
+    // Upgraded Pass A-style silhouettes for Ashigaru, Ronin, Naginata Sentinel & Kunai Assassin
+    const arch = this.archetype;
+    const isRonin = arch === 'ronin';
+    const isNaginata = arch === 'naginata';
+    const isKunai = arch === 'kunai';
+    const scale = isNaginata ? 1.16 : isRonin ? 1.14 : isKunai ? 0.98 : 0.98;
+    this.bodyGroup.scale.setScalar(scale);
+
+    // V-tapered haori torso + folded lapels + obi waist sash
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.16, 0.74, 8), this.inkMat);
+    torso.scale.set(1.12, 1.0, 0.84);
+    torso.position.set(0, 1.14, 0);
+    torso.castShadow = true;
+    this.bodyGroup.add(torso);
+
+    const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.11, 10), this.accentMat);
+    obi.scale.set(1.1, 1, 0.86);
+    obi.position.set(0, 0.82, 0);
+    this.bodyGroup.add(obi);
+
+    // Lapel accent V on chest
+    [-1, 1].forEach((side) => {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.025), this.accentMat);
+      lapel.position.set(side * 0.075, 1.24, 0.145);
+      lapel.rotation.z = side * 0.26;
+      this.bodyGroup.add(lapel);
+    });
+
+    // Head & eyes
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), this.inkMat);
+    head.position.set(0, 1.67, 0);
+    this.bodyGroup.add(head);
+
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.028, 0.04), this.accentMat);
+    eye.position.set(0, 1.67, 0.142);
+    this.bodyGroup.add(eye);
+
+    // Archetype-distinct headgear & shoulder silhouette
+    if (isKunai) {
+      // Shinobi hood cowl + twin trailing violet scarf tails
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.38, 9), this.inkDarkMat);
+      hood.position.set(0, 1.78, -0.04);
+      hood.rotation.x = -0.22;
+      this.bodyGroup.add(hood);
+
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.032, 7, 14), this.accentMat);
+      collar.rotation.x = Math.PI * 0.5;
+      collar.position.set(0, 1.54, 0);
+      this.bodyGroup.add(collar);
+
+      this.scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.68, 0.02), this.accentMat);
+      this.scarfTail.position.set(0, 1.24, -0.22);
+      this.scarfTail.rotation.x = 0.32;
+      this.bodyGroup.add(this.scarfTail);
+    } else if (isNaginata) {
+      // Tall crimson-lacquer monk/guard kabuto with golden crescent crest + layered pauldrons
+      const helm = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.3, 10), this.inkDarkMat);
+      helm.position.set(0, 1.84, 0);
+      const visor = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.024, 6, 16), this.accentMat);
+      visor.rotation.x = Math.PI * 0.5;
+      visor.position.set(0, 1.72, 0);
+      const crest = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 6, 12, Math.PI), this.metalGoldMat);
+      crest.rotation.z = Math.PI;
+      crest.position.set(0, 1.94, 0.12);
+      this.bodyGroup.add(helm, visor, crest);
+
+      [-1, 1].forEach((side) => {
+        const sode = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), this.accentMat);
+        sode.position.set(side * 0.32, 1.38, 0);
+        sode.rotation.z = -side * 0.22;
+        this.bodyGroup.add(sode);
+      });
+    } else {
+      // Wide straw kasa for Ronin, iron jingasa hat for Ashigaru
+      const hat = new THREE.Mesh(
+        new THREE.ConeGeometry(isRonin ? 0.5 : 0.36, isRonin ? 0.22 : 0.18, 14),
+        this.inkMat
+      );
+      hat.position.set(0, 1.83, 0);
+      hat.castShadow = true;
+      this.bodyGroup.add(hat);
+
+      const hatTrim = new THREE.Mesh(
+        new THREE.TorusGeometry(isRonin ? 0.48 : 0.34, 0.018, 6, 18),
+        this.accentMat
+      );
+      hatTrim.rotation.x = Math.PI * 0.5;
+      hatTrim.position.set(0, 1.73, 0);
+      this.bodyGroup.add(hatTrim);
+
+      if (isRonin) {
+        [-1, 1].forEach((side) => {
+          const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), this.accentMat);
+          pauldron.position.set(side * 0.33, 1.4, 0);
+          pauldron.rotation.z = -side * 0.2;
+          this.bodyGroup.add(pauldron);
+        });
+      }
+    }
+
+    // Wide uncrossed legs with flared hakama upper panels
+    this.legs = [];
+    const legGeo = new THREE.CylinderGeometry(0.072, 0.052, 0.78, 7);
+    [-0.155, 0.155].forEach((lx, idx) => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(lx, 0.78, 0);
+      legPivot.rotation.z = idx === 0 ? -0.07 : 0.07; // Strictly outward, uncrossed!
+      const leg = new THREE.Mesh(legGeo, this.inkMat);
+      leg.position.y = -0.39;
+      leg.castShadow = true;
+      legPivot.add(leg);
+
+      const hakama = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.135, 0.38, 7), this.inkDarkMat);
+      hakama.position.y = -0.2;
+      legPivot.add(hakama);
+
+      this.bodyGroup.add(legPivot);
+      this.legs.push(legPivot);
+    });
+
+    // Offhand arm
+    const offArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.52, 6), this.inkMat);
+    offArm.position.set(-0.27, 1.14, 0.1);
+    offArm.rotation.x = -0.4;
+    offArm.rotation.z = 0.15;
+    this.bodyGroup.add(offArm);
+
+    // Weapon pivot & archetype-specific weapon mesh
+    this.weaponPivot = new THREE.Group();
+    this.weaponPivot.position.set(0.28, 1.34, 0.08);
+    this.bodyGroup.add(this.weaponPivot);
+
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.52, 6), this.inkMat);
+    arm.position.set(0, -0.22, 0.12);
+    arm.rotation.x = -0.5;
+    this.weaponPivot.add(arm);
+
+    if (isNaginata) {
+      // Long Naginata polearm (shaft + curved crescent glaive blade + crimson tassel)
+      const poleGroup = new THREE.Group();
+      poleGroup.position.set(0, -0.34, 0.38);
+      poleGroup.rotation.x = Math.PI * 0.44;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 1.85, 7), this.inkDarkMat);
+      shaft.position.y = 0.25;
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.1, 7), this.metalGoldMat);
+      collar.position.y = 1.18;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.72, 0.11), this.bladeMat);
+      blade.position.set(0, 1.54, 0.025);
+      blade.rotation.x = 0.08;
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.24, 6), this.accentMat);
+      tassel.rotation.x = Math.PI;
+      tassel.position.set(0, 1.04, -0.05);
+      poleGroup.add(shaft, collar, blade, tassel);
+      this.weaponPivot.add(poleGroup);
+    } else if (isKunai) {
+      // Glowing violet ink-kunai dagger in main hand (+ offhand dagger)
+      const kunai = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.42, 4), this.accentMat);
+      kunai.position.set(0, -0.34, 0.42);
+      kunai.rotation.x = Math.PI * 0.48;
+      this.weaponPivot.add(kunai);
+    } else {
+      // Curved katana / heavy odachi
+      const bladeLen = isRonin ? 1.58 : 1.14;
+      const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.02, 8), this.metalGoldMat);
+      tsuba.position.set(0, -0.36, 0.34);
+      tsuba.rotation.x = Math.PI * 0.42;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, bladeLen, 0.075), this.bladeMat);
+      blade.position.set(0, -0.36, 0.4 + bladeLen * 0.32);
+      blade.rotation.x = Math.PI * 0.42;
+      this.weaponPivot.add(tsuba, blade);
+    }
   }
 
   _buildWorldBar() {
@@ -287,22 +619,19 @@ export class RoamingEnemy {
     const h = this.barCanvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle ink backing
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.82)';
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.84)';
     ctx.fillRect(6, 4, w - 12, h - 8);
     ctx.strokeStyle = isLocked ? '#f0c46c' : 'rgba(226, 214, 192, 0.35)';
     ctx.lineWidth = isLocked ? 2 : 1;
     ctx.strokeRect(6, 4, w - 12, h - 8);
 
-    // HP bar
-    const hpRatio = Math.max(0, this.hp / this.maxHp);
+    const hpRatio = Math.max(0, this.hp / Math.max(1, this.maxHp));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fillRect(12, 10, w - 24, 9);
     ctx.fillStyle = this.isStaggered ? '#ffd778' : '#d9262e';
     ctx.fillRect(12, 10, (w - 24) * hpRatio, 9);
 
-    // Posture bar
-    const posRatio = Math.max(0, this.posture / this.maxPosture);
+    const posRatio = Math.max(0, this.posture / Math.max(1, this.maxPosture));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
     ctx.fillRect(12, 22, w - 24, 5);
     ctx.fillStyle = '#e6b84c';
@@ -334,6 +663,11 @@ export class RoamingEnemy {
     this.staggerTimer = 0;
     this.hurtTimer = 0;
     this.hitFlashTimer = 0;
+    this.backflipTimer = 0;
+    this.backflipCooldown = 0;
+    this.pendingProjectile = null;
+    this.pendingShockwave = null;
+    this.pendingSmokeStep = null;
     this.knockbackVel.set(0, 0, 0);
     this.attack = null;
     this.aiState = 'patrol';
@@ -355,11 +689,21 @@ export class RoamingEnemy {
     this.hp = Math.max(0, this.hp - safeHp);
     this.posture = Math.max(0, this.posture - safePos);
     this.hitFlashTimer = 0.16;
-    this.hurtTimer = 0.22;
+    // Brutes have heavy super-armor during Red Flash slams unless staggered!
+    const hasHyperArmor =
+      this.archetype === 'brute' && this.attack && this.attack.flashType === 'red';
+    if (!hasHyperArmor) {
+      this.hurtTimer = 0.22;
+    }
     this.aiState = 'chase';
 
     if (knockbackDir) {
-      this.knockbackVel.set(knockbackDir.x * knockbackForce, 0, knockbackDir.z * knockbackForce);
+      const kbScale = this.archetype === 'brute' ? 0.42 : 1.0;
+      this.knockbackVel.set(
+        knockbackDir.x * knockbackForce * kbScale,
+        0,
+        knockbackDir.z * knockbackForce * kbScale
+      );
     }
 
     if (this.hp <= 0) {
@@ -367,7 +711,7 @@ export class RoamingEnemy {
       this.attack = null;
       this.root.visible = false;
       this.barSprite.visible = false;
-      return true; // killed
+      return true;
     }
 
     if (this.posture <= 0 && !this.isStaggered) {
@@ -393,7 +737,7 @@ export class RoamingEnemy {
         postureDamage: 16,
         range: 2.35,
         arc: Math.PI * 0.65,
-        lungeSpeed: 6.5,
+        lungeSpeed: 6.6,
         flashType: type === 'blue' ? 'blue' : null,
         hasHit: false,
         isHeavy: type === 'blue',
@@ -404,7 +748,7 @@ export class RoamingEnemy {
         type: isRed ? 'ronin_red_sweep' : 'ronin_cleave',
         phase: 'windup',
         timer: 0,
-        windup: isRed ? 0.58 : 0.44,
+        windup: isRed ? 0.56 : 0.44,
         active: 0.2,
         recovery: 0.48,
         damage: isRed ? 28 : 20,
@@ -416,25 +760,115 @@ export class RoamingEnemy {
         hasHit: false,
         isHeavy: true,
       };
-    } else {
+    } else if (this.archetype === 'naginata') {
       const isBlue = type === 'blue';
       this.attack = {
-        type: isBlue ? 'ashigaru_blue_lunge' : 'ashigaru_slash',
+        type: isBlue ? 'naginata_blue_thrust' : 'naginata_sweep',
         phase: 'windup',
         timer: 0,
-        windup: isBlue ? 0.44 : 0.3,
-        active: 0.16,
-        recovery: 0.36,
-        damage: isBlue ? 20 : 13,
-        postureDamage: isBlue ? 24 : 15,
-        range: 2.45,
-        arc: Math.PI * 0.72,
-        lungeSpeed: isBlue ? 5.6 : 2.8,
+        windup: isBlue ? 0.46 : 0.38,
+        active: 0.2,
+        recovery: 0.44,
+        damage: isBlue ? 24 : 17,
+        postureDamage: isBlue ? 28 : 20,
+        range: isBlue ? 3.65 : 3.35,
+        arc: isBlue ? Math.PI * 0.45 : Math.PI * 0.92,
+        lungeSpeed: isBlue ? 7.2 : 3.0,
         flashType: isBlue ? 'blue' : null,
         hasHit: false,
         isHeavy: isBlue,
       };
+    } else if (this.archetype === 'kunai') {
+      if (type === 'ranged') {
+        this.attack = {
+          type: 'kunai_throw',
+          phase: 'windup',
+          timer: 0,
+          windup: 0.36,
+          active: 0.14,
+          recovery: 0.42,
+          damage: 15,
+          postureDamage: 16,
+          range: 0, // handled by kunai projectile
+          arc: 0,
+          lungeSpeed: 0,
+          flashType: null,
+          isRanged: true,
+          projectileFired: false,
+          hasHit: true,
+          isHeavy: false,
+        };
+      } else {
+        this.attack = {
+          type: 'kunai_slash',
+          phase: 'windup',
+          timer: 0,
+          windup: 0.26,
+          active: 0.15,
+          recovery: 0.32,
+          damage: 13,
+          postureDamage: 14,
+          range: 2.3,
+          arc: Math.PI * 0.72,
+          lungeSpeed: 4.5,
+          flashType: type === 'blue' ? 'blue' : null,
+          hasHit: false,
+          isHeavy: false,
+        };
+      }
+    } else if (this.archetype === 'brute') {
+      const isRed = type === 'red';
+      this.attack = {
+        type: isRed ? 'brute_red_slam' : 'brute_crush',
+        phase: 'windup',
+        timer: 0,
+        windup: isRed ? 0.72 : 0.56,
+        active: 0.22,
+        recovery: isRed ? 0.74 : 0.56,
+        damage: isRed ? 34 : 24,
+        postureDamage: isRed ? 48 : 34,
+        range: isRed ? 4.4 : 3.15,
+        arc: isRed ? Math.PI * 2.0 : Math.PI * 0.85,
+        lungeSpeed: isRed ? 2.6 : 2.8,
+        flashType: isRed ? 'red' : null,
+        isShockwaveSlam: isRed,
+        shockwaveFired: false,
+        hasHit: false,
+        isHeavy: true,
+      };
+    } else {
+      const isBlue = type === 'blue';
+      const isSecond = type === 'second';
+      this.attack = {
+        type: isBlue ? 'ashigaru_blue_lunge' : isSecond ? 'ashigaru_slash2' : 'ashigaru_slash',
+        phase: 'windup',
+        timer: 0,
+        windup: isBlue ? 0.44 : isSecond ? 0.22 : 0.3,
+        active: 0.16,
+        recovery: isSecond ? 0.38 : 0.3,
+        damage: isBlue ? 20 : 13,
+        postureDamage: isBlue ? 24 : 15,
+        range: 2.48,
+        arc: Math.PI * 0.72,
+        lungeSpeed: isBlue ? 5.8 : 3.0,
+        flashType: isBlue ? 'blue' : null,
+        chainFollowup: !isBlue && !isSecond && Math.random() < 0.55,
+        hasHit: false,
+        isHeavy: isBlue,
+      };
     }
+  }
+
+  _startKunaiBackflip(playerPos) {
+    const dx = this.position.x - playerPos.x;
+    const dz = this.position.z - playerPos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    this.backflipDir.set(dx / len, 0, dz / len);
+    this.facingYaw = Math.atan2(-dx, -dz);
+    this.backflipTimer = 0.34;
+    this.backflipCooldown = 3.2;
+    this.attack = null;
+    this.pendingSmokeStep = this.position.clone();
   }
 
   update(dt, player, isLockedTarget = false) {
@@ -444,6 +878,7 @@ export class RoamingEnemy {
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     if (this.aiCooldown > 0) this.aiCooldown = Math.max(0, this.aiCooldown - dt);
+    if (this.backflipCooldown > 0) this.backflipCooldown = Math.max(0, this.backflipCooldown - dt);
 
     if (this.isStaggered) {
       this.staggerTimer -= dt;
@@ -455,7 +890,6 @@ export class RoamingEnemy {
       this.posture = Math.min(this.maxPosture, this.posture + 7 * dt);
     }
 
-    // Distance checks
     const distToPlayer = Math.hypot(
       player.position.x - this.position.x,
       player.position.z - this.position.z
@@ -468,9 +902,8 @@ export class RoamingEnemy {
       Math.hypot(
         player.position.x - WORLD_LANDMARKS.shrine.x,
         player.position.z - WORLD_LANDMARKS.shrine.z
-      ) < 15.0;
+      ) < 15.5;
 
-    // State transitions
     if (this.aiState === 'leash') {
       if (distFromSpawn < 1.8) {
         this.aiState = 'patrol';
@@ -480,16 +913,26 @@ export class RoamingEnemy {
     } else if (distFromSpawn > this.cfg.leashRadius || playerInShrineSafe) {
       this.aiState = 'leash';
       this.attack = null;
+      this.backflipTimer = 0;
     } else if (distToPlayer <= this.cfg.aggroRadius && !player.isDead) {
       this.aiState = 'chase';
-    } else if (distToPlayer > this.cfg.aggroRadius + 5) {
+    } else if (distToPlayer > this.cfg.aggroRadius + 6) {
       this.aiState = 'patrol';
     }
 
     let moving = false;
 
     if (!this.isStaggered && this.hurtTimer <= 0) {
-      if (this.attack) {
+      if (this.backflipTimer > 0) {
+        // Wisteria Kunai Assassin acrobatic smoke-step backflip
+        this.backflipTimer = Math.max(0, this.backflipTimer - dt);
+        this.position.x += this.backflipDir.x * 13.5 * dt;
+        this.position.z += this.backflipDir.z * 13.5 * dt;
+        if (this.backflipTimer <= 0) {
+          // Immediately follow backflip with a glowing violet kunai throw!
+          this._startAttack('ranged');
+        }
+      } else if (this.attack) {
         const atk = this.attack;
         atk.timer += dt;
         if (atk.phase === 'windup') {
@@ -501,6 +944,33 @@ export class RoamingEnemy {
           if (atk.timer >= atk.windup) {
             atk.phase = 'active';
             atk.timer = 0;
+            // Fire ranged kunai projectile or ground-slam shockwave at exact active frame!
+            if (atk.isRanged && !atk.projectileFired) {
+              atk.projectileFired = true;
+              const origin = new THREE.Vector3(
+                this.position.x + Math.sin(this.facingYaw) * 0.65,
+                this.position.y + 1.32,
+                this.position.z + Math.cos(this.facingYaw) * 0.65
+              );
+              const dir = new THREE.Vector3(
+                player.position.x - origin.x,
+                (player.position.y + 1.15) - origin.y,
+                player.position.z - origin.z
+              ).normalize();
+              this.pendingProjectile = {
+                origin,
+                dir,
+                speed: 19.5,
+                damage: Math.round(atk.damage * (this.ngDamageMult || 1)),
+                postureDamage: atk.postureDamage,
+              };
+            } else if (atk.isShockwaveSlam && !atk.shockwaveFired) {
+              atk.shockwaveFired = true;
+              this.pendingShockwave = {
+                pos: this.position.clone(),
+                radius: atk.range,
+              };
+            }
           }
         } else if (atk.phase === 'active') {
           const step = atk.lungeSpeed * dt;
@@ -512,8 +982,19 @@ export class RoamingEnemy {
           }
         } else if (atk.phase === 'recovery') {
           if (atk.timer >= atk.recovery) {
-            this.attack = null;
-            this.aiCooldown = this.archetype === 'wolf' ? 0.65 : 0.85 + Math.random() * 0.45;
+            if (atk.chainFollowup && distToPlayer <= 3.1) {
+              this._startAttack('second');
+            } else {
+              this.attack = null;
+              this.aiCooldown =
+                this.archetype === 'wolf'
+                  ? 0.65
+                  : this.archetype === 'kunai'
+                    ? 1.05 + Math.random() * 0.45
+                    : this.archetype === 'brute'
+                      ? 1.15 + Math.random() * 0.4
+                      : 0.85 + Math.random() * 0.45;
+            }
           }
         }
       } else if (this.aiState === 'leash') {
@@ -533,29 +1014,62 @@ export class RoamingEnemy {
         );
         this.facingYaw += wrapAngle(targetYaw - this.facingYaw) * Math.min(1, dt * 9);
 
-        const preferredRange = this.archetype === 'ronin' ? 2.4 : 1.95;
-        if (distToPlayer > preferredRange) {
-          // Wolf flanks slightly sideways while closing in
-          const flank = this.archetype === 'wolf' ? Math.sin(this.animTime * 2.6) * 0.42 : 0;
-          const moveYaw = this.facingYaw + flank;
-          this.position.x += Math.sin(moveYaw) * this.cfg.moveSpeed * dt;
-          this.position.z += Math.cos(moveYaw) * this.cfg.moveSpeed * dt;
-          moving = true;
-        } else if (this.aiCooldown <= 0) {
-          const r = Math.random();
-          if (this.archetype === 'ronin' && r < 0.34) {
-            this._startAttack('red');
-          } else if (this.archetype === 'ashigaru' && r < 0.36) {
-            this._startAttack('blue');
-          } else if (this.archetype === 'wolf' && r < 0.28) {
-            this._startAttack('blue');
+        if (this.archetype === 'kunai') {
+          // Wisteria Kunai Assassin: smoke-step backflip if player rushes in, otherwise strafe & throw kunai!
+          if (distToPlayer < 3.4 && this.backflipCooldown <= 0) {
+            this._startKunaiBackflip(player.position);
+          } else if (distToPlayer > 11.5) {
+            this.position.x += Math.sin(this.facingYaw) * this.cfg.moveSpeed * dt;
+            this.position.z += Math.cos(this.facingYaw) * this.cfg.moveSpeed * dt;
+            moving = true;
+          } else if (this.aiCooldown <= 0) {
+            if (distToPlayer < 2.6) {
+              this._startAttack(Math.random() < 0.35 ? 'blue' : 'normal');
+            } else {
+              this._startAttack('ranged');
+            }
           } else {
-            this._startAttack('normal');
+            // Agile lateral shinobi strafe between throws
+            const strafeYaw = this.facingYaw + Math.PI * 0.5 * (Math.sin(this.animTime * 1.6) >= 0 ? 1 : -1);
+            this.position.x += Math.sin(strafeYaw) * (this.cfg.moveSpeed * 0.55) * dt;
+            this.position.z += Math.cos(strafeYaw) * (this.cfg.moveSpeed * 0.55) * dt;
+            moving = true;
+          }
+        } else {
+          const preferredRange =
+            this.archetype === 'naginata'
+              ? 2.85
+              : this.archetype === 'brute'
+                ? 2.75
+                : this.archetype === 'ronin'
+                  ? 2.45
+                  : 1.95;
+          if (distToPlayer > preferredRange) {
+            const flank = this.archetype === 'wolf' ? Math.sin(this.animTime * 2.6) * 0.42 : 0;
+            const moveYaw = this.facingYaw + flank;
+            this.position.x += Math.sin(moveYaw) * this.cfg.moveSpeed * dt;
+            this.position.z += Math.cos(moveYaw) * this.cfg.moveSpeed * dt;
+            moving = true;
+          } else if (this.aiCooldown <= 0) {
+            const r = Math.random();
+            if (this.archetype === 'brute' && r < 0.42) {
+              this._startAttack('red');
+            } else if (this.archetype === 'ronin' && r < 0.35) {
+              this._startAttack('red');
+            } else if (this.archetype === 'naginata' && r < 0.4) {
+              this._startAttack('blue');
+            } else if (this.archetype === 'ashigaru' && r < 0.36) {
+              this._startAttack('blue');
+            } else if (this.archetype === 'wolf' && r < 0.28) {
+              this._startAttack('blue');
+            } else {
+              this._startAttack('normal');
+            }
           }
         }
       } else {
         // Gentle patrol circle around spawnPos
-        this.patrolAngle += dt * 0.45;
+        this.patrolAngle += dt * 0.42;
         const tx = this.spawnPos.x + Math.cos(this.patrolAngle) * 3.2;
         const tz = this.spawnPos.z + Math.sin(this.patrolAngle) * 3.2;
         const dx = tx - this.position.x;
@@ -570,7 +1084,7 @@ export class RoamingEnemy {
       }
     }
 
-    // Apply damped knockback impulse + player separation so hits feel physical
+    // Damped knockback + player separation
     if (this.knockbackVel.lengthSq() > 0.001) {
       this.position.addScaledVector(this.knockbackVel, dt);
       this.knockbackVel.multiplyScalar(Math.exp(-10 * dt));
@@ -590,9 +1104,9 @@ export class RoamingEnemy {
     this.root.position.copy(this.position);
     this.root.rotation.y = this.facingYaw;
 
-    // Procedural animation
-    const walkFreq = this.archetype === 'wolf' ? 11 : 7.5;
-    const swing = moving ? Math.sin(this.animTime * walkFreq) * 0.55 : 0;
+    // Procedural animation (uncrossed stride, backflip somersault, weapon arcs)
+    const walkFreq = this.archetype === 'wolf' ? 11 : this.archetype === 'brute' ? 5.6 : 7.8;
+    const swing = moving ? Math.sin(this.animTime * walkFreq) * 0.52 : 0;
     if (this.legs) {
       this.legs.forEach((leg, i) => {
         leg.rotation.x = i % 2 === 0 ? swing : -swing;
@@ -601,14 +1115,17 @@ export class RoamingEnemy {
     if (this.tail) {
       this.tail.rotation.z = Math.sin(this.animTime * 6) * 0.25;
     }
+    if (this.scarfTail) {
+      this.scarfTail.rotation.x = 0.28 + (moving ? 0.35 : 0) + Math.sin(this.animTime * 7) * 0.16;
+    }
     if (this.weaponPivot) {
       if (this.attack) {
         if (this.attack.phase === 'windup') {
-          this.weaponPivot.rotation.x = -1.25;
-          this.weaponPivot.rotation.y = -0.5;
+          this.weaponPivot.rotation.x = this.attack.isShockwaveSlam ? -1.85 : -1.25;
+          this.weaponPivot.rotation.y = this.attack.type === 'naginata_blue_thrust' ? 0.1 : -0.5;
         } else if (this.attack.phase === 'active') {
-          this.weaponPivot.rotation.x = 1.05;
-          this.weaponPivot.rotation.y = 0.65;
+          this.weaponPivot.rotation.x = this.attack.isShockwaveSlam ? 1.35 : 1.05;
+          this.weaponPivot.rotation.y = this.attack.type === 'naginata_sweep' ? 1.15 : 0.65;
         } else {
           this.weaponPivot.rotation.x *= 0.85;
           this.weaponPivot.rotation.y *= 0.85;
@@ -619,28 +1136,35 @@ export class RoamingEnemy {
       }
     }
 
-    // Hit flash + hitstun recoil pitch + stagger tilt
+    // Backflip arc + hit flash + recoil
+    if (this.backflipTimer > 0) {
+      const bfT = 1 - this.backflipTimer / 0.34;
+      this.bodyGroup.position.y = Math.sin(bfT * Math.PI) * 1.45;
+      this.bodyGroup.rotation.x = -bfT * Math.PI * 2;
+    } else {
+      this.bodyGroup.position.y = 0;
+      this.bodyGroup.rotation.x = this.hurtTimer > 0 ? -0.24 : this.isStaggered ? 0.24 : 0;
+    }
+
     this.inkMat.emissive.setHex(
       this.hitFlashTimer > 0 ? 0xb82428 : this.isStaggered ? 0x3b2a08 : 0x000000
     );
-    this.bodyGroup.rotation.x = this.hurtTimer > 0 ? -0.26 : this.isStaggered ? 0.24 : 0;
 
     // Flash tell ring
     if (this.attack && this.attack.phase === 'windup' && this.attack.flashType) {
       this.flashRing.material.color.setHex(
         this.attack.flashType === 'red' ? 0xff242c : 0x24a4ff
       );
-      this.flashRing.material.opacity = 0.85;
-      const s = 0.85 + Math.sin(this.animTime * 26) * 0.22;
+      this.flashRing.material.opacity = 0.88;
+      const s = 0.85 + Math.sin(this.animTime * 26) * 0.24;
       this.flashRing.scale.setScalar(s);
     } else {
       this.flashRing.material.opacity = 0;
     }
 
-    // Show compact floating world-space HP/posture bar when damaged or targeted
     const shouldShowBar =
       (this.hp < this.maxHp || isLockedTarget || this.aiState === 'chase') &&
-      distToPlayer < 24;
+      distToPlayer < 26;
     this.barSprite.visible = shouldShowBar;
     if (shouldShowBar) {
       this._redrawBar(isLockedTarget);

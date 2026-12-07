@@ -1710,7 +1710,7 @@ function fixedUpdate(dt) {
         e.update(simDt, player, e === lockedRoamingEnemy);
       }
     }
-    combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled);
+    combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled, simDt);
   }
 
   resolveWorldCollision(player.position, player.radius);

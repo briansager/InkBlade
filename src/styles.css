@@ -2118,13 +2118,71 @@ body.victory-vignette::after {
   margin-bottom: 12px;
 }
 
+.wm-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+}
+
 #worldmap-canvas {
   width: 100%;
   max-width: 440px;
   aspect-ratio: 1 / 1;
   border: 2px solid rgba(232, 214, 178, 0.45);
   background: #e7e0d0;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+#worldmap-canvas.dragging {
+  cursor: grabbing;
+}
+
+.wm-map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wm-tool-btn {
+  padding: 5px 10px;
+  background: rgba(18, 22, 30, 0.92);
+  border: 1px solid rgba(226, 214, 192, 0.3);
+  color: #f4ead6;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
   cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.wm-tool-btn:hover {
+  border-color: #f0c46c;
+  background: rgba(34, 38, 50, 0.96);
+}
+
+.wm-tool-btn.primary {
+  border-color: rgba(230, 179, 71, 0.65);
+  color: #ffd778;
+}
+
+.wm-zoom-label {
+  min-width: 34px;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e8dcc4;
 }
 
 .wm-ft-hint {

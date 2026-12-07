@@ -1,6 +1,6 @@
 import {
   WORLD_SIZE,
-  WORLD_LANDMARKS,
+  WORLD_BOUND,
   BRIDGES,
   SEAL_ALTAR_POS,
   getRiverCenterZ,
@@ -9,11 +9,17 @@ import { REGIONAL_BOSS_IDS } from '../combat/BossRoster.js';
 
 const FAST_TRAVEL_NODES = [
   { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 32, alwaysOpen: true },
-  { id: 'sealAltar', name: 'Ancient Ink Seal Altar', x: SEAL_ALTAR_POS.x, z: SEAL_ALTAR_POS.z + 4.5, alwaysOpen: true },
+  {
+    id: 'sealAltar',
+    name: 'Ancient Ink Seal Altar',
+    x: SEAL_ALTAR_POS.x,
+    z: SEAL_ALTAR_POS.z + 4.5,
+    alwaysOpen: true,
+  },
   { id: 'bossArena', name: 'Crimson Maple Ruins', x: 0, z: -72, bossId: 'kurogane' },
   { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 70, z: 22, bossId: 'vermilion' },
   { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -72, z: -14, bossId: 'zenko' },
-  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -56, z: 52, bossId: 'kageyama' },
+  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -52, z: 46, bossId: 'kageyama' },
 ];
 
 const BESTIARY_ENTRIES = [
@@ -22,36 +28,40 @@ const BESTIARY_ENTRIES = [
     category: 'BOSS',
     seal: '黒鉄',
     name: 'KUROGANE, THE RAIN-FORGED',
-    region: 'Misty Courtyard Ruins (North)',
-    lore: 'Once guardian of the northern courtyard, his oversized odachi drinks endless rain and ash.',
-    tactics: 'Blue Flash: Spinning Brutal Dash (Ghoststep with RMB tap). Red Flash: Overhead Killer Cleave (Perfect Dodge with Space).',
+    region: 'Crimson Maple Ruins (North)',
+    lore: 'Once guardian of the northern courtyard, his oversized odachi drinks endless rain and crimson ash.',
+    tactics:
+      'Blue Flash: Spinning Brutal Dash (Ghoststep with RMB tap). Red Flash: Overhead Killer Cleave (Perfect Dodge with Space).',
   },
   {
     id: 'vermilion',
     category: 'BOSS',
     seal: '紅蓮',
     name: 'LADY VERMILION, LOTUS SPEARMAN',
-    region: 'Autumn Bamboo Crossing (East)',
-    lore: 'Mistress of the scarlet bamboo wind who dances out of reach before skewering foes from mid-range.',
-    tactics: 'Blue Flash: Piercing Lotus Thrust (Ghoststep behind her). Red Flash: Leaping Crimson Dive (Perfect Dodge to punish).',
+    region: 'Emerald Bamboo Sea (East)',
+    lore: 'Mistress of the sunlit jade bamboo wind who dances out of reach before skewering foes from mid-range.',
+    tactics:
+      'Blue Flash: Piercing Lotus Thrust (Ghoststep behind her). Red Flash: Leaping Crimson Dive (Perfect Dodge to punish).',
   },
   {
     id: 'zenko',
     category: 'BOSS',
     seal: '禅剛',
     name: 'MASTER ZENKŌ, MOUNTAIN HERMIT',
-    region: 'Shan Shui Mountain Summit (West Peak)',
-    lore: 'An unyielding ascetic whose iron bo-staff splits stone and shakes the mountain ridges.',
-    tactics: 'Blue Flash: Twin Staff Whirl (Ghoststep for heavy posture break). Red Flash: Seismic Ground Slam (Perfect Dodge the shockwave).',
+    region: 'Golden Ginkgo Summit (West Peak)',
+    lore: 'An unyielding ascetic whose iron bo-staff splits alpine stone beneath swirling golden ginkgo leaves.',
+    tactics:
+      'Blue Flash: Twin Staff Whirl (Ghoststep for heavy posture break). Red Flash: Seismic Ground Slam (Perfect Dodge the shockwave).',
   },
   {
     id: 'kageyama',
     category: 'BOSS',
     seal: '影山',
     name: 'KAGEYAMA, MIRAGE ASSASSIN',
-    region: 'Shadow River Gorge (South-West)',
-    lore: 'A phantom blade of the gorge who blinks laterally in ink smoke with twin shadow sickles.',
-    tactics: 'Blue Flash: Cross-Sickle Ambush (Ghoststep immediately). Red Flash: Mirage Hook Rend (Perfect Dodge on the crimson glint).',
+    region: 'Indigo Wisteria Gorge (South-West)',
+    lore: 'A phantom blade of the twilight gorge who blinks laterally in ink smoke with twin shadow sickles.',
+    tactics:
+      'Blue Flash: Cross-Sickle Ambush (Ghoststep immediately). Red Flash: Mirage Hook Rend (Perfect Dodge on the crimson glint).',
   },
   {
     id: 'sovereign',
@@ -60,36 +70,71 @@ const BESTIARY_ENTRIES = [
     name: 'SOVEREIGN OF THE UNWRITTEN SCROLL',
     region: 'Ancient Ink Seal Altar (Break all 4 Regional Seals)',
     lore: 'The immortal ink-emperor sealed beyond the four corners of the realm, wielding a celestial Brush-Glaive across 3 phases.',
-    tactics: 'Phase 1-3: Ghoststep his Blue Flash Calligraphy Dash; Perfect Dodge his Red Flash Imperial Cleave & Phase 3 Cataclysm chains.',
+    tactics:
+      'Phase 1-3: Ghoststep his Blue Flash Calligraphy Dash; Perfect Dodge his Red Flash Imperial Cleave & Phase 3 Cataclysm chains.',
   },
   {
     id: 'ashigaru',
     category: 'ROAMING',
     seal: '足軽',
     name: 'INK ASHIGARU SWORDSMAN',
-    region: 'Roads & Riverbanks',
-    lore: 'Restless ink-forged patrolmen marching the misty roads between shrine and ruins.',
-    tactics: 'Deflect their 2-hit katana swings and Ghoststep their telegraphed Blue Flash lunge.',
+    region: 'Roads & Sakura Outskirts',
+    lore: 'Restless ink-forged patrolmen marching the pilgrimage roads between shrine and ruins.',
+    tactics: 'Deflect their 2-hit katana combos and Ghoststep their telegraphed Blue Flash lunge.',
   },
   {
     id: 'wolf',
     category: 'ROAMING',
     seal: '影狼',
     name: 'SHADOW INK WOLF',
-    region: 'Forest & Gorge Trails',
-    lore: 'Low quadruped beasts woven from spilled ink that circle and flank travelers in pairs.',
-    tactics: 'Watch for their Blue Flash pounce bite; fast Twin Blades or Sickles stagger them rapidly.',
+    region: 'Bamboo Sea & Gorge Trails',
+    lore: 'Fast quadruped beasts woven from spilled ink with crimson slit eyes that circle and flank in packs.',
+    tactics: 'Watch for their Blue Flash flanking pounce; fast Twin Blades or Sickles stagger them rapidly.',
   },
   {
     id: 'ronin',
     category: 'ROAMING',
     seal: '浪人',
     name: 'BAMBOO RONIN GUARDIAN',
-    region: 'Bridges & Mountain Passes',
-    lore: 'Armored straw-hat elites stationed at strategic crossings with crushing heavy cleaves.',
+    region: 'Bridges & Emerald Bamboo Sea',
+    lore: 'Armored wide-hat elites stationed at key crossings with sweeping odachi cleaves.',
     tactics: 'Evade their Red Flash heavy sweep with a Perfect Dodge, then counter-strike while staggered.',
   },
+  {
+    id: 'naginata',
+    category: 'ROAMING',
+    seal: '薙刀',
+    name: 'CRIMSON NAGINATA SENTINEL',
+    region: 'Crimson Maple Ruins',
+    lore: 'Tall lacquered temple sentinels guarding the scarlet maple approaches with long crescent polearms.',
+    tactics:
+      'Ghoststep their long-reach Blue Flash thrust (RMB tap) and close inside their sweeping polearm arc.',
+  },
+  {
+    id: 'kunai',
+    category: 'ROAMING',
+    seal: '苦無',
+    name: 'WISTERIA KUNAI ASSASSIN',
+    region: 'Indigo Wisteria Gorge',
+    lore: 'Agile hooded shinobi who vault backward in violet smoke while hurling glowing ink-kunai daggers.',
+    tactics:
+      'Tap RMB right before impact to deflect glowing kunai back into them for massive posture damage, or Shadow-Blink (C) behind them.',
+  },
+  {
+    id: 'brute',
+    category: 'ROAMING',
+    seal: '金棒',
+    name: 'GINKGO STONE-FIST BRUTE',
+    region: 'Golden Ginkgo & Pine Summit',
+    lore: 'Hulking armored mountain guardians wielding heavy studded iron kanabo clubs that fracture stone.',
+    tactics:
+      'Respect their hyper-armor and Perfect Dodge (Space) their Red Flash ground-slam shockwave before punishing their recovery.',
+  },
 ];
+
+const MIN_ZOOM = 1.0;
+const MAX_ZOOM = 2.4;
+const DEFAULT_ZOOM = 1.3;
 
 export class WorldMapUI {
   constructor({ onFastTravel, onClose }) {
@@ -108,10 +153,23 @@ export class WorldMapUI {
     this.fastTravelListEl = document.getElementById('wm-ft-list');
     this.bestiaryGridEl = document.getElementById('wm-bestiary-grid');
     this.dissolveEl = document.getElementById('ink-dissolve-overlay');
+    this.centerBtn = document.getElementById('wm-center-btn');
+    this.zoomOutBtn = document.getElementById('wm-zoom-out-btn');
+    this.zoomInBtn = document.getElementById('wm-zoom-in-btn');
+    this.zoomLabel = document.getElementById('wm-zoom-label');
 
     this.isOpen = false;
     this.activeTab = 'map';
     this._lastState = null;
+
+    // Interactive player-centered pan & zoom viewport state
+    this.viewX = 0;
+    this.viewZ = 32;
+    this.zoom = DEFAULT_ZOOM;
+    this._dragging = false;
+    this._dragMoved = false;
+    this._lastDragX = 0;
+    this._lastDragY = 0;
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -122,8 +180,121 @@ export class WorldMapUI {
     if (this.tabBestiaryBtn) {
       this.tabBestiaryBtn.addEventListener('click', () => this._switchTab('bestiary'));
     }
+    if (this.centerBtn) {
+      this.centerBtn.addEventListener('click', () => this.centerOnPlayer());
+    }
+    if (this.zoomOutBtn) {
+      this.zoomOutBtn.addEventListener('click', () => this._adjustZoom(-0.25));
+    }
+    if (this.zoomInBtn) {
+      this.zoomInBtn.addEventListener('click', () => this._adjustZoom(0.25));
+    }
     if (this.canvas) {
-      this.canvas.addEventListener('click', (e) => this._handleCanvasClick(e));
+      this._bindMapInteractions();
+    }
+  }
+
+  _bindMapInteractions() {
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      this._dragging = true;
+      this._dragMoved = false;
+      this._lastDragX = e.clientX;
+      this._lastDragY = e.clientY;
+      this.canvas.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!this._dragging || !this.isOpen || !this.canvas) return;
+      const dx = e.clientX - this._lastDragX;
+      const dy = e.clientY - this._lastDragY;
+      if (Math.hypot(dx, dy) > 2) {
+        this._dragMoved = true;
+      }
+      this._lastDragX = e.clientX;
+      this._lastDragY = e.clientY;
+
+      const rect = this.canvas.getBoundingClientRect();
+      const canvasScaleX = this.canvas.width / Math.max(1, rect.width);
+      const canvasScaleY = this.canvas.height / Math.max(1, rect.height);
+      const worldPerPx = 1 / this._getPixelsPerMeter(this.canvas.width);
+
+      this.viewX = Math.max(
+        -WORLD_BOUND,
+        Math.min(WORLD_BOUND, this.viewX - dx * canvasScaleX * worldPerPx)
+      );
+      this.viewZ = Math.max(
+        -WORLD_BOUND,
+        Math.min(WORLD_BOUND, this.viewZ - dy * canvasScaleY * worldPerPx)
+      );
+
+      if (this._lastState && this.activeTab === 'map') {
+        this._drawMap(this._lastState);
+      }
+    });
+
+    const stopDrag = () => {
+      if (!this._dragging) return;
+      this._dragging = false;
+      if (this.canvas) this.canvas.classList.remove('dragging');
+    };
+    window.addEventListener('mouseup', stopDrag);
+    this.canvas.addEventListener('mouseleave', () => {
+      if (!this._dragging) return;
+      this._dragging = false;
+      this.canvas.classList.remove('dragging');
+    });
+
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.isOpen) return;
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 0.18 : -0.18;
+        this._adjustZoom(step);
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener('click', (e) => {
+      if (this._dragMoved) {
+        this._dragMoved = false;
+        return;
+      }
+      this._handleCanvasClick(e);
+    });
+  }
+
+  _getPixelsPerMeter(size) {
+    return (size / (WORLD_SIZE * 0.92)) * this.zoom;
+  }
+
+  _adjustZoom(delta) {
+    this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round((this.zoom + delta) * 100) / 100));
+    this._syncZoomLabel();
+    if (this._lastState && this.activeTab === 'map') {
+      this._drawMap(this._lastState);
+    }
+  }
+
+  _syncZoomLabel() {
+    if (this.zoomLabel) {
+      this.zoomLabel.textContent = `${this.zoom.toFixed(1)}x`;
+    }
+  }
+
+  centerOnPlayer() {
+    if (this._lastState && this._lastState.playerPos) {
+      this.viewX = this._lastState.playerPos.x;
+      this.viewZ = this._lastState.playerPos.z;
+    } else {
+      this.viewX = 0;
+      this.viewZ = 32;
+    }
+    this.zoom = Math.max(this.zoom, DEFAULT_ZOOM);
+    this._syncZoomLabel();
+    if (this._lastState && this.activeTab === 'map') {
+      this._drawMap(this._lastState);
     }
   }
 
@@ -142,6 +313,16 @@ export class WorldMapUI {
   open(state) {
     this.isOpen = true;
     this._lastState = state;
+    // Automatically center on player's live world position whenever opened!
+    this.zoom = DEFAULT_ZOOM;
+    if (state && state.playerPos) {
+      this.viewX = state.playerPos.x;
+      this.viewZ = state.playerPos.z;
+    } else {
+      this.viewX = 0;
+      this.viewZ = 32;
+    }
+    this._syncZoomLabel();
     this._renderHeaderStats(state);
     this._renderFastTravelList(state);
     this._switchTab(this.activeTab);
@@ -154,6 +335,8 @@ export class WorldMapUI {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this._dragging = false;
+    if (this.canvas) this.canvas.classList.remove('dragging');
     if (this.overlay) {
       this.overlay.classList.remove('visible');
       this.overlay.classList.add('hidden');
@@ -176,10 +359,11 @@ export class WorldMapUI {
   }
 
   _worldToCanvas(wx, wz, size) {
-    const scale = size / (WORLD_SIZE * 0.88);
+    const scale = this._getPixelsPerMeter(size);
     return {
-      x: size * 0.5 + wx * scale,
-      y: size * 0.5 + wz * scale,
+      x: size * 0.5 + (wx - this.viewX) * scale,
+      y: size * 0.5 + (wz - this.viewZ) * scale,
+      scale,
     };
   }
 
@@ -234,7 +418,7 @@ export class WorldMapUI {
 
     for (const node of FAST_TRAVEL_NODES) {
       const pt = this._worldToCanvas(node.x, node.z, size);
-      if (Math.hypot(cx - pt.x, cy - pt.y) <= 18) {
+      if (Math.hypot(cx - pt.x, cy - pt.y) <= 20) {
         this.close();
         if (this.onFastTravel) {
           this.triggerDissolve(() => this.onFastTravel(node));
@@ -248,14 +432,16 @@ export class WorldMapUI {
     if (!this.ctx || !this.canvas) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
+    const scale = this._getPixelsPerMeter(size);
 
-    // Rice-paper cartography parchment background + 5 color-coded Biome Washes
+    ctx.save();
     ctx.fillStyle = '#ece5d6';
     ctx.fillRect(0, 0, size, size);
 
-    const drawMapBiome = (wx, wz, r, rgba) => {
+    // 1. 5 Color-Coded Biome Watercolor Washes
+    const drawMapBiome = (wx, wz, rMeters, rgba) => {
       const pt = this._worldToCanvas(wx, wz, size);
-      const rad = (r / (WORLD_SIZE * 0.88)) * size;
+      const rad = rMeters * scale;
       const g = ctx.createRadialGradient(pt.x, pt.y, 6, pt.x, pt.y, rad);
       g.addColorStop(0, rgba);
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -268,36 +454,62 @@ export class WorldMapUI {
     drawMapBiome(92, 22, 98, 'rgba(54, 174, 96, 0.36)');
     drawMapBiome(0, -96, 98, 'rgba(224, 68, 48, 0.34)');
     drawMapBiome(-96, -24, 94, 'rgba(238, 192, 52, 0.38)');
-    drawMapBiome(-78, 56, 90, 'rgba(136, 94, 228, 0.35)');
+    drawMapBiome(-78, 56, 92, 'rgba(136, 94, 228, 0.35)');
 
-    // Subtle sumi-e grid & compass lines
+    // 2. World-Anchored Cartography Grid (pans & zooms smoothly)
     ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
     ctx.lineWidth = 1;
-    for (let i = 1; i < 6; i++) {
-      const p = (size / 6) * i;
+    for (let g = -200; g <= 200; g += 50) {
+      const px = this._worldToCanvas(g, 0, size).x;
+      const py = this._worldToCanvas(0, g, size).y;
       ctx.beginPath();
-      ctx.moveTo(p, 0);
-      ctx.lineTo(p, size);
-      ctx.moveTo(0, p);
-      ctx.lineTo(size, p);
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, size);
+      ctx.moveTo(0, py);
+      ctx.lineTo(size, py);
       ctx.stroke();
     }
 
-    // Winding Ink-Span River across 420x420 map
-    ctx.strokeStyle = 'rgba(42, 118, 138, 0.78)';
-    ctx.lineWidth = 18;
+    // 3. Realm Perimeter Border
+    const tl = this._worldToCanvas(-WORLD_BOUND, -WORLD_BOUND, size);
+    ctx.strokeStyle = 'rgba(24, 28, 36, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeRect(tl.x, tl.y, WORLD_BOUND * 2 * scale, WORLD_BOUND * 2 * scale);
+    ctx.setLineDash([]);
+
+    // 4. Pilgrimage Roads
+    ctx.strokeStyle = 'rgba(104, 96, 86, 0.42)';
+    ctx.lineWidth = Math.max(3, 4.8 * scale);
+    ctx.lineCap = 'round';
+    const drawRoad = (x1, z1, x2, z2) => {
+      const p1 = this._worldToCanvas(x1, z1, size);
+      const p2 = this._worldToCanvas(x2, z2, size);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    };
+    drawRoad(0, 40, 0, -96);
+    drawRoad(0, 26, 92, 22);
+    drawRoad(0, 42, -78, 56);
+    drawRoad(-4, -24, -96, -24);
+
+    // 5. Winding Ink-Span River across 420x420 map
+    ctx.strokeStyle = 'rgba(42, 118, 138, 0.8)';
+    ctx.lineWidth = Math.max(10, 15.5 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -200; wx <= 200; wx += 8) {
+    for (let wx = -205; wx <= 205; wx += 6) {
       const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
-      if (wx === -200) ctx.moveTo(pt.x, pt.y);
+      if (wx === -205) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();
 
-    // Arched Bridges
+    // 6. Arched Bridges
     ctx.strokeStyle = '#a6242a';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = Math.max(5, 6.2 * scale);
     BRIDGES.forEach((b) => {
       const p1 = this._worldToCanvas(b.x, b.zCenter - b.halfLength, size);
       const p2 = this._worldToCanvas(b.x, b.zCenter + b.halfLength, size);
@@ -307,28 +519,34 @@ export class WorldMapUI {
       ctx.stroke();
     });
 
-    // Unopened Chests
+    // 7. Unopened Treasure Chests
     (state.chests || []).forEach((c) => {
       if (c.opened) return;
       const pt = this._worldToCanvas(c.def.x, c.def.z, size);
       ctx.fillStyle = '#e0a528';
-      ctx.fillRect(pt.x - 4, pt.y - 4, 8, 8);
+      ctx.fillRect(pt.x - 4.5, pt.y - 4.5, 9, 9);
       ctx.strokeStyle = '#14171e';
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(pt.x - 4, pt.y - 4, 8, 8);
+      ctx.strokeRect(pt.x - 4.5, pt.y - 4.5, 9, 9);
     });
 
-    // Roaming Enemies
+    // 8. All 32 Roaming Enemies (color-coded by biome archetype)
     (state.roamingEnemies || []).forEach((e) => {
       if (e.isDead) return;
       const pt = this._worldToCanvas(e.position.x, e.position.z, size);
-      ctx.fillStyle = '#1d222c';
+      const isElite = e.archetype === 'brute' || e.archetype === 'ronin' || e.archetype === 'naginata';
+      ctx.fillStyle = (e.cfg && e.cfg.mapDotColor) || '#1d222c';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, isElite ? 4.4 : 3.4, 0, Math.PI * 2);
       ctx.fill();
+      if (e.archetype === 'kunai' || e.archetype === 'brute') {
+        ctx.strokeStyle = e.archetype === 'kunai' ? '#c89eff' : '#ffd25a';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
     });
 
-    // Fast-Travel Shrine & Landmark Nodes
+    // 9. Fast-Travel Shrine & Landmark Nodes
     FAST_TRAVEL_NODES.forEach((n) => {
       const pt = this._worldToCanvas(n.x, n.z, size);
       ctx.fillStyle = n.id === 'sealAltar' ? '#d9262e' : '#c89228';
@@ -345,35 +563,70 @@ export class WorldMapUI {
       ctx.fillText(n.name.toUpperCase(), pt.x, pt.y + 18);
     });
 
-    // Boss Markers
+    // 10. Boss Markers
     (state.bosses || []).forEach((b) => {
       if (b.bossId === 'sovereign' && REGIONAL_BOSS_IDS.some((id) => !state.slainBossIds.has(id))) {
         return;
       }
       const pt = this._worldToCanvas(b.bossConfig.arenaCenter.x, b.bossConfig.arenaCenter.z, size);
       ctx.strokeStyle = b.isDead ? 'rgba(40,44,52,0.35)' : '#c82028';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 13, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, Math.max(12, (b.bossConfig.arenaRadius || 16) * scale * 0.7), 0, Math.PI * 2);
       ctx.stroke();
+
+      if (!b.isDead) {
+        ctx.fillStyle = '#c82028';
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-4.5, -4.5, 9, 9);
+        ctx.restore();
+      }
     });
 
-    // Player Position & Facing Arrow
+    // 11. Player Position & Facing Arrow with Gold Halo
     if (state.playerPos) {
       const pp = this._worldToCanvas(state.playerPos.x, state.playerPos.z, size);
+      ctx.strokeStyle = 'rgba(214, 156, 40, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, 13, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.save();
       ctx.translate(pp.x, pp.y);
       ctx.rotate(-(state.playerYaw || 0) + Math.PI);
       ctx.fillStyle = '#0c0e14';
+      ctx.strokeStyle = '#faf6ee';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, -10);
-      ctx.lineTo(-6.5, 7);
-      ctx.lineTo(0, 3.5);
-      ctx.lineTo(6.5, 7);
+      ctx.moveTo(0, -10.5);
+      ctx.lineTo(-6.8, 7.2);
+      ctx.lineTo(0, 3.6);
+      ctx.lineTo(6.8, 7.2);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
+
+    // 12. Subtle Compass Rose & Player Coordinate Stamp (fixed in screen corners)
+    ctx.fillStyle = 'rgba(14, 17, 24, 0.8)';
+    ctx.fillRect(10, size - 28, 126, 20);
+    ctx.fillStyle = '#f4ead6';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'left';
+    const px = state.playerPos ? Math.round(state.playerPos.x) : 0;
+    const pz = state.playerPos ? Math.round(state.playerPos.z) : 32;
+    ctx.fillText(`POS: ${px}, ${pz}`, 18, size - 15);
+
+    ctx.fillStyle = '#c9262e';
+    ctx.font = 'bold 14px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('北', size - 22, 24);
+
+    ctx.restore();
   }
 
   _renderBestiary(state) {

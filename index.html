@@ -267,10 +267,20 @@
         <div id="wm-stats-bar" class="wm-stats-bar"></div>
 
         <div id="wm-pane-map" class="wm-pane-map">
-          <canvas id="worldmap-canvas" width="520" height="520" aria-label="Full-Screen Sumi-e World Map"></canvas>
+          <div class="wm-canvas-wrap">
+            <canvas id="worldmap-canvas" width="520" height="520" aria-label="Full-Screen Sumi-e World Map"></canvas>
+            <div class="wm-map-toolbar">
+              <button id="wm-center-btn" class="wm-tool-btn primary" type="button">CENTER ON PLAYER</button>
+              <div class="wm-zoom-controls">
+                <button id="wm-zoom-out-btn" class="wm-tool-btn" type="button" aria-label="Zoom out">&minus;</button>
+                <span id="wm-zoom-label" class="wm-zoom-label">1.3x</span>
+                <button id="wm-zoom-in-btn" class="wm-tool-btn" type="button" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+          </div>
           <div class="wm-ft-panel">
             <div class="st-section-label">SHRINE FAST TRAVEL</div>
-            <div class="wm-ft-hint">Click a landmark on the map or below to travel &amp; refill your Ink Gourd.</div>
+            <div class="wm-ft-hint">Drag map to pan &middot; Scroll to zoom (1x&ndash;2.4x) &middot; Click a landmark to travel &amp; refill your Ink Gourd.</div>
             <div id="wm-ft-list" class="wm-ft-list"></div>
           </div>
         </div>

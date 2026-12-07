@@ -1323,6 +1323,199 @@ export class CombatSystem {
 
     this._tempDiff = new THREE.Vector3();
     this._tempHitPos = new THREE.Vector3();
+    this.kunaiProjectiles = [];
+    this._initKunaiPool();
+  }
+
+  _initKunaiPool() {
+    const parentScene = this.impactVfx && this.impactVfx.scene;
+    if (!parentScene) return;
+    const coneGeo = new THREE.ConeGeometry(0.09, 0.56, 5);
+    coneGeo.rotateX(Math.PI * 0.5);
+    const haloGeo = new THREE.TorusGeometry(0.16, 0.025, 6, 12);
+
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xb67aff });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xe2c4ff,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const root = new THREE.Group();
+      const tip = new THREE.Mesh(coneGeo, mat);
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.z = -0.18;
+      root.add(tip, halo);
+      root.visible = false;
+      parentScene.add(root);
+
+      this.kunaiProjectiles.push({
+        active: false,
+        root,
+        mat,
+        haloMat,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        damage: 15,
+        postureDamage: 16,
+        owner: null,
+        reflected: false,
+        age: 0,
+        maxAge: 2.0,
+      });
+    }
+  }
+
+  _spawnKunaiProjectile(owner, cfg) {
+    for (let i = 0; i < this.kunaiProjectiles.length; i++) {
+      const k = this.kunaiProjectiles[i];
+      if (!k.active) {
+        k.active = true;
+        k.owner = owner;
+        k.reflected = false;
+        k.age = 0;
+        k.maxAge = 2.1;
+        k.damage = cfg.damage || 15;
+        k.postureDamage = cfg.postureDamage || 16;
+        k.pos.copy(cfg.origin);
+        k.vel.copy(cfg.dir).normalize().multiplyScalar(cfg.speed || 19.5);
+        k.mat.color.setHex(0xb67aff);
+        k.haloMat.color.setHex(0xe2c4ff);
+        k.root.position.copy(k.pos);
+        k.root.lookAt(k.pos.clone().add(k.vel));
+        k.root.visible = true;
+        return;
+      }
+    }
+  }
+
+  _clearKunaiProjectiles() {
+    for (let i = 0; i < this.kunaiProjectiles.length; i++) {
+      this.kunaiProjectiles[i].active = false;
+      this.kunaiProjectiles[i].root.visible = false;
+    }
+  }
+
+  _updateKunaiProjectiles(dt, roamingEnemies, onRoamingKilled) {
+    const p = this.player;
+    const graceBonus = this._getGraceWindowBonus();
+    const lotusBonus = this._hasTalisman('crimsonLotusCrest') ? 0.045 : 0;
+
+    for (let i = 0; i < this.kunaiProjectiles.length; i++) {
+      const k = this.kunaiProjectiles[i];
+      if (!k.active) continue;
+
+      k.age += dt;
+      if (k.age >= k.maxAge) {
+        k.active = false;
+        k.root.visible = false;
+        continue;
+      }
+
+      k.pos.addScaledVector(k.vel, dt);
+      k.root.position.copy(k.pos);
+      k.root.lookAt(k.pos.clone().add(k.vel));
+      k.root.rotation.z += dt * 16;
+
+      if (!k.reflected) {
+        // Enemy Kunai approaching player
+        const dx = p.position.x - k.pos.x;
+        const dz = p.position.z - k.pos.z;
+        const playerCenterY = p.position.y + (p.airHeight || 0) + 1.1;
+        if (Math.hypot(dx, dz) <= 1.05 && Math.abs(playerCenterY - k.pos.y) <= 1.35) {
+          const isDodgingInvuln =
+            p.isInvulnerable || (p.isDodging && p.dodgeTimer < p.iframeDuration + lotusBonus);
+          if (isDodgingInvuln) continue;
+
+          if (p.isGuarding) {
+            if (p.guardHoldTime <= DEFLECT_WINDOW + graceBonus) {
+              // DEFLECTED BACK AT THE ASSASSIN!
+              k.reflected = true;
+              k.age = 0;
+              k.maxAge = 1.6;
+              k.mat.color.setHex(0xffd25a);
+              k.haloMat.color.setHex(0xff5226);
+              if (k.owner && !k.owner.isDead) {
+                const aim = new THREE.Vector3(
+                  k.owner.position.x - k.pos.x,
+                  k.owner.position.y + 1.2 - k.pos.y,
+                  k.owner.position.z - k.pos.z
+                ).normalize();
+                k.vel.copy(aim).multiplyScalar(28.0);
+              } else {
+                k.vel.negate().normalize().multiplyScalar(28.0);
+              }
+              this.stats.deflects += 1;
+              p.deflectAnimTimer = 0.22;
+              this.audio.playDeflect();
+              this.impactVfx.spawnSparks(k.pos, k.vel, true, 0xffd76e);
+              this.triggerHitstop(0.045);
+              this._emitCallout('KUNAI DEFLECTED', 'gold');
+              continue;
+            }
+            // Standard block destroys kunai cleanly
+            k.active = false;
+            k.root.visible = false;
+            const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+            p.posture = Math.max(0, p.posture - Math.round(k.postureDamage * 0.6 * stoneMit));
+            this.impactVfx.spawnSparks(k.pos, k.vel.clone().negate(), false);
+            this.audio.playBlock();
+            continue;
+          }
+
+          // Direct Kunai hit on player
+          k.active = false;
+          k.root.visible = false;
+          const stoneMit = this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+          const dmg = Math.max(1, Math.round(k.damage * stoneMit));
+          p.hp = Math.max(0, p.hp - dmg);
+          p.posture = Math.max(0, p.posture - Math.round(k.postureDamage * 0.65 * stoneMit));
+          p.hitFlashTimer = 0.14;
+          p.hitstunTimer = 0.12;
+          this.impactVfx.spawnInkHit(k.pos, k.vel.clone().normalize(), false);
+          this.audio.playSlashHit(false);
+          this.camera.addTrauma(0.22);
+          if (p.hp <= 0) {
+            this._triggerDeath(p);
+          }
+        }
+      } else {
+        // Reflected player-deflected Kunai striking back at roaming enemies!
+        for (let j = 0; j < roamingEnemies.length; j++) {
+          const target = roamingEnemies[j];
+          if (!target || target.isDead) continue;
+          const dx = target.position.x - k.pos.x;
+          const dz = target.position.z - k.pos.z;
+          if (Math.hypot(dx, dz) <= (target.radius || 0.6) + 0.65) {
+            k.active = false;
+            k.root.visible = false;
+            const hitDir = k.vel.clone().setY(0.2).normalize();
+            const counterDmg = 52;
+            const counterPos = 68;
+            const killed = target.takeDamage(counterDmg, counterPos, hitDir, 6.4);
+            this.impactVfx.spawnInkHit(k.pos, hitDir, true);
+            this.impactVfx.spawnSparks(k.pos, hitDir, true, 0xffd76e);
+            this.audio.playSlashHit(true);
+            this.triggerHitstop(0.055);
+            if (this.onDamageNumber) {
+              this.onDamageNumber(
+                counterDmg,
+                target.position.clone().add(new THREE.Vector3(0, 1.45, 0)),
+                'heavy'
+              );
+            }
+            if (killed && onRoamingKilled) {
+              this.impactVfx.spawnPostureBreak(
+                target.position.clone().add(new THREE.Vector3(0, 0.9, 0)),
+                0xd9262e
+              );
+              onRoamingKilled(target);
+            }
+            break;
+          }
+        }
+      }
+    }
   }
 
   _createEmptyStats() {
@@ -1353,6 +1546,7 @@ export class CombatSystem {
     this.duelEnded = false;
     this._phase2BurstDone = false;
     this.currentSoftTarget = null;
+    this._clearKunaiProjectiles();
     this.stats = this._createEmptyStats();
     this.bossAI.reset();
     if (this.onWeaponChange) {
@@ -2306,9 +2500,11 @@ export class CombatSystem {
   /**
    * M12: Resolves melee, Deflect, Ghoststep, and Perfect Dodge combat between Player and Roaming Enemies.
    */
-  updateRoamingCombat(roamingEnemies, onRoamingKilled = null) {
+  updateRoamingCombat(roamingEnemies, onRoamingKilled = null, dt = 1 / 60) {
     const p = this.player;
     if (p.isDead || !roamingEnemies || roamingEnemies.length === 0) return;
+
+    this._updateKunaiProjectiles(dt, roamingEnemies, onRoamingKilled);
 
     const pAtk = p.attack;
     const pActive = Boolean(pAtk && pAtk.phase === 'active' && !pAtk._roamingHitSet);
@@ -2326,6 +2522,28 @@ export class CombatSystem {
     for (let i = 0; i < roamingEnemies.length; i++) {
       const e = roamingEnemies[i];
       if (e.isDead) continue;
+
+      // Consume special roaming enemy events (Kunai throw, Smoke-Step backflip, Brute ground-slam shockwave)
+      if (e.pendingSmokeStep) {
+        this.impactVfx.spawnFootstepDust(e.pendingSmokeStep, true);
+        this.audio.playWhoosh(false, 'shadowSickles');
+        e.pendingSmokeStep = null;
+      }
+      if (e.pendingProjectile) {
+        this._spawnKunaiProjectile(e, e.pendingProjectile);
+        this.audio.playWhoosh(false, 'shadowSickles');
+        e.pendingProjectile = null;
+      }
+      if (e.pendingShockwave) {
+        const sw = e.pendingShockwave;
+        this.impactVfx.spawnPostureBreak(
+          new THREE.Vector3(sw.pos.x, sw.pos.y + 0.18, sw.pos.z),
+          0xe84828
+        );
+        this.audio.playPostureBreak();
+        this.camera.addTrauma(0.45);
+        e.pendingShockwave = null;
+      }
 
       const dx = e.position.x - p.position.x;
       const dz = e.position.z - p.position.z;
@@ -2394,7 +2612,7 @@ export class CombatSystem {
           const toPX = -dx;
           const toPZ = -dz;
           const dot = dist > 0.01 ? (eFwdX * toPX + eFwdZ * toPZ) / dist : 1;
-          if (dot > 0.25) {
+          if (eAtk.isShockwaveSlam || dot > 0.25) {
             eAtk.hasHit = true;
             const hitPos = p.getCenterWorld(new THREE.Vector3());
             const strikeDir = new THREE.Vector3(toPX, 0.2, toPZ).normalize();

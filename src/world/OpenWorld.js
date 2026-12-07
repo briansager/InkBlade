@@ -22,7 +22,7 @@ export const WORLD_LANDMARKS = {
   bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -96, radius: 16.5 },
   bambooGrove: { name: 'Emerald Bamboo Sea', x: 92, z: 22, radius: 16 },
   mountainSummit: { name: 'Golden Ginkgo Summit', x: -96, z: -24, radius: 15 },
-  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -78, z: 56, radius: 15.5 },
+  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -78, z: 56, radius: 22.5 },
 };
 
 export const BRIDGES = [
@@ -175,14 +175,16 @@ export function getGroundOnlyHeight(x, z) {
   const dAltar = Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z);
   const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
   const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
+  const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
 
   const flatMask =
-    smoothstep(12, 24, dShrine) *
-    smoothstep(7.5, 16, dAltar) *
-    smoothstep(16.5, 28, dBoss) *
-    smoothstep(16, 28, dBamboo) *
-    smoothstep(15.5, 27, dGorge);
+    smoothstep(13, 25, dShrine) *
+    smoothstep(9.5, 17, dAltar) *
+    smoothstep(21, 34, dBoss) *
+    smoothstep(21, 34, dBamboo) *
+    smoothstep(20, 34, dSummit) *
+    smoothstep(26.5, 42, dGorge);
 
   // Rolling terraced hills & valley undulation
   let h =
@@ -191,21 +193,36 @@ export function getGroundOnlyHeight(x, z) {
       Math.cos(x * 0.065 - z * 0.045) * 0.55) *
     flatMask;
 
-  // Golden Ginkgo & Pine Summit terraced alpine elevation (-96, -24)
-  const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
-  const summitLift = (1 - smoothstep(14, 48, dSummit)) * 8.6;
+  // Golden Ginkgo & Pine Summit terraced alpine elevation (-96, -24) — flat 20m plateau
+  const summitLift = (1 - smoothstep(20, 50, dSummit)) * 8.6;
   // Gentle stepped eastern approach ramp toward the summit
   const dRamp = Math.hypot(x - (-60), z - (-4));
   const rampLift = (1 - smoothstep(8, 30, dRamp)) * 3.8;
   h += Math.max(summitLift, rampLift);
 
-  // Elevated terraced northern approach to Crimson Maple Ruins
+  // Elevated terraced northern approach to Crimson Maple Ruins — flat 21m plateau
   const dMapleTerrace = Math.hypot(x - 0, z - (-96));
-  h += (1 - smoothstep(18, 46, dMapleTerrace)) * 2.2;
+  h += (1 - smoothstep(21, 48, dMapleTerrace)) * 2.2;
 
-  // Indigo Wisteria Gorge subtle valley depression
-  const gorgeDip = (1 - smoothstep(16, 36, dGorge)) * 1.1;
-  h -= gorgeDip * smoothstep(0, 8, dGorge);
+  // Indigo Wisteria Gorge sculpted perimeter rim strictly outside 29.5m (with open NE entry path)
+  if (dGorge > 29.5 && dGorge < 64) {
+    const ang = Math.atan2(
+      z - WORLD_LANDMARKS.shadowGorge.z,
+      x - WORLD_LANDMARKS.shadowGorge.x
+    );
+    let dAng = ang - (-0.35);
+    while (dAng > Math.PI) dAng -= Math.PI * 2;
+    while (dAng < -Math.PI) dAng += Math.PI * 2;
+    const entryOpen = smoothstep(0.42, 0.95, Math.abs(dAng));
+    const rimRing = smoothstep(29.5, 40, dGorge) * (1 - smoothstep(48, 64, dGorge));
+    h += rimRing * entryOpen * 5.6;
+  }
+
+  // Enforce a 100% flat, spacious dry combat basin (radius 26.5m) centered on Kageyama's arena
+  if (dGorge < 38) {
+    const gorgeFloorBlend = smoothstep(26.5, 38.0, dGorge);
+    h = THREE.MathUtils.lerp(0.25, h, gorgeFloorBlend);
+  }
 
   // Perimeter Shan Shui rising cliffs near world edges
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
@@ -969,36 +986,36 @@ export class OpenWorld {
       this.group.add(disc);
     });
 
-    // 2. Crimson Maple Ruins weathered stone pillars & warm glowing braziers (North)
+    // 2. Crimson Maple Ruins weathered stone pillars & warm glowing braziers (North, strictly outside 16.5m arena)
     const mr = WORLD_LANDMARKS.bossArena;
-    const mry = getGroundOnlyHeight(mr.x, mr.z);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.25;
-      const px = mr.x + Math.cos(a) * 16.5;
-      const pz = mr.z + Math.sin(a) * 16.5;
+      const px = mr.x + Math.cos(a) * 20.2;
+      const pz = mr.z + Math.sin(a) * 20.2;
+      const py = getGroundOnlyHeight(px, pz);
       const h = i % 2 === 0 ? 5.2 : 3.4;
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, h, 8), stoneMat);
-      pillar.position.set(px, mry + h * 0.5, pz);
+      pillar.position.set(px, py + h * 0.5 - 0.12, pz);
       pillar.castShadow = true;
       pillar.receiveShadow = true;
       this.group.add(pillar);
 
       if (i % 2 === 0) {
         const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), emberMat);
-        bowl.position.set(px, mry + h + 0.2, pz);
+        bowl.position.set(px, py + h + 0.1, pz);
         this.group.add(bowl);
       }
     }
 
-    // 3. Stone Stairways climbing up toward Golden Ginkgo Summit (-62, -6 -> -84, -18)
-    for (let s = 0; s < 14; s++) {
-      const t = s / 13;
-      const sx = THREE.MathUtils.lerp(-58, -82, t);
-      const sz = THREE.MathUtils.lerp(-4, -18, t);
+    // 3. Stone Stairways climbing cleanly up to the rim of Golden Ginkgo Summit (-56, -3 -> -77, -15)
+    for (let s = 0; s < 13; s++) {
+      const t = s / 12;
+      const sx = THREE.MathUtils.lerp(-56, -77, t);
+      const sz = THREE.MathUtils.lerp(-3, -15, t);
       const sy = getGroundOnlyHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.32, 1.3), stoneMat);
-      step.position.set(sx, sy + 0.05, sz);
-      step.rotation.y = Math.atan2(-24, -14);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.34, 1.3), stoneMat);
+      step.position.set(sx, sy + 0.04, sz);
+      step.rotation.y = Math.atan2(-21, -12);
       step.receiveShadow = true;
       this.group.add(step);
     }
@@ -1017,15 +1034,15 @@ export class OpenWorld {
     const pineTiers = [];      // { x, y, z, r, h, colorHex }
 
     const isClearForTree = (x, z) => {
-      if (Math.hypot(x, z - 32) < 15.5) return false; // Shrine
-      if (Math.hypot(x, z + 34) < 10) return false;   // Seal Altar
-      if (Math.hypot(x, z + 96) < 18.5) return false; // Maple Ruins
-      if (Math.hypot(x - 92, z - 22) < 18) return false; // Bamboo Arena
-      if (Math.hypot(x + 96, z + 24) < 17) return false; // Summit Arena
-      if (Math.hypot(x + 78, z - 56) < 17.5) return false; // Gorge Arena
+      if (Math.hypot(x, z - 32) < 16.0) return false;       // Shrine
+      if (Math.hypot(x, z + 34) < 17.5) return false;       // Seal Altar (Sovereign Arena)
+      if (Math.hypot(x, z + 96) < 23.0) return false;       // Maple Ruins (Kurogane Arena)
+      if (Math.hypot(x - 92, z - 22) < 23.0) return false;  // Bamboo Arena (Lady Vermilion)
+      if (Math.hypot(x + 96, z + 24) < 22.0) return false;  // Summit Arena (Master Zenkō)
+      if (Math.hypot(x + 78, z - 56) < 29.5) return false;  // Gorge Arena (Kageyama — wide 28m+ perimeter)
       if (Math.abs(x) < 5.0 && z > -100 && z < 44) return false; // Main road
       if (Math.abs(z - 26) < 4.5 && x > 0 && x < 94) return false;
-      if (Math.abs(z - 42) < 4.5 && x > -80 && x < 0) return false;
+      if (Math.abs(z - 42) < 4.8 && x > -80 && x < 0) return false;
       if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH + 3.2) return false;
       return true;
     };
@@ -1274,30 +1291,118 @@ export class OpenWorld {
   }
 
   _buildWisteriaArchesAndWisps() {
-    // Hanging lavender-purple wisteria garlands + glowing pale-cyan wisps in Indigo Wisteria Gorge
+    // Hanging lavender-purple wisteria garlands + perimeter gorge rocks & lanterns strictly outside 28m
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x343248, roughness: 0.9 });
+    const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x2a283c, roughness: 0.88 });
+    const deadwoodMat = new THREE.MeshStandardMaterial({ color: 0x25202e, roughness: 0.92 });
     const wisteriaMat = new THREE.MeshBasicMaterial({ color: 0xb788ff });
+    const lanternCoreMat = new THREE.MeshBasicMaterial({ color: 0xcaa4ff });
     const gx = WORLD_LANDMARKS.shadowGorge.x;
     const gz = WORLD_LANDMARKS.shadowGorge.z;
-    const gy = getGroundOnlyHeight(gx, gz);
 
-    // Rocky arch spanning gorge entry
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(9.5, 1.35, 8, 20, Math.PI), rockMat);
-    arch.position.set(gx + 14, gy, gz - 10);
-    arch.rotation.y = 0.7;
+    // Grand Wisteria Rock Arch framing the NE entry corridor strictly outside the 28m perimeter
+    const archX = gx + 28.5;
+    const archZ = gz - 11.0; // distance = 30.55m from (-78, 56)
+    const archYaw = Math.atan2(archX - gx, archZ - gz); // Local X tangent -> both pillars at 31.9m!
+    const legOffX = Math.cos(archYaw) * 9.2;
+    const legOffZ = -Math.sin(archYaw) * 9.2;
+    const archBaseY = Math.min(
+      getGroundOnlyHeight(archX + legOffX, archZ + legOffZ),
+      getGroundOnlyHeight(archX - legOffX, archZ - legOffZ),
+      getGroundOnlyHeight(archX, archZ)
+    );
+    const archGroup = new THREE.Group();
+    archGroup.position.set(archX, archBaseY, archZ);
+    archGroup.rotation.y = archYaw;
+
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(9.2, 1.3, 8, 22, Math.PI), rockMat);
+    arch.position.y = 1.4;
     arch.castShadow = true;
-    this.group.add(arch);
+    arch.receiveShadow = true;
+    archGroup.add(arch);
 
-    // Draped lavender wisteria blossom chains hanging from the arch
+    // Anchored vertical rock buttress footings so neither leg floats over undulating approach slopes
+    [-9.2, 9.2].forEach((lx) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.0, 5.2, 7), rockMat);
+      leg.position.set(lx, -0.6, 0);
+      leg.castShadow = true;
+      leg.receiveShadow = true;
+      archGroup.add(leg);
+    });
+
+    // Draped lavender wisteria blossom chains hanging cleanly beneath the arch span
     for (let i = 0; i < 12; i++) {
       const t = (i + 1) / 13;
       const a = t * Math.PI;
-      const lx = Math.cos(a) * 8.8;
-      const ly = Math.sin(a) * 8.8;
-      const chain = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2 + (i % 3) * 0.8, 5), wisteriaMat);
+      const lx = Math.cos(a) * 8.5;
+      const ly = Math.sin(a) * 8.5 + 1.4;
+      const chain = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2 + (i % 3) * 0.75, 5), wisteriaMat);
       chain.rotation.x = Math.PI;
-      chain.position.set(lx, ly - 1.2, 0);
-      arch.add(chain);
+      chain.position.set(lx, ly - 1.15, 0);
+      archGroup.add(chain);
+    }
+    this.group.add(archGroup);
+
+    // Perimeter Gorge Boulders, Deadwood Trees & Violet Stone Lanterns strictly outside 29m..36m
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      // Keep the NE entry corridor (-0.75..0.05 rad) wide open for clean arrival
+      let dAng = ang - (-0.35);
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      if (Math.abs(dAng) < 0.42) continue;
+
+      const rad = 30.2 + (i % 3) * 2.4;
+      const rx = gx + Math.cos(ang) * rad;
+      const rz = gz + Math.sin(ang) * rad;
+      const ry = getGroundOnlyHeight(rx, rz);
+
+      const boulder = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.7 + (i % 3) * 0.55, 0),
+        rockMat
+      );
+      boulder.scale.set(1.25, 0.85 + (i % 2) * 0.35, 1.15);
+      boulder.position.set(rx, ry + 0.55, rz);
+      boulder.rotation.set(i * 0.3, i * 0.9, 0);
+      boulder.castShadow = true;
+      boulder.receiveShadow = true;
+      this.group.add(boulder);
+
+      if (i % 3 === 0) {
+        // Twisted wisteria deadwood pillar with hanging blossoms snapped cleanly to terrain
+        const tx = gx + Math.cos(ang + 0.14) * (rad + 2.2);
+        const tz = gz + Math.sin(ang + 0.14) * (rad + 2.2);
+        const ty = getGroundOnlyHeight(tx, tz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 5.4, 6), deadwoodMat);
+        trunk.position.set(tx, ty + 2.5, tz);
+        trunk.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.16;
+        trunk.castShadow = true;
+        this.group.add(trunk);
+
+        const drape = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 6), wisteriaMat);
+        drape.rotation.x = Math.PI;
+        drape.position.set(tx, ty + 4.4, tz);
+        this.group.add(drape);
+      }
+    }
+
+    // 6 Gorge Stone Lanterns encircling Kageyama's basin at r = 28.8m, base snapped to terrain
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + 0.25;
+      const lx = gx + Math.cos(ang) * 28.8;
+      const lz = gz + Math.sin(ang) * 28.8;
+      const ly = getGroundOnlyHeight(lx, lz);
+      const l = new THREE.Group();
+      l.position.set(lx, ly, lz);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.9, 6), darkStoneMat);
+      shaft.position.y = 0.9;
+      shaft.castShadow = true;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), lanternCoreMat);
+      core.position.y = 2.05;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.48, 6), darkStoneMat);
+      roof.position.y = 2.5;
+      l.add(shaft, core, roof);
+      this.group.add(l);
     }
 
     // Glowing cyan/gold shrine wisps & fireflies across Sakura Sanctuary & Wisteria Gorge
@@ -1391,11 +1496,12 @@ export class OpenWorld {
         z = (Math.random() - 0.5) * 300;
       }
 
-      if (Math.hypot(x, z - 32) < 12.5) continue;
-      if (Math.hypot(x, z + 96) < 17.5) continue;
-      if (Math.hypot(x - 92, z - 22) < 16.5) continue;
-      if (Math.hypot(x + 96, z + 24) < 15.5) continue;
-      if (Math.hypot(x + 78, z - 56) < 16.0) continue;
+      if (Math.hypot(x, z - 32) < 13.0) continue;
+      if (Math.hypot(x, z + 34) < 12.0) continue;
+      if (Math.hypot(x, z + 96) < 20.5) continue;
+      if (Math.hypot(x - 92, z - 22) < 20.5) continue;
+      if (Math.hypot(x + 96, z + 24) < 19.5) continue;
+      if (Math.hypot(x + 78, z - 56) < 26.0) continue;
       if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH - 0.2) continue;
 
       const y = getGroundOnlyHeight(x, z);

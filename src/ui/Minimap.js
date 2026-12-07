@@ -1,10 +1,13 @@
 import {
-  WORLD_SIZE,
+  WORLD_BOUND,
   WORLD_LANDMARKS,
   BRIDGES,
+  SEAL_ALTAR_POS,
   getRiverCenterZ,
   getBiomeAt,
 } from '../world/OpenWorld.js';
+
+const RADAR_RADIUS_METERS = 95; // Crisp 95m player-centered radar radius
 
 export class Minimap {
   constructor() {
@@ -12,6 +15,7 @@ export class Minimap {
     this.canvas = document.getElementById('minimap-canvas');
     this.zoneLabel = document.getElementById('minimap-zone');
     this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+    this.selectedWaypoint = null; // Optional { x, z, color, label }
   }
 
   setVisible(visible) {
@@ -20,11 +24,17 @@ export class Minimap {
     }
   }
 
-  _worldToMap(wx, wz, size) {
-    const scale = size / (WORLD_SIZE * 0.85);
+  setWaypoint(wp) {
+    this.selectedWaypoint = wp || null;
+  }
+
+  _worldToRadar(wx, wz, playerPos, size) {
+    const half = size * 0.5;
+    const scale = (half - 6) / RADAR_RADIUS_METERS;
     return {
-      x: size * 0.5 + wx * scale,
-      y: size * 0.5 + wz * scale,
+      x: half + (wx - playerPos.x) * scale,
+      y: half + (wz - playerPos.z) * scale,
+      scale,
     };
   }
 
@@ -51,7 +61,7 @@ export class Minimap {
       px - WORLD_LANDMARKS.shadowGorge.x,
       pz - WORLD_LANDMARKS.shadowGorge.z
     );
-    if (dGorge < 30) return 'INDIGO WISTERIA GORGE';
+    if (dGorge < 36) return 'INDIGO WISTERIA GORGE';
 
     if (Math.abs(pz - getRiverCenterZ(px)) < 12) return 'INK-SPAN RIVER';
 
@@ -64,25 +74,28 @@ export class Minimap {
   }
 
   update(playerPos, playerYaw, bosses = [], chests = [], roamingEnemies = []) {
-    if (!this.ctx || !this.canvas) return;
+    if (!this.ctx || !this.canvas || !playerPos) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
     const half = size * 0.5;
+    const scale = (half - 6) / RADAR_RADIUS_METERS;
 
     ctx.clearRect(0, 0, size, size);
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(half, half, half - 2, 0, Math.PI * 2);
+    ctx.arc(half, half, half - 3, 0, Math.PI * 2);
     ctx.clip();
 
+    // Base rice-paper parchment backdrop
     ctx.fillStyle = '#ebe4d6';
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle color-coded 5-biome watercolor washes on the minimap
-    const drawBiomeWash = (wx, wz, r, rgba) => {
-      const pt = this._worldToMap(wx, wz, size);
-      const rad = (r / (WORLD_SIZE * 0.85)) * size;
+    // 1. Scrolling 5-Biome watercolor washes centered around playerPos
+    const drawBiomeWash = (wx, wz, rMeters, rgba) => {
+      const pt = this._worldToRadar(wx, wz, playerPos, size);
+      const rad = rMeters * scale;
+      if (pt.x + rad < 0 || pt.x - rad > size || pt.y + rad < 0 || pt.y - rad > size) return;
       const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, rad);
       g.addColorStop(0, rgba);
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -91,108 +104,253 @@ export class Minimap {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawBiomeWash(0, 32, 65, 'rgba(255, 160, 200, 0.32)');
-    drawBiomeWash(92, 22, 85, 'rgba(58, 172, 96, 0.32)');
-    drawBiomeWash(0, -96, 85, 'rgba(222, 68, 54, 0.30)');
-    drawBiomeWash(-96, -24, 80, 'rgba(235, 190, 56, 0.34)');
-    drawBiomeWash(-78, 56, 78, 'rgba(136, 98, 224, 0.32)');
+    drawBiomeWash(0, 32, 68, 'rgba(255, 160, 200, 0.36)');
+    drawBiomeWash(92, 22, 92, 'rgba(58, 172, 96, 0.34)');
+    drawBiomeWash(0, -96, 92, 'rgba(222, 68, 54, 0.32)');
+    drawBiomeWash(-96, -24, 88, 'rgba(235, 190, 56, 0.36)');
+    drawBiomeWash(-78, 56, 86, 'rgba(136, 98, 224, 0.34)');
 
-    // Winding river across the 420x420 realm
-    ctx.strokeStyle = 'rgba(42, 118, 136, 0.78)';
-    ctx.lineWidth = 7;
+    // 2. Subtle world-anchored grid lines (scroll smoothly as the player moves!)
+    ctx.strokeStyle = 'rgba(20, 24, 34, 0.075)';
+    ctx.lineWidth = 1;
+    const gridStep = 40;
+    const minGX = Math.floor((playerPos.x - RADAR_RADIUS_METERS - gridStep) / gridStep) * gridStep;
+    const maxGX = Math.ceil((playerPos.x + RADAR_RADIUS_METERS + gridStep) / gridStep) * gridStep;
+    for (let gx = minGX; gx <= maxGX; gx += gridStep) {
+      const xPx = half + (gx - playerPos.x) * scale;
+      ctx.beginPath();
+      ctx.moveTo(xPx, 0);
+      ctx.lineTo(xPx, size);
+      ctx.stroke();
+    }
+    const minGZ = Math.floor((playerPos.z - RADAR_RADIUS_METERS - gridStep) / gridStep) * gridStep;
+    const maxGZ = Math.ceil((playerPos.z + RADAR_RADIUS_METERS + gridStep) / gridStep) * gridStep;
+    for (let gz = minGZ; gz <= maxGZ; gz += gridStep) {
+      const yPx = half + (gz - playerPos.z) * scale;
+      ctx.beginPath();
+      ctx.moveTo(0, yPx);
+      ctx.lineTo(size, yPx);
+      ctx.stroke();
+    }
+
+    // 3. Stone Pilgrimage Trails connecting Sanctuary -> Bridges -> Biomes
+    ctx.strokeStyle = 'rgba(116, 108, 96, 0.42)';
+    ctx.lineWidth = Math.max(2.4, 5.2 * scale);
+    ctx.lineCap = 'round';
+    const drawRoad = (x1, z1, x2, z2) => {
+      const p1 = this._worldToRadar(x1, z1, playerPos, size);
+      const p2 = this._worldToRadar(x2, z2, playerPos, size);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    };
+    drawRoad(0, 40, 0, -96);
+    drawRoad(0, 26, 92, 22);
+    drawRoad(0, 42, -78, 56);
+    drawRoad(-4, -24, -96, -24);
+
+    // 4. World Boundary Outline (shows cleanly when approaching edges)
+    const bTL = this._worldToRadar(-WORLD_BOUND, -WORLD_BOUND, playerPos, size);
+    const bSize = WORLD_BOUND * 2 * scale;
+    ctx.strokeStyle = 'rgba(30, 34, 44, 0.28)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(bTL.x, bTL.y, bSize, bSize);
+    ctx.setLineDash([]);
+
+    // 5. Winding Ink-Span River
+    ctx.strokeStyle = 'rgba(42, 122, 142, 0.84)';
+    ctx.lineWidth = Math.max(6, 15.2 * scale);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -200; wx <= 200; wx += 10) {
-      const pt = this._worldToMap(wx, getRiverCenterZ(wx), size);
-      if (wx === -200) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
+    const minRX = Math.max(-210, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
+    const maxRX = Math.min(210, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
+    let startedRiver = false;
+    for (let wx = minRX; wx <= maxRX; wx += 6) {
+      const pt = this._worldToRadar(wx, getRiverCenterZ(wx), playerPos, size);
+      if (!startedRiver) {
+        ctx.moveTo(pt.x, pt.y);
+        startedRiver = true;
+      } else {
+        ctx.lineTo(pt.x, pt.y);
+      }
     }
     ctx.stroke();
 
-    // Arched wooden bridges
-    ctx.strokeStyle = '#9c2228';
-    ctx.lineWidth = 4;
+    // 6. Arched Wooden Bridges
+    ctx.strokeStyle = '#a8222a';
+    ctx.lineWidth = Math.max(4, 6.4 * scale);
     BRIDGES.forEach((b) => {
-      const p1 = this._worldToMap(b.x, b.zCenter - b.halfLength, size);
-      const p2 = this._worldToMap(b.x, b.zCenter + b.halfLength, size);
+      const p1 = this._worldToRadar(b.x, b.zCenter - b.halfLength, playerPos, size);
+      const p2 = this._worldToRadar(b.x, b.zCenter + b.halfLength, playerPos, size);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     });
 
-    // Central Wayfarer Shrine (gold dot)
-    const shrinePt = this._worldToMap(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, size);
+    // 7. Central Wayfarer Shrine & Ancient Ink Seal Altar
+    const shrinePt = this._worldToRadar(
+      WORLD_LANDMARKS.shrine.x,
+      WORLD_LANDMARKS.shrine.z,
+      playerPos,
+      size
+    );
     ctx.fillStyle = '#c48f28';
     ctx.beginPath();
-    ctx.arc(shrinePt.x, shrinePt.y, 4, 0, Math.PI * 2);
+    ctx.arc(shrinePt.x, shrinePt.y, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#14171e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const altarPt = this._worldToRadar(SEAL_ALTAR_POS.x, SEAL_ALTAR_POS.z, playerPos, size);
+    ctx.fillStyle = '#d9262e';
+    ctx.beginPath();
+    ctx.arc(altarPt.x, altarPt.y, 3.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Unopened Treasure Chests (small antique-gold squares)
+    // 8. Unopened Treasure Chests
     for (let i = 0; i < chests.length; i++) {
       const c = chests[i];
       if (c.opened) continue;
-      const cp = this._worldToMap(c.def.x, c.def.z, size);
-      ctx.fillStyle = '#e0a528';
-      ctx.fillRect(cp.x - 2.5, cp.y - 2.5, 5, 5);
+      const cp = this._worldToRadar(c.def.x, c.def.z, playerPos, size);
+      if (Math.hypot(cp.x - half, cp.y - half) > half + 8) continue;
+      ctx.fillStyle = '#e6aa28';
+      ctx.fillRect(cp.x - 3, cp.y - 3, 6, 6);
       ctx.strokeStyle = '#14171e';
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(cp.x - 2.5, cp.y - 2.5, 5, 5);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cp.x - 3, cp.y - 3, 6, 6);
     }
 
-    // Subtle dark-ink dots for active Roaming Enemies
+    // 9. Active Roaming Enemies (color-coded by biome archetype)
     for (let i = 0; i < roamingEnemies.length; i++) {
       const e = roamingEnemies[i];
       if (e.isDead) continue;
-      const ep = this._worldToMap(e.position.x, e.position.z, size);
-      ctx.fillStyle = e.archetype === 'ronin' ? '#3a1c1e' : '#1b202b';
+      const ep = this._worldToRadar(e.position.x, e.position.z, playerPos, size);
+      if (Math.hypot(ep.x - half, ep.y - half) > half + 6) continue;
+
+      const isElite = e.archetype === 'brute' || e.archetype === 'ronin' || e.archetype === 'naginata';
+      ctx.fillStyle = (e.cfg && e.cfg.mapDotColor) || '#1b202b';
       ctx.beginPath();
-      ctx.arc(ep.x, ep.y, e.archetype === 'ronin' ? 2.6 : 2.0, 0, Math.PI * 2);
+      ctx.arc(ep.x, ep.y, isElite ? 3.2 : 2.5, 0, Math.PI * 2);
       ctx.fill();
+      if (e.archetype === 'kunai' || e.archetype === 'brute') {
+        ctx.strokeStyle = e.archetype === 'kunai' ? '#c89eff' : '#ffd25a';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
     }
 
-    // All 4 Regional Boss Markers (crimson diamond when alive, faded X when slain)
+    // 10. Boss Arena Rings & Boss Markers + Nearest Off-Radar Directional Waypoint Chevron
+    let nearestOffRadar = null;
+    let bestOffDist = Infinity;
+
     for (let i = 0; i < bosses.length; i++) {
       const b = bosses[i];
-      const bp = this._worldToMap(b.position.x, b.position.z, size);
+      if (!b || !b.bossConfig) continue;
+      if (b.bossId === 'sovereign' && !b.root.visible) continue;
 
-      ctx.strokeStyle = b.isDead ? 'rgba(40, 44, 52, 0.25)' : 'rgba(18, 20, 26, 0.5)';
-      ctx.lineWidth = 1.2;
+      const bx = b.isDead ? b.bossConfig.arenaCenter.x : b.position.x;
+      const bz = b.isDead ? b.bossConfig.arenaCenter.z : b.position.z;
+      const dist = Math.hypot(bx - playerPos.x, bz - playerPos.z);
+
+      if (!b.isDead && dist > RADAR_RADIUS_METERS * 0.88 && dist < bestOffDist) {
+        bestOffDist = dist;
+        nearestOffRadar = { x: bx, z: bz, color: '#d9222a' };
+      }
+
+      const bp = this._worldToRadar(bx, bz, playerPos, size);
+      if (Math.hypot(bp.x - half, bp.y - half) > half + 18) continue;
+
+      ctx.strokeStyle = b.isDead ? 'rgba(40, 44, 52, 0.25)' : 'rgba(18, 20, 26, 0.55)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(bp.x, bp.y, 7, 0, Math.PI * 2);
+      ctx.arc(bp.x, bp.y, Math.max(7.5, (b.bossConfig.arenaRadius || 16) * scale * 0.65), 0, Math.PI * 2);
       ctx.stroke();
 
       if (b.isDead) {
-        ctx.strokeStyle = 'rgba(80, 84, 92, 0.75)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(80, 84, 92, 0.78)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(bp.x - 3, bp.y - 3);
-        ctx.lineTo(bp.x + 3, bp.y + 3);
-        ctx.moveTo(bp.x + 3, bp.y - 3);
-        ctx.lineTo(bp.x - 3, bp.y + 3);
+        ctx.moveTo(bp.x - 3.5, bp.y - 3.5);
+        ctx.lineTo(bp.x + 3.5, bp.y + 3.5);
+        ctx.moveTo(bp.x + 3.5, bp.y - 3.5);
+        ctx.lineTo(bp.x - 3.5, bp.y + 3.5);
         ctx.stroke();
       } else {
         ctx.fillStyle = '#d9222a';
         ctx.save();
         ctx.translate(bp.x, bp.y);
         ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.fillRect(-4, -4, 8, 8);
         ctx.restore();
       }
     }
 
-    // Player arrow
-    const pp = this._worldToMap(playerPos.x, playerPos.z, size);
-    ctx.save();
-    ctx.translate(pp.x, pp.y);
-    ctx.rotate(-playerYaw + Math.PI);
-    ctx.fillStyle = '#0c0e14';
+    // Selected landmark waypoint takes priority if off-radar
+    let chevronTarget = nearestOffRadar;
+    if (this.selectedWaypoint) {
+      const wDist = Math.hypot(
+        this.selectedWaypoint.x - playerPos.x,
+        this.selectedWaypoint.z - playerPos.z
+      );
+      if (wDist > RADAR_RADIUS_METERS * 0.82) {
+        chevronTarget = {
+          x: this.selectedWaypoint.x,
+          z: this.selectedWaypoint.z,
+          color: this.selectedWaypoint.color || '#d69c28',
+        };
+      }
+    }
+
+    // Draw Edge-Clamped Directional Waypoint Chevron on the radar perimeter
+    if (chevronTarget) {
+      const ang = Math.atan2(chevronTarget.z - playerPos.z, chevronTarget.x - playerPos.x);
+      const clampR = half - 14;
+      const cx = half + Math.cos(ang) * clampR;
+      const cy = half + Math.sin(ang) * clampR;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = chevronTarget.color;
+      ctx.strokeStyle = '#faf5ea';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(6.5, 0);
+      ctx.lineTo(-4.5, -5.0);
+      ctx.lineTo(-2.0, 0);
+      ctx.lineTo(-4.5, 5.0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 11. Subtle radar range ring at 48m around dead-center player
+    ctx.strokeStyle = 'rgba(20, 24, 34, 0.14)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(-4, 4.5);
-    ctx.lineTo(0, 2.2);
-    ctx.lineTo(4, 4.5);
+    ctx.arc(half, half, 48 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 12. Player Arrow FIXED DEAD-CENTER (half, half) at all times!
+    ctx.save();
+    ctx.translate(half, half);
+    ctx.rotate(-playerYaw + Math.PI);
+    ctx.fillStyle = '#0b0d13';
+    ctx.strokeStyle = '#faf6ee';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -7.2);
+    ctx.lineTo(-4.8, 5.2);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(4.8, 5.2);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
 
     ctx.restore();
