@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="/InkBlade/assets/index-B9MCNaWK.js"></script>
-    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-BMnz9hnT.css">
+    <script type="module" crossorigin src="/InkBlade/assets/index-OqG4kiKv.js"></script>
+    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-ZLi9Wx0f.css">
   </head>
   <body>
     <!-- Inline SVG Sumi-e Brush-Stroke Clip-Path for Ink-Bleed HUD Bars -->
@@ -320,6 +320,26 @@
             <label for="slider-music">MUSIC / RAIN</label>
             <input id="slider-music" type="range" min="0" max="100" value="70" />
             <span id="val-music">70%</span>
+          </div>
+
+          <div class="soundtrack-box">
+            <div class="soundtrack-head">
+              <span class="settings-heading">SOUNDTRACK JUKEBOX</span>
+              <button id="pause-mute-btn" class="quality-btn" type="button">AUDIO ON</button>
+            </div>
+            <div class="now-playing-row">
+              <span id="pause-now-playing-title" class="now-playing-title">Ink &amp; Bamboo Sanctuary</span>
+              <span id="pause-now-playing-mode" class="now-playing-mode">AUTO</span>
+            </div>
+            <select id="pause-track-select" class="soundtrack-select" aria-label="Select Soundtrack">
+              <option value="auto">Auto (Dynamic Context)</option>
+              <option value="bamboo">1. Ink &amp; Bamboo Sanctuary</option>
+              <option value="mountain">2. Mountain Trail Ostinato</option>
+              <option value="battle">3. Bachi &amp; Steel</option>
+              <option value="bossKurogane">4. Blade of the Iron Peak (Kurogane)</option>
+              <option value="bossZenko">5. Iron Titan March (Zenkō)</option>
+              <option value="bossSovereign">6. Eclipse of the Sovereign (Final Boss)</option>
+            </select>
           </div>
 
           <div class="quality-row">

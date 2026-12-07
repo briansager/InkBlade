@@ -209,7 +209,14 @@ const inventory = new Inventory();
 world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
-const flowMedia = new FlowMediaManager({ audioEngine: audio });
+const flowMedia = new FlowMediaManager({
+  audioEngine: audio,
+  onTrackChange: (info) => {
+    if (typeof pauseMenu !== 'undefined' && pauseMenu) {
+      pauseMenu.updateNowPlaying(info);
+    }
+  },
+});
 flowMedia.init().catch(() => {});
 
 let saveHydrated = false;
@@ -763,8 +770,23 @@ const pauseMenu = new PauseMenu({
   onSettingsChange: (s) => {
     audio.setVolumes({ master: s.master, sfx: s.sfx, music: s.music });
     flowMedia.setMusicMix(s.master * s.music);
+    flowMedia.setMuted(Boolean(s.muted));
+    if (audio.muted !== Boolean(s.muted)) {
+      audio.toggleMute();
+    }
+    if (s.pinnedTrack) {
+      flowMedia.setPinnedTrack(s.pinnedTrack);
+    }
     applyQuality(s.quality);
     setInkOutlinesEnabled(scene, s.style === 'sumie');
+  },
+  onTrackSelect: (trackId) => {
+    flowMedia.setPinnedTrack(trackId);
+  },
+  onToggleMute: (muted) => {
+    audio.unlock();
+    if (audio.muted !== muted) audio.toggleMute();
+    flowMedia.setMuted(muted);
   },
 });
 
@@ -859,6 +881,7 @@ function toggleMute() {
   audio.unlock();
   const muted = audio.toggleMute();
   flowMedia.setMuted(muted);
+  pauseMenu.setMutedState(muted);
   if (appMode === 'playing') {
     hud.showCallout(muted ? 'AUDIO MUTED' : 'AUDIO ON', 'neutral');
   } else {
@@ -1295,6 +1318,20 @@ function keepBossInLandmark(b) {
 
 function fixedUpdate(dt) {
   input.update(dt);
+
+  // Context-aware 6-track soundtrack routing & smooth 1.2s dual-deck crossfade (runs even on Title/Pause!)
+  const anyRoamingAggro =
+    appMode === 'playing' &&
+    !isSparringDojo &&
+    roamingEnemies.some(
+      (e) => !e.isDead && (e.aiState === 'chase' || e.aiState === 'attack')
+    );
+  flowMedia.update(dt, {
+    appMode,
+    engagedBoss,
+    isRoamingAggro: anyRoamingAggro,
+    playerPos: player.position,
+  });
 
   if (toastTimer > 0) {
     toastTimer -= dt;

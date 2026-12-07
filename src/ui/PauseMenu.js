@@ -4,12 +4,22 @@ const DEFAULT_SETTINGS = {
   master: 0.78,
   sfx: 0.85,
   music: 0.7,
+  muted: false,
+  pinnedTrack: 'auto',
   quality: 'high', // 'high' | 'performance'
   style: 'sumie', // 'sumie' | 'realism'
 };
 
 export class PauseMenu {
-  constructor({ onResume, onOpenSkillTree, onRestart, onReturnTitle, onSettingsChange }) {
+  constructor({
+    onResume,
+    onOpenSkillTree,
+    onRestart,
+    onReturnTitle,
+    onSettingsChange,
+    onTrackSelect = null,
+    onToggleMute = null,
+  }) {
     this.overlay = document.getElementById('pause-overlay');
     this.resumeBtn = document.getElementById('pause-resume-btn');
     this.cultivateBtn = document.getElementById('pause-cultivate-btn');
@@ -24,10 +34,16 @@ export class PauseMenu {
     this.musicVal = document.getElementById('val-music');
     this.styleBtn = document.getElementById('toggle-style-btn');
     this.qualityBtn = document.getElementById('toggle-quality-btn');
+    this.muteBtn = document.getElementById('pause-mute-btn');
+    this.trackSelect = document.getElementById('pause-track-select');
+    this.nowPlayingTitle = document.getElementById('pause-now-playing-title');
+    this.nowPlayingMode = document.getElementById('pause-now-playing-mode');
 
     this.isPaused = false;
     this.settings = this._loadSettings();
     this._onSettingsChange = onSettingsChange;
+    this._onTrackSelect = onTrackSelect;
+    this._onToggleMute = onToggleMute;
 
     this._syncControlsFromSettings();
 
@@ -73,6 +89,24 @@ export class PauseMenu {
       });
     }
 
+    if (this.muteBtn) {
+      this.muteBtn.addEventListener('click', () => {
+        this.settings.muted = !this.settings.muted;
+        this._syncControlsFromSettings();
+        this._saveAndEmit();
+        if (this._onToggleMute) this._onToggleMute(this.settings.muted);
+      });
+    }
+
+    if (this.trackSelect) {
+      this.trackSelect.addEventListener('change', () => {
+        this.settings.pinnedTrack = this.trackSelect.value || 'auto';
+        this._syncControlsFromSettings();
+        this._saveAndEmit();
+        if (this._onTrackSelect) this._onTrackSelect(this.settings.pinnedTrack);
+      });
+    }
+
     // Apply persisted settings immediately on startup
     if (this._onSettingsChange) {
       this._onSettingsChange({ ...this.settings });
@@ -88,6 +122,8 @@ export class PauseMenu {
         master: typeof parsed.master === 'number' ? parsed.master : DEFAULT_SETTINGS.master,
         sfx: typeof parsed.sfx === 'number' ? parsed.sfx : DEFAULT_SETTINGS.sfx,
         music: typeof parsed.music === 'number' ? parsed.music : DEFAULT_SETTINGS.music,
+        muted: Boolean(parsed.muted),
+        pinnedTrack: typeof parsed.pinnedTrack === 'string' ? parsed.pinnedTrack : 'auto',
         quality: parsed.quality === 'performance' ? 'performance' : 'high',
         style: parsed.style === 'realism' ? 'realism' : 'sumie',
       };
@@ -129,6 +165,34 @@ export class PauseMenu {
       this.qualityBtn.textContent =
         this.settings.quality === 'high' ? 'HIGH' : 'PERFORMANCE';
       this.qualityBtn.classList.toggle('perf', this.settings.quality === 'performance');
+    }
+
+    if (this.muteBtn) {
+      this.muteBtn.textContent = this.settings.muted ? 'MUTED' : 'AUDIO ON';
+      this.muteBtn.classList.toggle('perf', this.settings.muted);
+    }
+
+    if (this.trackSelect) {
+      this.trackSelect.value = this.settings.pinnedTrack || 'auto';
+    }
+  }
+
+  setMutedState(muted) {
+    this.settings.muted = Boolean(muted);
+    this._syncControlsFromSettings();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  updateNowPlaying({ title, isAuto } = {}) {
+    if (this.nowPlayingTitle && title) {
+      this.nowPlayingTitle.textContent = title;
+    }
+    if (this.nowPlayingMode) {
+      this.nowPlayingMode.textContent = isAuto ? 'AUTO' : 'PINNED';
     }
   }
 
