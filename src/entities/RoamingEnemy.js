@@ -702,6 +702,13 @@ export class RoamingEnemy {
     this.hitFlashTimer = 0;
     this.backflipTimer = 0;
     this.backflipCooldown = 0;
+    this.isGuarding = false;
+    this.guardTimer = 0;
+    this.lightHitsTaken = 0;
+    this.evadeTimer = 0;
+    this.evadeDir = new THREE.Vector3();
+    this.strafeSign = (this.id.charCodeAt(this.id.length - 1) % 2 === 0) ? 1 : -1;
+    this.flankSwitchTimer = 1.6 + Math.random() * 1.4;
     this.pendingProjectile = null;
     this.pendingShockwave = null;
     this.pendingSmokeStep = null;
@@ -716,25 +723,50 @@ export class RoamingEnemy {
     this._redrawBar(false);
   }
 
-  takeDamage(hpLoss, postureLoss = 0, knockbackDir = null, knockbackForce = 4.2) {
+  takeDamage(hpLoss, postureLoss = 0, knockbackDir = null, knockbackForce = 4.2, { isHeavy = false, isKick = false } = {}) {
     if (this.isDead) return false;
-    const safeHp = Number.isFinite(hpLoss) ? Math.max(0, hpLoss) : 0;
-    const safePos = Number.isFinite(postureLoss) ? Math.max(0, postureLoss) : 0;
+    let safeHp = Number.isFinite(hpLoss) ? Math.max(0, hpLoss) : 0;
+    let safePos = Number.isFinite(postureLoss) ? Math.max(0, postureLoss) : 0;
     if (!Number.isFinite(this.hp)) this.hp = this.maxHp;
     if (!Number.isFinite(this.posture)) this.posture = this.maxPosture;
 
+    // M19: Active Defense — Humanoid martial-artist mobs can block predictable light spam!
+    this.lastHitWasBlocked = false;
+    const canGuard = this.cfg.family === 'human' && this.combatStyle !== 'brute' && !this.isStaggered;
+    if (canGuard && this.isGuarding && !isHeavy && !isKick) {
+      safeHp = Math.max(1, Math.round(safeHp * 0.18));
+      safePos = Math.round(safePos * 0.72);
+      this.lastHitWasBlocked = true;
+      this.guardTimer = Math.max(0.25, this.guardTimer - 0.2);
+      // Counter-punish timing shortened after a successful guard!
+      this.aiCooldown = Math.min(this.aiCooldown, 0.26);
+    } else {
+      if (isHeavy || isKick) {
+        this.isGuarding = false;
+        this.guardTimer = 0;
+        this.lightHitsTaken = 0;
+      } else if (canGuard) {
+        this.lightHitsTaken = (this.lightHitsTaken || 0) + 1;
+        if (this.lightHitsTaken >= 2) {
+          this.lightHitsTaken = 0;
+          this.isGuarding = true;
+          this.guardTimer = 0.85;
+        }
+      }
+    }
+
     this.hp = Math.max(0, this.hp - safeHp);
     this.posture = Math.max(0, this.posture - safePos);
-    this.hitFlashTimer = 0.16;
+    this.hitFlashTimer = this.lastHitWasBlocked ? 0.08 : 0.16;
     const hasHyperArmor =
-      this.combatStyle === 'brute' && this.attack && this.attack.flashType === 'red';
-    if (!hasHyperArmor) {
-      this.hurtTimer = 0.22;
+      this.combatStyle === 'brute' && this.attack && (this.attack.isHeavy || this.attack.flashType === 'red');
+    if (!hasHyperArmor && !this.lastHitWasBlocked) {
+      this.hurtTimer = 0.2;
     }
     this.aiState = 'chase';
 
     if (knockbackDir) {
-      const kbScale = this.combatStyle === 'brute' ? 0.42 : 1.0;
+      const kbScale = this.combatStyle === 'brute' ? 0.42 : this.lastHitWasBlocked ? 0.35 : 1.0;
       this.knockbackVel.set(
         knockbackDir.x * knockbackForce * kbScale,
         0,
@@ -745,6 +777,7 @@ export class RoamingEnemy {
     if (this.hp <= 0) {
       this.isDead = true;
       this.attack = null;
+      this.isGuarding = false;
       this.root.visible = false;
       this.barSprite.visible = false;
       return true;
@@ -754,6 +787,7 @@ export class RoamingEnemy {
       this.isStaggered = true;
       this.staggerTimer = 2.6;
       this.attack = null;
+      this.isGuarding = false;
     }
     this.barSprite.visible = true;
     this._redrawBar(false);
@@ -910,7 +944,7 @@ export class RoamingEnemy {
     this.pendingSmokeStep = this.position.clone();
   }
 
-  update(dt, player, isLockedTarget = false) {
+  update(dt, player, isLockedTarget = false, packPeers = null) {
     if (this.isDead) return;
 
     this.animTime += dt;
@@ -918,6 +952,15 @@ export class RoamingEnemy {
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     if (this.aiCooldown > 0) this.aiCooldown = Math.max(0, this.aiCooldown - dt);
     if (this.backflipCooldown > 0) this.backflipCooldown = Math.max(0, this.backflipCooldown - dt);
+    if (this.guardTimer > 0) {
+      this.guardTimer = Math.max(0, this.guardTimer - dt);
+      if (this.guardTimer <= 0) this.isGuarding = false;
+    }
+    this.flankSwitchTimer = (this.flankSwitchTimer || 1.6) - dt;
+    if (this.flankSwitchTimer <= 0) {
+      this.flankSwitchTimer = 1.5 + Math.random() * 1.4;
+      this.strafeSign = -(this.strafeSign || 1);
+    }
 
     if (this.isStaggered) {
       this.staggerTimer -= dt;
@@ -1023,17 +1066,31 @@ export class RoamingEnemy {
               this._startAttack('second');
             } else {
               this.attack = null;
+              // M19: Tactical post-combo evasive backstep / lateral weave for agile humans & beasts
+              if (
+                (this.cfg.family === 'human' && cs !== 'brute' && Math.random() < 0.42) ||
+                (cs === 'wolf' && Math.random() < 0.35)
+              ) {
+                const sideYaw = this.facingYaw + Math.PI * (0.68 * (this.strafeSign || 1));
+                this.evadeDir.set(Math.sin(sideYaw), 0, Math.cos(sideYaw)).normalize();
+                this.evadeTimer = 0.24;
+              }
               this.aiCooldown =
                 cs === 'wolf'
-                  ? 0.65
+                  ? 0.62 + Math.random() * 0.28
                   : cs === 'kunai'
-                    ? 1.05 + Math.random() * 0.45
+                    ? 0.95 + Math.random() * 0.42
                     : cs === 'brute'
-                      ? 1.15 + Math.random() * 0.4
-                      : 0.85 + Math.random() * 0.45;
+                      ? 1.15 + Math.random() * 0.38
+                      : 0.78 + Math.random() * 0.42;
             }
           }
         }
+      } else if (this.evadeTimer > 0) {
+        this.evadeTimer = Math.max(0, this.evadeTimer - dt);
+        this.position.x += this.evadeDir.x * 7.8 * dt;
+        this.position.z += this.evadeDir.z * 7.8 * dt;
+        moving = true;
       } else if (this.aiState === 'leash') {
         const yaw = Math.atan2(
           this.spawnPos.x - this.position.x,
@@ -1051,10 +1108,20 @@ export class RoamingEnemy {
         );
         this.facingYaw += wrapAngle(targetYaw - this.facingYaw) * Math.min(1, dt * 9);
 
+        // Whiff punish: if player is recovering from a swing nearby, seize the opening!
+        if (
+          player.attack &&
+          player.attack.phase === 'recovery' &&
+          distToPlayer < 4.2 &&
+          this.aiCooldown > 0.22
+        ) {
+          this.aiCooldown = 0.16;
+        }
+
         if (cs === 'kunai') {
-          if (distToPlayer < 3.4 && this.backflipCooldown <= 0) {
+          if (distToPlayer < 3.6 && this.backflipCooldown <= 0) {
             this._startKunaiBackflip(player.position);
-          } else if (distToPlayer > 11.5) {
+          } else if (distToPlayer > 11.2) {
             this.position.x += Math.sin(this.facingYaw) * this.cfg.moveSpeed * dt;
             this.position.z += Math.cos(this.facingYaw) * this.cfg.moveSpeed * dt;
             moving = true;
@@ -1065,29 +1132,52 @@ export class RoamingEnemy {
               this._startAttack('ranged');
             }
           } else {
-            const strafeYaw =
-              this.facingYaw + Math.PI * 0.5 * (Math.sin(this.animTime * 1.6) >= 0 ? 1 : -1);
-            this.position.x += Math.sin(strafeYaw) * (this.cfg.moveSpeed * 0.55) * dt;
-            this.position.z += Math.cos(strafeYaw) * (this.cfg.moveSpeed * 0.55) * dt;
+            const strafeYaw = this.facingYaw + Math.PI * 0.5 * (this.strafeSign || 1);
+            this.position.x += Math.sin(strafeYaw) * (this.cfg.moveSpeed * 0.62) * dt;
+            this.position.z += Math.cos(strafeYaw) * (this.cfg.moveSpeed * 0.62) * dt;
             moving = true;
           }
         } else {
           const preferredRange =
-            cs === 'naginata' ? 2.85 : cs === 'brute' ? 2.75 : cs === 'ronin' ? 2.45 : 1.95;
-          if (distToPlayer > preferredRange) {
-            const flank = cs === 'wolf' ? Math.sin(this.animTime * 2.6) * 0.42 : 0;
-            const moveYaw = this.facingYaw + flank;
+            cs === 'naginata' ? 3.05 : cs === 'brute' ? 2.85 : cs === 'ronin' ? 2.55 : 2.15;
+          if (distToPlayer > preferredRange + 0.35) {
+            // Angular flanking approach so packs fan out around the player instead of single-file stacking
+            const flankAngle =
+              cs === 'wolf'
+                ? Math.sin(this.animTime * 2.4) * 0.52
+                : this.cfg.family === 'human'
+                  ? (this.strafeSign || 1) * 0.24
+                  : 0.12 * (this.strafeSign || 1);
+            const moveYaw = this.facingYaw + flankAngle;
             this.position.x += Math.sin(moveYaw) * this.cfg.moveSpeed * dt;
             this.position.z += Math.cos(moveYaw) * this.cfg.moveSpeed * dt;
             moving = true;
           } else if (this.aiCooldown <= 0) {
+            this.isGuarding = false;
             const r = Math.random();
             if (cs === 'brute' && r < 0.42) this._startAttack('red');
             else if (cs === 'ronin' && r < 0.35) this._startAttack('red');
             else if (cs === 'naginata' && r < 0.4) this._startAttack('blue');
             else if (cs === 'ashigaru' && r < 0.36) this._startAttack('blue');
-            else if (cs === 'wolf' && r < 0.28) this._startAttack('blue');
+            else if (cs === 'wolf' && r < 0.3) this._startAttack('blue');
             else this._startAttack('normal');
+          } else {
+            // Tactical spacing orbit while waiting on cooldown (humanoids may briefly guard!)
+            if (
+              this.cfg.family === 'human' &&
+              cs !== 'brute' &&
+              !this.isGuarding &&
+              player.attack &&
+              distToPlayer < 3.4
+            ) {
+              this.isGuarding = true;
+              this.guardTimer = 0.55;
+            }
+            const orbitYaw = this.facingYaw + Math.PI * 0.5 * (this.strafeSign || 1);
+            const orbitSpd = this.cfg.moveSpeed * (this.isGuarding ? 0.28 : 0.52);
+            this.position.x += Math.sin(orbitYaw) * orbitSpd * dt;
+            this.position.z += Math.cos(orbitYaw) * orbitSpd * dt;
+            moving = true;
           }
         }
       } else {
@@ -1119,6 +1209,23 @@ export class RoamingEnemy {
       const push = (minSep - sepDist) * 0.5;
       this.position.x += (sepDx / sepDist) * push;
       this.position.z += (sepDz / sepDist) * push;
+    }
+
+    // Pack separation so multiple chasing mobs surround instead of stacking!
+    if (packPeers && this.aiState === 'chase') {
+      for (let i = 0; i < packPeers.length; i++) {
+        const other = packPeers[i];
+        if (!other || other === this || other.isDead) continue;
+        const pdx = this.position.x - other.position.x;
+        const pdz = this.position.z - other.position.z;
+        const pDist = Math.hypot(pdx, pdz);
+        const wantGap = (this.radius + other.radius) * 1.45 + 0.5;
+        if (pDist > 0.001 && pDist < wantGap) {
+          const push = (wantGap - pDist) * 0.35;
+          this.position.x += (pdx / pDist) * push;
+          this.position.z += (pdz / pDist) * push;
+        }
+      }
     }
 
     resolveWorldCollision(this.position, this.radius);
@@ -1157,7 +1264,11 @@ export class RoamingEnemy {
       this.scarfTail.rotation.x = 0.28 + (moving ? 0.35 : 0) + Math.sin(this.animTime * 7) * 0.16;
     }
     if (this.weaponPivot) {
-      if (this.attack) {
+      if (this.isGuarding && !this.attack) {
+        this.weaponPivot.rotation.x = -0.92;
+        this.weaponPivot.rotation.y = 0.72;
+        this.weaponPivot.rotation.z = 0.55;
+      } else if (this.attack) {
         if (this.attack.phase === 'windup') {
           this.weaponPivot.rotation.x = this.attack.isShockwaveSlam ? -1.85 : -1.25;
           this.weaponPivot.rotation.y = this.attack.type === 'naginata_blue_thrust' ? 0.1 : -0.5;

@@ -1,4 +1,4 @@
-import { WEAPON_CATALOG, WEAPON_IDS } from '../progression/Inventory.js';
+import { WEAPON_CATALOG, WEAPON_IDS, getWeaponSvgIcon } from '../progression/Inventory.js';
 import { WORLD_LANDMARKS } from '../world/OpenWorld.js';
 
 export const DOJO_ARENAS = [
@@ -120,9 +120,9 @@ export class DojoLobbyUI {
         const w = WEAPON_CATALOG[wid];
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'dojo-chip';
+        btn.className = 'dojo-chip dojo-wpn-chip';
         btn.setAttribute('data-dojo-wpn', wid);
-        btn.innerHTML = `<span>${w.shortName}</span><small>${wid === 'barehanded' ? '[0]' : 'MURIM'}</small>`;
+        btn.innerHTML = `<span class="dojo-wpn-icon" style="color:#${w.trailColor.toString(16).padStart(6, '0')}">${getWeaponSvgIcon(wid)}</span><span>${w.shortName}</span><small>${w.scaling || 'STR'}</small>`;
         btn.addEventListener('click', () => {
           this.config.weaponId = wid;
           this._syncUI();
@@ -309,18 +309,10 @@ export class DojoLobbyUI {
     }
   }
 
-  updateStagingCamera(dt, camera, playerPos, opponentPos) {
-    if (!this.isOpen || !playerPos) return;
-    this.orbitAngle += dt * 0.14;
-    const cx = opponentPos ? (playerPos.x + opponentPos.x) * 0.5 : playerPos.x;
-    const cy = playerPos.y + 1.45;
-    const cz = opponentPos ? (playerPos.z + opponentPos.z) * 0.5 : playerPos.z;
-    const radius = 8.4;
-    camera.position.set(
-      cx + Math.sin(this.orbitAngle) * radius,
-      cy + 2.35,
-      cz + Math.cos(this.orbitAngle) * radius
-    );
-    camera.lookAt(cx - Math.cos(this.orbitAngle) * 1.4, cy, cz + Math.sin(this.orbitAngle) * 1.4);
+  updateStagingCamera(dt, lockOnCamera, playerPos, opponentPos) {
+    if (!this.isOpen || !playerPos || !lockOnCamera) return;
+    if (typeof lockOnCamera.setDojoShowcaseView === 'function') {
+      lockOnCamera.setDojoShowcaseView(dt, playerPos, opponentPos, false);
+    }
   }
 }

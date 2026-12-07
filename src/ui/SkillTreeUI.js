@@ -83,31 +83,27 @@ export class SkillTreeUI {
   }
 
   _getAttrPreview(attrId) {
-    const cls = this.player.classConfig || {
-      maxHp: 210,
-      maxPosture: 130,
-      moveSpeed: 6.4,
-      dodgeCooldown: 0.48,
-    };
+    const pm = this.progression.getComputedModifiers();
     const a = this.progression.state.attributes;
     if (attrId === 'vitality') {
-      const cur = Math.round(cls.maxHp + a.vitality * 25);
-      const next = Math.round(cls.maxHp + (a.vitality + 1) * 25);
-      return `HP ${cur} → ${next}`;
-    }
-    if (attrId === 'spirit') {
-      const cur = Math.round(cls.maxPosture + a.spirit * 20);
-      const next = Math.round(cls.maxPosture + (a.spirit + 1) * 20);
-      return `SHA-CHI ${cur} → ${next}`;
+      const baseHp = 220 + pm.bonusHp;
+      const healPct = Math.round((pm.gourdHealMult - 1) * 100);
+      return `+${pm.bonusHp} HP (${baseHp}) · +${pm.bonusPosture} SHA-CHI · +${healPct}% GOURD`;
     }
     if (attrId === 'might') {
-      const cur = Math.round((1 + a.might * 0.045) * 100);
-      const next = Math.round((1 + (a.might + 1) * 0.045) * 100);
-      return `ATK ${cur}% → ${next}%`;
+      const dmgPct = Math.round((pm.strAtkMult - 1) * 100);
+      const posPct = Math.round((pm.postureBreakMult - 1) * 100);
+      return `+${dmgPct}% HEAVY/STR DMG · +${posPct}% POSTURE BREAK`;
     }
-    const curCd = Math.max(0.2, cls.dodgeCooldown * Math.max(0.45, 1 - a.agility * 0.03));
-    const nextCd = Math.max(0.2, cls.dodgeCooldown * Math.max(0.45, 1 - (a.agility + 1) * 0.03));
-    return `DODGE CD ${curCd.toFixed(2)}s → ${nextCd.toFixed(2)}s`;
+    if (attrId === 'agility') {
+      const dmgPct = Math.round((pm.agiAtkMult - 1) * 100);
+      const spdPct = Math.round((pm.speedMult - 1) * 100);
+      const ifrPct = Math.round((pm.iframeMult - 1) * 100);
+      return `+${dmgPct}% KICK/BLADE/CRIT · +${spdPct}% SPD · +${ifrPct}% I-FRAMES`;
+    }
+    const spiPct = Math.round((pm.spiAtkMult - 1) * 100);
+    const regPct = Math.round((pm.postureRegenMult - 1) * 100);
+    return `+${spiPct}% QI/SKILL/EXEC DMG · +${regPct}% SHA-CHI REGEN`;
   }
 
   _findSkillMeta(skillId) {

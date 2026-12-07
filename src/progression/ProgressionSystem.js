@@ -4,22 +4,22 @@ export const ATTRIBUTE_META = {
   vitality: {
     id: 'vitality',
     name: 'VITALITY',
-    summary: '+25 Max HP · Faster shrine recovery',
-  },
-  spirit: {
-    id: 'spirit',
-    name: 'SPIRIT',
-    summary: '+20 Max Sha-Chi · Faster posture regen',
+    summary: '+18 Max HP · +8 Max Sha-Chi · +6% Gourd heal per point',
   },
   might: {
     id: 'might',
-    name: 'MIGHT',
-    summary: '+4.5% Weapon ATK · +3.5% Posture Break',
+    name: 'STRENGTH',
+    summary: '+4.5% Heavy / Greatsword / Odachi / Staff DMG · +4% Posture Break',
   },
   agility: {
     id: 'agility',
     name: 'AGILITY',
-    summary: '-3% Dodge CD · +Speed · +Parry/Dodge grace',
+    summary: '+4.5% Kick / Barehanded / Blade / Fan / Crit DMG · +1.8% Speed · +2% Dodge i-frames',
+  },
+  spirit: {
+    id: 'spirit',
+    name: 'SPIRIT',
+    summary: '+5.5% Qi Palm / Skill / Execution DMG · +6% Sha-Chi Regen',
   },
 };
 
@@ -292,14 +292,21 @@ export class ProgressionSystem {
   getComputedModifiers() {
     const a = this.state.attributes;
     return {
-      bonusHp: a.vitality * 25,
-      bonusPosture: a.spirit * 20,
-      bonusPostureRegen: a.spirit * 1.5,
-      atkMult: 1 + a.might * 0.045,
-      postureBreakMult: 1 + a.might * 0.035,
-      dodgeCdMult: Math.max(0.45, 1 - a.agility * 0.03),
+      bonusHp: a.vitality * 18,
+      bonusPosture: a.vitality * 8,
+      gourdHealMult: 1 + a.vitality * 0.06,
+      strAtkMult: 1 + a.might * 0.045,
+      atkMult: 1 + a.might * 0.025,
+      postureBreakMult: 1 + a.might * 0.04,
+      agiAtkMult: 1 + a.agility * 0.045,
       speedMult: 1 + a.agility * 0.018,
+      attackSpeedMult: 1 + a.agility * 0.018,
+      iframeMult: 1 + a.agility * 0.02,
+      dodgeCdMult: Math.max(0.45, 1 - a.agility * 0.03),
       agilityGraceSec: a.agility * 0.004,
+      spiAtkMult: 1 + a.spirit * 0.055,
+      postureRegenMult: 1 + a.spirit * 0.06,
+      bonusPostureRegen: a.spirit * 1.1,
       reflexBonusSec: this.hasSkill('ghost_reflex') ? 0.035 : 0,
     };
   }

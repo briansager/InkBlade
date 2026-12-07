@@ -1,4 +1,4 @@
-import { WEAPON_CATALOG } from '../progression/Inventory.js';
+import { WEAPON_CATALOG, getWeaponSvgIcon } from '../progression/Inventory.js';
 import { PILL_CATALOG } from '../progression/PillCatalog.js';
 import { MOUNT_CATALOG } from '../world/MountSystem.js';
 
@@ -12,6 +12,9 @@ export function formatDuelTime(seconds) {
 export class HUD {
   constructor() {
     this.bossHud = document.getElementById('boss-hud');
+    this.nowPlayingHud = document.getElementById('now-playing-hud');
+    this.npCategoryEl = document.getElementById('np-category');
+    this.npTitleEl = document.getElementById('np-title');
     this.bossNameEl = document.getElementById('boss-name-label');
     this.bossSealEl = document.getElementById('boss-seal-stamp');
     this.bossHpFill = document.getElementById('boss-hp-fill');
@@ -51,6 +54,7 @@ export class HUD {
     this.mountValEl = document.getElementById('mob-mount-val');
 
     this.weaponBadge = document.getElementById('weapon-badge');
+    this.weaponIconEl = document.getElementById('weapon-icon');
     this.weaponName = document.getElementById('weapon-name');
     this.weaponTierEl = document.getElementById('weapon-tier-stamp');
 
@@ -80,6 +84,7 @@ export class HUD {
   setVisible(visible) {
     const hudEls = [
       this.bossHud,
+      this.nowPlayingHud,
       this.playerHud,
       this.gourdHudEl,
       this.pillHudEl,
@@ -243,6 +248,18 @@ export class HUD {
     }
   }
 
+  updateNowPlaying(info) {
+    if (!info || !this.nowPlayingHud) return;
+    const cat = String(info.category || 'SCENIC').toUpperCase();
+    if (this.npCategoryEl) {
+      this.npCategoryEl.textContent = cat;
+      this.npCategoryEl.className = `np-category ${cat.toLowerCase()}`;
+    }
+    if (this.npTitleEl) {
+      this.npTitleEl.textContent = info.title || 'Ink & Bamboo Sanctuary';
+    }
+  }
+
   updateGourd(inventory) {
     if (!inventory) return;
     const cur = inventory.state.gourdCharges;
@@ -308,6 +325,10 @@ export class HUD {
 
   updateWeapon(weaponType, upgradeLevel = 0) {
     const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
+    if (this.weaponIconEl) {
+      this.weaponIconEl.innerHTML = getWeaponSvgIcon(weaponType);
+      this.weaponIconEl.style.color = `#${def.trailColor.toString(16).padStart(6, '0')}`;
+    }
     this.weaponName.textContent = def.shortName;
     if (this.weaponTierEl) {
       this.weaponTierEl.textContent = weaponType === 'barehanded'

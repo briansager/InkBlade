@@ -3,6 +3,7 @@ import {
   WEAPON_IDS,
   MAX_UPGRADE_LEVEL,
   MAX_GOURD_CHARGES,
+  getWeaponSvgIcon,
 } from '../progression/Inventory.js';
 import {
   ARMOR_SLOTS,
@@ -199,16 +200,23 @@ export class BlacksmithUI {
 
       card.innerHTML = `
         <div class="armory-item-head">
-          <div>
-            <span class="armory-wname">${w.name}${unlocked && lvl > 0 ? ` <span class="armory-plus">+${lvl}</span>` : ''}</span>
-            <span class="armory-tier">${unlocked ? tierNote : w.source}</span>
+          <div class="armory-whead-wrap">
+            <span class="armory-wpn-icon" style="color:#${w.trailColor.toString(16).padStart(6, '0')}">${getWeaponSvgIcon(id)}</span>
+            <div>
+              <span class="armory-wname">${w.name}${unlocked && lvl > 0 ? ` <span class="armory-plus">+${lvl}</span>` : ''}</span>
+              <span class="armory-tier">${unlocked ? tierNote : w.source}</span>
+            </div>
           </div>
           ${badgeText ? `<span class="armory-slot-pill ${unlocked ? '' : 'locked-pill'}">${badgeText}</span>` : ''}
         </div>
         <div class="armory-desc">${w.desc}</div>
         <div class="armory-stats">
-          <span>ATK: <b>${curAtk}</b>${cost && unlocked ? ` → <b class="stat-up">${nextAtk}</b>` : ''}</span>
-          <span>SHA-CHI: <b>${curPos}</b>${cost && unlocked ? ` → <b class="stat-up">${nextPos}</b>` : ''}</span>
+          <span>ATK <b>${curAtk}</b>${cost && unlocked ? ` → <b class="stat-up">${nextAtk}</b>` : ''}</span>
+          <span>SPD <b>${(w.spdRating || 1.0).toFixed(2)}×</b></span>
+          <span>POSTURE <b>${curPos}</b>${cost && unlocked ? ` → <b class="stat-up">${nextPos}</b>` : ''}</span>
+          <span>RANGE <b>${(w.rangeMeters || 3.0).toFixed(1)}m</b></span>
+          <span>CRIT <b>${Math.round((w.critChance || 0.12) * 100)}%</b></span>
+          <span>SCALE <b>${w.scaling || 'STR'}</b></span>
         </div>
       `;
 

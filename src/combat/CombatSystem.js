@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BossAI } from './BossAI.js';
 import { resolveWorldCollision } from '../world/OpenWorld.js';
+import { WEAPON_CATALOG } from '../progression/Inventory.js';
 
 const DEFLECT_WINDOW = 0.21;
 const GHOSTSTEP_WINDOW = 0.26;
@@ -2639,8 +2640,9 @@ export class CombatSystem {
 
     p.isGuarding = false;
     p.healTimer = 0.55;
-    const vit = this.progression ? this.progression.state.attributes.vitality : 0;
-    const healRatio = Math.min(0.55, 0.38 + vit * 0.012);
+    const pm = this.progression ? this.progression.getComputedModifiers() : null;
+    const gourdMult = pm && pm.gourdHealMult ? pm.gourdHealMult : 1.0;
+    const healRatio = Math.min(0.72, 0.38 * gourdMult);
     const healAmount = Math.round(p.maxHp * healRatio);
     p.hp = Math.min(p.maxHp, p.hp + healAmount);
 
@@ -2677,7 +2679,8 @@ export class CombatSystem {
     const dot = dist > 0.01 ? (fwdX * diff.x + fwdZ * diff.z) / dist : 1;
     if (dot < 0.55) return;
 
-    const mightAtk = this.progression ? this.progression.getComputedModifiers().atkMult : 1;
+    const pm = this.progression ? this.progression.getComputedModifiers() : null;
+    const spiMult = pm ? pm.spiAtkMult || 1 : 1;
     let waveMult = 1.0;
     if (attacker.role === 'player' && this._hasTalisman('azureDragonScale')) {
       waveMult *= 1.2;
@@ -2685,7 +2688,7 @@ export class CombatSystem {
     if (attacker.role === 'player' && colorHex === 0xf2c95c && this._hasTalisman('heavenlyDemonSeal')) {
       waveMult *= 1.25;
     }
-    const dmg = Math.round(bonusDmg * mightAtk * waveMult);
+    const dmg = Math.round(bonusDmg * spiMult * waveMult);
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.posture = Math.max(0, defender.posture - bonusPosture);
     defender.hitFlashTimer = 0.12;
@@ -2718,6 +2721,11 @@ export class CombatSystem {
       }
       if (attacker.pillBuffs && attacker.pillBuffs.xuesha > 0) {
         speedMult *= 1.15;
+      }
+      // M19: Functional Agility attack-speed scaling (+1.8% per point) & weapon speed feel
+      if (this.progression) {
+        const pm = this.progression.getComputedModifiers();
+        speedMult *= pm.attackSpeedMult || 1.0;
       }
     }
     atk.timer += dt * speedMult;
@@ -3041,20 +3049,44 @@ export class CombatSystem {
       attacker.role === 'player' && this.inventory
         ? this.inventory.getPostureMultiplier(attacker.weaponType)
         : 1.0;
-    const mightAtkMult =
+    const pmAtk =
       attacker.role === 'player' && this.progression
-        ? this.progression.getComputedModifiers().atkMult
-        : 1.0;
-    const mightPosMult =
-      attacker.role === 'player' && this.progression
-        ? this.progression.getComputedModifiers().postureBreakMult
-        : 1.0;
+        ? this.progression.getComputedModifiers()
+        : null;
+    const isHeavyStrWeapon = ['greatsword', 'odachi', 'ironStaff', 'lotusSpear'].includes(
+      attacker.weaponType
+    );
+    const isAgiWeapon =
+      atk.isKick ||
+      ['barehanded', 'twinBlades', 'ironFan', 'shadowSickles', 'steelUmbrella'].includes(
+        attacker.weaponType
+      );
+    let mightAtkMult = 1.0;
+    if (pmAtk) {
+      if (atk.isExecution || atk.qiPalmWave) {
+        mightAtkMult = pmAtk.spiAtkMult || 1.0;
+      } else if (atk.isHeavy || isHeavyStrWeapon) {
+        mightAtkMult = pmAtk.strAtkMult || 1.0;
+      } else if (isAgiWeapon) {
+        mightAtkMult = pmAtk.agiAtkMult || 1.0;
+      } else {
+        mightAtkMult = pmAtk.atkMult || 1.0;
+      }
+    }
+    const mightPosMult = pmAtk ? pmAtk.postureBreakMult || 1.0 : 1.0;
 
     let skillDmgMult = 1.0;
     let skillPosMult = 1.0;
     let isPhantomCrit = false;
 
     if (attacker.role === 'player') {
+      // M19: Natural weapon Crit chance (scaled by weapon profile + Agility!)
+      const wDef = WEAPON_CATALOG[attacker.weaponType];
+      const critChance = (wDef ? wDef.critChance || 0.1 : 0.1) + (pmAtk ? (pmAtk.agilityGraceSec || 0) * 1.5 : 0);
+      if (!atk.isExecution && attacker.phantomCritTimer <= 0 && Math.random() < critChance) {
+        isPhantomCrit = true;
+        skillDmgMult *= 1.38 * (pmAtk ? 1 + ((pmAtk.agiAtkMult || 1) - 1) * 0.5 : 1);
+      }
       if (!atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')) {
         skillDmgMult *= 1.12;
       }
@@ -3385,22 +3417,33 @@ export class CombatSystem {
               dealtDmg,
               posDmg,
               hitDir,
-              pAtk.isHeavy ? 6.5 : 4.2
+              pAtk.isHeavy ? 6.5 : 4.2,
+              { isHeavy: Boolean(pAtk.isHeavy), isKick: Boolean(pAtk.isKick) }
             );
-            if (this.onDamageNumber) {
-              const dmgStyle = pAtk.isHeavy || pAtk.name === 'switchStrike' ? 'heavy' : 'normal';
-              this.onDamageNumber(
-                dealtDmg,
-                e.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
-                dmgStyle
+            if (e.lastHitWasBlocked) {
+              this.impactVfx.spawnSparks(
+                e.position.clone().add(new THREE.Vector3(0, 1.15, 0)),
+                hitDir.clone().negate(),
+                false
               );
+              this.audio.playBlock();
+              this._emitCallout('BLOCKED · USE HEAVY OR KICK', 'neutral');
+            } else {
+              if (this.onDamageNumber) {
+                const dmgStyle = pAtk.isHeavy || pAtk.name === 'switchStrike' ? 'heavy' : 'normal';
+                this.onDamageNumber(
+                  dealtDmg,
+                  e.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+                  dmgStyle
+                );
+              }
+              this.impactVfx.spawnInkHit(
+                e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
+                hitDir,
+                pAtk.isHeavy
+              );
+              this.audio.playSlashHit(pAtk.isHeavy, p.weaponType);
             }
-            this.impactVfx.spawnInkHit(
-              e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
-              hitDir,
-              pAtk.isHeavy
-            );
-            this.audio.playSlashHit(pAtk.isHeavy, p.weaponType);
             this.triggerHitstop(pAtk.isHeavy || pAtk.name === 'switchStrike' ? 0.065 : 0.03);
             this.camera.addTrauma(pAtk.trauma * 0.65);
             this.camera.addDirectionalRecoil(hitDir, pAtk.isHeavy ? 0.22 : 0.12);

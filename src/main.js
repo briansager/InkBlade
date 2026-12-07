@@ -266,8 +266,14 @@ const flowMedia = new FlowMediaManager({
     if (pauseMenu) {
       pauseMenu.updateNowPlaying(info);
     }
+    hud.updateNowPlaying(info);
   },
 });
+flowMedia.onCatalogUpdated = (groups) => {
+  if (pauseMenu) {
+    pauseMenu.populateTrackOptions(groups);
+  }
+};
 flowMedia.init().catch(() => {});
 
 let saveHydrated = false;
@@ -896,13 +902,13 @@ function stageDojoPreview(cfg) {
   player.applyProgression(progression, false);
   player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
   player.applyTalismanModifiers(inventory);
-  const px = arena.x;
-  const pz = arena.z + 6.5;
+  const px = arena.x - 0.6;
+  const pz = arena.z + 3.6;
   player.position.set(px, getTerrainHeight(px, pz), pz);
-  player.facingYaw = Math.PI;
+  player.facingYaw = Math.PI - 0.16;
 
-  const ox = arena.x;
-  const oz = arena.z - 5.5;
+  const ox = arena.x + 0.6;
+  const oz = arena.z - 3.6;
   const oy = getTerrainHeight(ox, oz);
 
   if (dojoOpponentKind === 'boss') {
@@ -941,6 +947,15 @@ function stageDojoPreview(cfg) {
   bossOffhandTrail.clear();
   playerTrail.clear();
   playerOffhandTrail.clear();
+
+  // Immediately lock the Dojo Boss-Showcase Camera onto BOTH player & selected opponent!
+  const showcaseOppPos =
+    dojoOpponentKind === 'boss' && activeBoss && activeBoss.root.visible
+      ? activeBoss.position
+      : dojoRoamingEnemy
+        ? dojoRoamingEnemy.position
+        : player.position;
+  lockOnCamera.setDojoShowcaseView(FIXED_DT, player.position, showcaseOppPos, true);
 }
 
 let dojoLobby = null;
@@ -1976,7 +1991,7 @@ function fixedUpdate(dt) {
       oppPos = dojoRoamingEnemy.position;
     }
     world.update(elapsedTime, dt, player.position);
-    dojoLobby.updateStagingCamera(dt, lockOnCamera.camera, player.position, oppPos);
+    dojoLobby.updateStagingCamera(dt, lockOnCamera, player.position, oppPos);
     return;
   }
 
@@ -2427,7 +2442,7 @@ function fixedUpdate(dt) {
       for (let i = 0; i < roamingEnemies.length; i++) {
         const e = roamingEnemies[i];
         if (!e.isDead) {
-          e.update(simDt, player, e === lockedRoamingEnemy);
+          e.update(simDt, player, e === lockedRoamingEnemy, roamingEnemies);
         }
       }
       combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled, simDt);

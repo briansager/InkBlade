@@ -203,6 +203,55 @@ export class LockOnCamera {
     this.camera.lookAt(this._currentLookAt);
   }
 
+  /**
+   * M19: Dedicated Sparring Dojo Face-Off Showcase Framing.
+   * Keeps BOTH the player warrior AND the selected boss/opponent clearly visible side-by-side
+   * in the unobstructed right-center viewport without ever panning away from the boss!
+   */
+  setDojoShowcaseView(dt, playerPos, opponentPos, instant = false) {
+    if (!playerPos) return;
+    const opp = opponentPos || playerPos;
+    const midX = (playerPos.x + opp.x) * 0.5;
+    const midY = Math.max(playerPos.y, opp.y) + 1.45;
+    const midZ = (playerPos.z + opp.z) * 0.5;
+
+    const toOppX = opp.x - playerPos.x;
+    const toOppZ = opp.z - playerPos.z;
+    const sep = Math.max(3.5, Math.hypot(toOppX, toOppZ));
+    const dirX = sep > 0.01 ? toOppX / sep : 0;
+    const dirZ = sep > 0.01 ? toOppZ / sep : -1;
+    // Perpendicular flank vector facing cleanly from the right side of the duel axis
+    const flankX = -dirZ;
+    const flankZ = dirX;
+
+    this.creatorAngle += dt * 0.45;
+    const gentleSway = Math.sin(this.creatorAngle) * 0.55;
+    const dist = THREE.MathUtils.clamp(sep * 0.92 + 4.2, 7.6, 11.4);
+
+    // Offset look target slightly toward the left so both fighters appear clearly right of the Dojo card!
+    const desiredPos = new THREE.Vector3(
+      midX + flankX * dist + dirX * (gentleSway - 0.85),
+      midY + 1.55 + Math.sin(this.creatorAngle * 0.7) * 0.12,
+      midZ + flankZ * dist + dirZ * (gentleSway - 0.85)
+    );
+    const desiredLook = new THREE.Vector3(
+      midX - dirX * 1.15,
+      midY + 0.15,
+      midZ - dirZ * 1.15
+    );
+
+    if (instant) {
+      this._currentPos.copy(desiredPos);
+      this._currentLookAt.copy(desiredLook);
+    } else {
+      const k = 1 - Math.exp(-7.5 * dt);
+      this._currentPos.lerp(desiredPos, k);
+      this._currentLookAt.lerp(desiredLook, k);
+    }
+    this.camera.position.copy(this._currentPos);
+    this.camera.lookAt(this._currentLookAt);
+  }
+
   update(dt, playerPos, bossPos = null, { isSprintingForward = false } = {}) {
     this._orbitIdleTimer += dt;
 

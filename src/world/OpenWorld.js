@@ -32,9 +32,9 @@ export const WORLD_LANDMARKS = {
   lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 56, z: 138, radius: 26 },
   dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -94, z: -192, radius: 27 },
   demonAltar: { name: 'Obsidian Demon Altar', x: -188, z: -168, radius: 27 },
-  // M18: Two Living Murim Safe-Zone Villages
-  blossomTown: { name: 'Blossom-Creek Market Town', x: 46, z: 78, radius: 24, safeRadius: 30 },
-  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -78, z: -54, radius: 24, safeRadius: 30 },
+  // M18/M19: Two Living Murim Safe-Zone Villages (32 Architectural Buildings Total!)
+  blossomTown: { name: 'Blossom-Creek Market Town', x: 46, z: 78, radius: 34, safeRadius: 38 },
+  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -78, z: -54, radius: 34, safeRadius: 38 },
 };
 
 export const VILLAGES = [
@@ -45,8 +45,8 @@ export const VILLAGES = [
     seal: '花渓',
     x: 46,
     z: 78,
-    radius: 24,
-    safeRadius: 30,
+    radius: 34,
+    safeRadius: 38,
     elevation: 0.45,
     fastTravelPos: { x: 46, z: 62 },
   },
@@ -57,8 +57,8 @@ export const VILLAGES = [
     seal: '雲霧',
     x: -78,
     z: -54,
-    radius: 24,
-    safeRadius: 30,
+    radius: 34,
+    safeRadius: 38,
     elevation: 4.1,
     fastTravelPos: { x: -78, z: -38 },
   },
@@ -372,8 +372,8 @@ export function getGroundOnlyHeight(x, z) {
     smoothstep(28, 44, dLotus) *
     smoothstep(29, 45, dDragon) *
     smoothstep(29, 45, dDemon) *
-    smoothstep(25, 38, dBlossom) *
-    smoothstep(25, 38, dCloudMist);
+    smoothstep(35, 46, dBlossom) *
+    smoothstep(35, 46, dCloudMist);
 
   // Rolling terraced hills & rugged valley undulation
   let h =
@@ -444,12 +444,12 @@ export function getGroundOnlyHeight(x, z) {
   if (dDemon < 45) {
     h = THREE.MathUtils.lerp(7.8, h, smoothstep(29.0, 45.0, dDemon));
   }
-  // M18: Smooth flat village plateaus for Blossom-Creek Market Town & Cloud-Mist Ridge Outpost
-  if (dBlossom < 39) {
-    h = THREE.MathUtils.lerp(0.45, h, smoothstep(25.0, 39.0, dBlossom));
+  // M18/M19: Smooth flat village plateaus (radius 35m flat for 32 architectural buildings!)
+  if (dBlossom < 46) {
+    h = THREE.MathUtils.lerp(0.45, h, smoothstep(35.0, 46.0, dBlossom));
   }
-  if (dCloudMist < 39) {
-    h = THREE.MathUtils.lerp(4.1, h, smoothstep(25.0, 39.0, dCloudMist));
+  if (dCloudMist < 46) {
+    h = THREE.MathUtils.lerp(4.1, h, smoothstep(35.0, 46.0, dCloudMist));
   }
 
   // Perimeter Shan Shui rising mountain cliffs near 640x640 world edges
@@ -1784,9 +1784,9 @@ export class OpenWorld {
       const cy = getGroundOnlyHeight(cx, cz);
       const grp = new THREE.Group();
 
-      // Flagstone plaza floor
+      // Flagstone plaza floor (expanded to 33.5m for 17 architectural town buildings!)
       const plaza = new THREE.Mesh(
-        new THREE.CircleGeometry(23.5, 40),
+        new THREE.CircleGeometry(33.5, 48),
         new THREE.MeshStandardMaterial({ color: 0xc9beaa, roughness: 0.88 })
       );
       plaza.rotation.x = -Math.PI * 0.5;
@@ -1855,8 +1855,36 @@ export class OpenWorld {
       addMarketStall(grp, cx + 12.5, cz + 1.5, cy, 0x26629c, -Math.PI * 0.48);
       addMarketStall(grp, cx - 1.5, cz + 13.5, cy, 0xd4962c, Math.PI - 0.08);
 
+      // M19: 13 Additional Distinct Town Buildings (Total = 17 Buildings in Blossom-Creek Market Town!)
+      // 5. Village Elder's Two-Story Council Hall (South Center)
+      addBuilding(grp, cx, cz + 22, cy, 7.8, 5.6, 3.6, roofCrimsonMat, Math.PI, true);
+      // 6. Silk & Brocade Emporium (East)
+      addBuilding(grp, cx + 22, cz + 1, cy, 6.2, 4.8, 3.2, roofJadeMat, -Math.PI * 0.5, false);
+      // 7. Calligraphy & Scroll Studio (NE Outer)
+      addBuilding(grp, cx + 20, cz - 14, cy, 5.8, 4.6, 3.0, roofSlateMat, -0.75, false);
+      // 8. Steamed Bun Bakery Cottage (SSW)
+      addBuilding(grp, cx - 10, cz + 22, cy, 5.4, 4.4, 2.8, woodMat, Math.PI - 0.2, false);
+      // 9. Fisherman's Boathouse Cottage (West)
+      addBuilding(grp, cx - 22, cz + 1, cy, 6.0, 4.6, 2.9, roofSlateMat, Math.PI * 0.5, false);
+      // 10. Lantern-Maker's Workshop (SW Outer)
+      addBuilding(grp, cx - 19, cz + 18, cy, 5.6, 4.4, 2.9, roofCrimsonMat, 2.25, false);
+      // 11. Martial Disciple Training Hall (SSE)
+      addBuilding(grp, cx + 11, cz + 22, cy, 6.6, 4.8, 3.3, roofSlateMat, Math.PI + 0.22, false);
+      // 12. Herbalist Drying House (SE Outer)
+      addBuilding(grp, cx + 21, cz + 16, cy, 5.6, 4.4, 2.9, roofJadeMat, -2.3, false);
+      // 13. North-West Gatehouse Watchtower (2-Story)
+      addBuilding(grp, cx - 10, cz - 23, cy, 4.2, 4.2, 3.6, roofSlateMat, 0.1, true);
+      // 14. North-East Gatehouse Watchtower (2-Story)
+      addBuilding(grp, cx + 8, cz - 23, cy, 4.2, 4.2, 3.6, roofSlateMat, -0.1, true);
+      // 15. Riverbank Tea Gazebo Cottage (NW Outer)
+      addBuilding(grp, cx - 21, cz - 14, cy, 5.2, 4.8, 3.0, roofCrimsonMat, 0.85, false);
+      // 16. Merchant Guild Warehouse (ENE)
+      addBuilding(grp, cx + 25, cz - 7, cy, 6.4, 4.6, 3.2, woodMat, -1.25, false);
+      // 17. Town Guard Barracks (WSW)
+      addBuilding(grp, cx - 24, cz + 10, cy, 6.2, 4.6, 3.2, roofSlateMat, 1.85, false);
+
       // North-West Entry Arch facing Wayfarer Sanctuary
-      addVillageGate(grp, cx - 2, cz - 21.5, cy, 0.08, roofCrimsonMat);
+      addVillageGate(grp, cx - 1, cz - 24.5, cy, 0.04, roofCrimsonMat);
 
       // Warm village amber point light
       const townLight = new THREE.PointLight(0xffbe6b, 2.4, 48, 1.6);
@@ -1877,9 +1905,9 @@ export class OpenWorld {
       const cy = getGroundOnlyHeight(cx, cz);
       const grp = new THREE.Group();
 
-      // Cobblestone highland courtyard
+      // Cobblestone highland courtyard (expanded to 33.5m for 15 architectural outpost buildings!)
       const plaza = new THREE.Mesh(
-        new THREE.CircleGeometry(23.5, 40),
+        new THREE.CircleGeometry(33.5, 48),
         new THREE.MeshStandardMaterial({ color: 0xb4afa2, roughness: 0.88 })
       );
       plaza.rotation.x = -Math.PI * 0.5;
@@ -1888,21 +1916,21 @@ export class OpenWorld {
       plaza.userData.skipInkOutline = true;
       grp.add(plaza);
 
-      // Perimeter stone parapet walls (leaving 3 wide gateways at East, South, North)
-      const wallSegments = 12;
+      // Perimeter stone parapet walls expanded cleanly around 32.5m perimeter (leaving 3 wide gateways)
+      const wallSegments = 16;
       for (let i = 0; i < wallSegments; i++) {
-        if (i === 0 || i === 3 || i === 9) continue; // Open East/South/North gates!
+        if (i === 0 || i === 4 || i === 12) continue; // Open East/South/North gates!
         const ang = (i / wallSegments) * Math.PI * 2;
-        const wx = cx + Math.cos(ang) * 22.8;
-        const wz = cz + Math.sin(ang) * 22.8;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.35, 8.6), stoneMat);
+        const wx = cx + Math.cos(ang) * 32.6;
+        const wz = cz + Math.sin(ang) * 32.6;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.35, 9.6), stoneMat);
         seg.position.set(wx, cy + 1.15, wz);
         seg.rotation.y = -ang;
         seg.castShadow = true;
         seg.receiveShadow = true;
         grp.add(seg);
-        const hw = (Math.abs(Math.cos(ang)) * 1.15 + Math.abs(Math.sin(ang)) * 8.6) * 0.5;
-        const hd = (Math.abs(Math.sin(ang)) * 1.15 + Math.abs(Math.cos(ang)) * 8.6) * 0.5;
+        const hw = (Math.abs(Math.cos(ang)) * 1.15 + Math.abs(Math.sin(ang)) * 9.6) * 0.5;
+        const hd = (Math.abs(Math.sin(ang)) * 1.15 + Math.abs(Math.cos(ang)) * 9.6) * 0.5;
         this._registerBoxCollider(wx, wz, hw, hd, 2.5, { baseY: cy, tag: 'outpostWall' });
       }
 
@@ -1944,8 +1972,34 @@ export class OpenWorld {
       addMarketStall(grp, cx + 1.5, cz - 13.5, cy, 0x3b4860, 0.08);
       addMarketStall(grp, cx - 0.5, cz + 13.5, cy, 0x8f2c2e, Math.PI);
 
+      // M19: 12 Additional Distinct Outpost Buildings (Total = 15 Buildings in Cloud-Mist Ridge Outpost -> 32 Combined!)
+      // 4. Highland Smithy Forge Hall (North-Center)
+      addBuilding(grp, cx + 1, cz - 21, cy, 6.4, 4.8, 3.2, roofSlateMat, 0.06, false);
+      // 5. Mountain Elder's Two-Story Retreat Hall (NNW)
+      addBuilding(grp, cx - 10, cz - 22, cy, 7.0, 5.2, 3.5, roofCrimsonMat, 0.28, true);
+      // 6. Orthodox Envoy Lodge (East)
+      addBuilding(grp, cx + 21, cz - 1, cy, 6.2, 4.8, 3.2, roofJadeMat, -Math.PI * 0.5, false);
+      // 7. Martial Practice Dojo Pavilion (NE Outer)
+      addBuilding(grp, cx + 21, cz - 14, cy, 6.6, 5.0, 3.4, roofCrimsonMat, -0.78, false);
+      // 8. Quartermaster Supply House (SSW)
+      addBuilding(grp, cx - 11, cz + 21, cy, 6.0, 4.6, 3.0, woodMat, Math.PI - 0.25, false);
+      // 9. Alpine Forager's Hut (SSE)
+      addBuilding(grp, cx + 13, cz + 20, cy, 5.4, 4.4, 2.8, woodMat, Math.PI + 0.3, false);
+      // 10. Herb Mortar Apothecary Annex (ESE)
+      addBuilding(grp, cx + 22, cz + 12, cy, 5.6, 4.6, 3.0, roofJadeMat, -2.2, false);
+      // 11. Pathfinder Courier Lodge (West)
+      addBuilding(grp, cx - 22, cz + 1, cy, 6.0, 4.6, 3.0, roofSlateMat, Math.PI * 0.5, false);
+      // 12. Chan Pilgrim Meditation Hall (NNE)
+      addBuilding(grp, cx + 12, cz - 22, cy, 6.0, 4.8, 3.3, roofJadeMat, -0.3, false);
+      // 13. South Gatehouse Watchtower West (2-Story)
+      addBuilding(grp, cx - 8, cz + 27, cy, 4.2, 4.2, 3.6, roofSlateMat, Math.PI, true);
+      // 14. South Gatehouse Watchtower East (2-Story)
+      addBuilding(grp, cx + 8, cz + 27, cy, 4.2, 4.2, 3.6, roofSlateMat, Math.PI, true);
+      // 15. Highland Garrison Barracks (WNW)
+      addBuilding(grp, cx - 23, cz - 12, cy, 6.6, 4.8, 3.2, roofSlateMat, 1.1, false);
+
       // South Entry Gate facing Central Road
-      addVillageGate(grp, cx, cz + 21.8, cy, 0, darkWoodMat);
+      addVillageGate(grp, cx, cz + 29.5, cy, 0, darkWoodMat);
 
       const outpostLight = new THREE.PointLight(0xffcb78, 2.3, 48, 1.6);
       outpostLight.position.set(cx, cy + 6.8, cz);
@@ -2002,8 +2056,8 @@ export class OpenWorld {
       if (Math.hypot(x - 56, z - 138) < 32.5) return false;  // Phantom Courtesan Arena
       if (Math.hypot(x + 94, z + 192) < 34.0) return false;  // Jade Dragon Arena
       if (Math.hypot(x + 188, z + 168) < 34.0) return false; // Heavenly Demon Arena
-      if (Math.hypot(x - 46, z - 78) < 28.5) return false;   // Blossom-Creek Market Town
-      if (Math.hypot(x + 78, z + 54) < 28.5) return false;   // Cloud-Mist Ridge Outpost
+      if (Math.hypot(x - 46, z - 78) < 38.5) return false;   // Blossom-Creek Market Town (17 buildings)
+      if (Math.hypot(x + 78, z + 54) < 38.5) return false;   // Cloud-Mist Ridge Outpost (15 buildings)
       // Keep roads clear
       if (Math.abs(x) < 5.5 && z > -165 && z < 48) return false;
       if (Math.abs(z - 28) < 5.0 && x > 0 && x < 155) return false;

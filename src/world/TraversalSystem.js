@@ -48,6 +48,7 @@ export class TraversalSystem {
     this.climbDustTimer = 0;
     this.climbCooldown = 0;
     this.climbCollider = null;
+    this.activeClimbTarget = null; // { kind, x, z, radius, halfW, halfD, baseY, topY, height }
 
     // Ledge-Mantle Vault state
     this.mantleTimer = 0;
@@ -163,6 +164,7 @@ export class TraversalSystem {
     this.prevMode = 'grounded';
     this.climbCooldown = 0;
     this.climbCollider = null;
+    this.activeClimbTarget = null;
     this.mantleTimer = 0;
     this.swimFast = false;
     this._needsNeutralRestore = Boolean(player);
@@ -209,11 +211,29 @@ export class TraversalSystem {
     const py = player.position.y + (player.airHeight || 0);
 
     // 1. Check solid climbable rock/cliff colliders right in front of the player
+    // Strictly ignore low decorative props (< 1.35m height, lanterns, fences, posts, trees, hay)
+    const NON_CLIMB_TAGS = new Set([
+      'lantern',
+      'fence',
+      'post',
+      'hay',
+      'dummy',
+      'anvil',
+      'tree',
+      'bamboo',
+      'villageWell',
+      'shrineApothecary',
+      'chest',
+    ]);
     const nearby = queryNearbyColliders(px + fx * 0.7, pz + fz * 0.7, 2.4);
     for (let i = 0; i < nearby.length; i++) {
       const c = nearby[i];
-      if (!c.climbable) continue;
-      if (c.topY !== undefined && py > c.topY - 0.55) continue;
+      if (!c.climbable || NON_CLIMB_TAGS.has(c.tag)) continue;
+      const baseY = c.minY !== undefined ? c.minY : getGroundOnlyHeight(c.x, c.z);
+      const topY = c.topY !== undefined ? c.topY : c.maxY !== undefined ? c.maxY : baseY;
+      const height = topY - baseY;
+      if (height < 1.35) continue; // Step over / slide past low props
+      if (py > topY - 0.55) continue;
       if (c.type === 'cylinder') {
         const dx = px - c.x;
         const dz = pz - c.z;
@@ -229,9 +249,46 @@ export class TraversalSystem {
               collider: c,
               nx,
               nz,
+              x: c.x,
+              z: c.z,
+              radius: c.radius,
+              halfW: c.radius,
+              halfD: c.radius,
+              baseY,
+              topY,
+              height,
               anchorX: c.x + nx * (c.radius + (player.radius || 0.5) + 0.14),
               anchorZ: c.z + nz * (c.radius + (player.radius || 0.5) + 0.14),
-              topY: c.topY || py + 3.2,
+            };
+          }
+        }
+      } else if (c.type === 'box') {
+        const dx = px - c.x;
+        const dz = pz - c.z;
+        const reachX = c.halfW + (player.radius || 0.5) + (explicitClimb ? 0.9 : 0.42);
+        const reachZ = c.halfD + (player.radius || 0.5) + (explicitClimb ? 0.9 : 0.42);
+        if (Math.abs(dx) <= reachX && Math.abs(dz) <= reachZ) {
+          const penX = reachX - Math.abs(dx);
+          const penZ = reachZ - Math.abs(dz);
+          const nx = penX < penZ ? Math.sign(dx || 1) : 0;
+          const nz = penX < penZ ? 0 : Math.sign(dz || 1);
+          const pushInto = -(fx * nx + fz * nz);
+          if (pushInto > 0.32 || explicitClimb) {
+            return {
+              kind: 'collider',
+              collider: c,
+              nx,
+              nz,
+              x: c.x,
+              z: c.z,
+              radius: Math.max(c.halfW, c.halfD),
+              halfW: c.halfW,
+              halfD: c.halfD,
+              baseY,
+              topY,
+              height,
+              anchorX: nx !== 0 ? c.x + nx * (c.halfW + (player.radius || 0.5) + 0.14) : px,
+              anchorZ: nz !== 0 ? c.z + nz * (c.halfD + (player.radius || 0.5) + 0.14) : pz,
             };
           }
         }
@@ -254,17 +311,31 @@ export class TraversalSystem {
         // Ensure we are actually pushing uphill into the cliff face
         const pushInto = -(fx * sample.nx + fz * sample.nz);
         if (pushInto > 0.25 || explicitClimb) {
-          // Verify there is genuine cliff height ahead (at least 1.3m total rise)
-          const hHigher = getGroundOnlyHeight(px + fx * (d + 1.5), pz + fz * (d + 1.5));
-          if (hHigher - hHere >= 1.15 || effectiveSlope >= 0.95) {
+          // Sample inward crest along -wallNormal to capture exact finite topY (prevents endless sky climb!)
+          const inX = -sample.nx;
+          const inZ = -sample.nz;
+          let crestY = sample.height;
+          for (let step = 1.0; step <= 6.0; step += 0.8) {
+            const hs = getGroundOnlyHeight(px + inX * step, pz + inZ * step);
+            if (hs > crestY) crestY = hs;
+          }
+          const cliffHeight = crestY - hHere;
+          if (cliffHeight >= 1.35) {
             return {
               kind: 'terrain',
               collider: null,
               nx: sample.nx,
               nz: sample.nz,
+              x: tx,
+              z: tz,
+              radius: 8.0,
+              halfW: 8.0,
+              halfD: 8.0,
+              baseY: hHere,
+              topY: crestY,
+              height: cliffHeight,
               anchorX: px + fx * 0.12,
               anchorZ: pz + fz * 0.12,
-              topY: hHigher,
             };
           }
         }
@@ -402,6 +473,17 @@ export class TraversalSystem {
     this.prevMode = 'climbing';
     this._needsNeutralRestore = true;
     this.climbCollider = cliff.collider || null;
+    this.activeClimbTarget = {
+      kind: cliff.kind,
+      x: cliff.x,
+      z: cliff.z,
+      radius: cliff.radius || 1.2,
+      halfW: cliff.halfW || 1.2,
+      halfD: cliff.halfD || 1.2,
+      baseY: cliff.baseY !== undefined ? cliff.baseY : getGroundOnlyHeight(cliff.anchorX, cliff.anchorZ),
+      topY: cliff.topY,
+      height: cliff.height || 2.0,
+    };
     this.wallNormal.set(cliff.nx, 0, cliff.nz).normalize();
     this.climbPhase = 0;
     this.climbDustTimer = 0.08;
@@ -472,6 +554,7 @@ export class TraversalSystem {
     this.mantleEnd.set(destX, destY, destZ);
     this.mantleYaw = Math.atan2(-this.wallNormal.x, -this.wallNormal.z);
     this.climbCollider = null;
+    this.activeClimbTarget = null;
 
     if (impactVfx) impactVfx.spawnFootstepDust(player.position, true);
     if (audio && audio.playCloudJump) audio.playCloudJump(1);
@@ -503,6 +586,7 @@ export class TraversalSystem {
   _performWallJump(player, audio, impactVfx, onCallout) {
     this.mode = 'grounded';
     this.climbCollider = null;
+    this.activeClimbTarget = null;
     this.climbCooldown = 0.45;
 
     const kickX = this.wallNormal.x;
@@ -642,6 +726,70 @@ export class TraversalSystem {
         );
       }
       if (audio && audio.playFootstep) audio.playFootstep('stone');
+    }
+
+    // M19: Strict finite climb target bounds — ZERO invisible sky-wall climbing!
+    const target = this.activeClimbTarget;
+    const detachCleanly = () => {
+      this.mode = 'grounded';
+      this.climbCollider = null;
+      this.activeClimbTarget = null;
+      this.climbCooldown = 0.35;
+      const gY = getTerrainHeight(player.position.x, player.position.z);
+      if ('airHeight' in player) player.airHeight = Math.max(0, player.position.y - gY);
+      player.position.y = gY;
+    };
+
+    if (target) {
+      // Refresh terrain crest dynamically if traversing laterally along a cliff
+      if (target.kind === 'terrain') {
+        const inX = -this.wallNormal.x;
+        const inZ = -this.wallNormal.z;
+        let localCrest = getGroundOnlyHeight(player.position.x, player.position.z);
+        for (let step = 0.8; step <= 5.2; step += 0.8) {
+          const hs = getGroundOnlyHeight(player.position.x + inX * step, player.position.z + inZ * step);
+          if (hs > localCrest) localCrest = hs;
+        }
+        target.topY = localCrest;
+      }
+
+      // 1. Horizontal footprint exit on collider -> cleanly step off!
+      if (target.kind === 'collider' && this.climbCollider) {
+        if (this.climbCollider.type === 'box') {
+          const outX = Math.abs(player.position.x - target.x) > target.halfW + (player.radius || 0.5) + 0.65;
+          const outZ = Math.abs(player.position.z - target.z) > target.halfD + (player.radius || 0.5) + 0.65;
+          if (outX || outZ) {
+            detachCleanly();
+            return;
+          }
+        } else {
+          const distC = Math.hypot(player.position.x - target.x, player.position.z - target.z);
+          if (distC > target.radius + (player.radius || 0.5) + 0.95) {
+            detachCleanly();
+            return;
+          }
+        }
+      }
+
+      // 2. Clamp strictly to activeClimbTarget.topY & auto-mantle at top lip!
+      const maxClimbY = target.topY - 0.35;
+      if (player.position.y >= maxClimbY) {
+        player.position.y = maxClimbY;
+        const localGround = getGroundOnlyHeight(player.position.x, player.position.z);
+        if (moveUp >= 0) {
+          if (target.topY - localGround <= 8.2) {
+            const inX = -this.wallNormal.x;
+            const inZ = -this.wallNormal.z;
+            const destX = clamp(player.position.x + inX * 1.45, -WORLD_BOUND, WORLD_BOUND);
+            const destZ = clamp(player.position.z + inZ * 1.45, -WORLD_BOUND, WORLD_BOUND);
+            const destY = Math.max(target.topY, getTerrainHeight(destX, destZ));
+            this._beginMantle(player, destX, destY, destZ, audio, impactVfx, onCallout);
+            return;
+          }
+          detachCleanly();
+          return;
+        }
+      }
     }
 
     // Check 1: Reaching top lip -> automatic smooth Ledge-Mantle Vault!

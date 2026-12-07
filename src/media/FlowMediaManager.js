@@ -18,8 +18,30 @@ const DISCOVERED =
 const FRIENDLY_TITLES = {
   'bamboo-theme.mp3': 'Ink & Bamboo Sanctuary',
   'mountain-theme.mp3': 'Mountain Trail Ostinato',
-  'scenic-7.mp3': 'Lanterns of Blossom Creek (Murim Village)',
+  'scenic-0.mp3': 'Flurry of Falling Blossoms',
+  'scenic-1.mp3': 'Mist Over Jade Bamboo',
+  'scenic-2.mp3': 'Wind Through Ginkgo Ridges',
+  'scenic-3.mp3': 'Moonlight on Indigo Gorge',
+  'scenic-4.mp3': 'Drifting Crimson Maple',
+  'scenic-5.mp3': 'Wayfarer’s Dawn Pilgrimage',
+  'scenic-6.mp3': 'Still Waters of Sakura Lake',
+  'scenic-7.mp3': 'Lanterns of Blossom Creek',
+  'scenic-8.mp3': 'Cloud-Mist Mountain Tea',
+  'scenic-9.mp3': 'Echoes of the Ancient Scroll',
+  'scenic-10.mp3': 'Twilight Above the Cataract',
   'battle-theme-1.mp3': 'Bachi & Steel',
+  'battle-0.mp3': 'Spray & Steel on the Crossing',
+  'battle-1.mp3': 'Bachi & Steel',
+  'battle-2.mp3': 'Blood-Qi Onslaught',
+  'battle-3': 'Tempest of Twin Blades',
+  'battle-3.mp3': 'Tempest of Twin Blades',
+  'battle-4.mp3': 'Clash in the Bamboo Sea',
+  'battle-5.mp3': 'Iron Drums of the Ravine',
+  'battle-6.mp3': 'Shadow Step Ambush',
+  'battle-7.mp3': 'Whirlwind of Eight Trigrams',
+  'battle-8.mp3': 'Fangs in the Wisteria Mist',
+  'battle-9.mp3': 'Crimson Sabre Reckoning',
+  'battle-10.mp3': 'Thunder Over the Highlands',
   'boss-theme.mp3': 'Blade of the Iron Peak (Kurogane)',
   'boss-theme-2.mp3': 'Iron Titan March (Master Zenkō)',
   'boss-theme-3.mp3': 'Eclipse of the Sovereign (Final Boss)',
@@ -35,8 +57,135 @@ const FRIENDLY_TITLES = {
   'heavenly-demon.mp3': 'Mo Tianxuan — Heavenly Demon Eclipse',
 };
 
+/**
+ * M19: Pure-JS Binary ID3v2 (TIT2 / TT2) + ID3v1 Embedded MP3 Title Parser.
+ * Extracts the real embedded Song Title directly from MP3 file bytes (zero external libs!).
+ */
+function decodeId3Text(bytes, encoding) {
+  try {
+    if (encoding === 1) {
+      // UTF-16 with BOM
+      if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+        return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+        return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+      }
+      return new TextDecoder('utf-16le').decode(bytes);
+    }
+    if (encoding === 2) {
+      return new TextDecoder('utf-16be').decode(bytes);
+    }
+    if (encoding === 3) {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    // ISO-8859-1
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] === 0) break;
+      out += String.fromCharCode(bytes[i]);
+    }
+    return out;
+  } catch {
+    return '';
+  }
+}
+
+function parseMp3EmbeddedTitle(buffer) {
+  if (!buffer || buffer.byteLength < 10) return null;
+  const view = new Uint8Array(buffer);
+
+  // 1. Check ID3v2 Header ('ID3')
+  if (view[0] === 0x49 && view[1] === 0x44 && view[2] === 0x33) {
+    const version = view[3];
+    const flags = view[5];
+    const tagSize =
+      ((view[6] & 0x7f) << 21) |
+      ((view[7] & 0x7f) << 14) |
+      ((view[8] & 0x7f) << 7) |
+      (view[9] & 0x7f);
+    let offset = 10;
+    // Skip optional extended header
+    if ((flags & 0x40) !== 0 && offset + 4 <= view.length) {
+      const extSize =
+        version === 4
+          ? ((view[offset] & 0x7f) << 21) |
+            ((view[offset + 1] & 0x7f) << 14) |
+            ((view[offset + 2] & 0x7f) << 7) |
+            (view[offset + 3] & 0x7f)
+          : (view[offset] << 24) |
+            (view[offset + 1] << 16) |
+            (view[offset + 2] << 8) |
+            view[offset + 3];
+      offset += extSize + (version === 3 ? 4 : 0);
+    }
+
+    const limit = Math.min(view.length, 10 + tagSize);
+    while (offset + (version === 2 ? 6 : 10) <= limit) {
+      if (view[offset] === 0) break;
+      if (version === 2) {
+        const frameId = String.fromCharCode(view[offset], view[offset + 1], view[offset + 2]);
+        const size = (view[offset + 3] << 16) | (view[offset + 4] << 8) | view[offset + 5];
+        offset += 6;
+        if (size <= 0 || offset + size > limit) break;
+        if (frameId === 'TT2') {
+          const text = decodeId3Text(view.subarray(offset + 1, offset + size), view[offset])
+            .replace(/\0/g, '')
+            .trim();
+          if (text) return text;
+        }
+        offset += size;
+      } else {
+        const frameId = String.fromCharCode(
+          view[offset],
+          view[offset + 1],
+          view[offset + 2],
+          view[offset + 3]
+        );
+        const size =
+          version === 4
+            ? ((view[offset + 4] & 0x7f) << 21) |
+              ((view[offset + 5] & 0x7f) << 14) |
+              ((view[offset + 6] & 0x7f) << 7) |
+              (view[offset + 7] & 0x7f)
+            : (view[offset + 4] << 24) |
+              (view[offset + 5] << 16) |
+              (view[offset + 6] << 8) |
+              view[offset + 7];
+        offset += 10;
+        if (size <= 0 || offset + size > limit) break;
+        if (frameId === 'TIT2') {
+          const text = decodeId3Text(view.subarray(offset + 1, offset + size), view[offset])
+            .replace(/\0/g, '')
+            .trim();
+          if (text) return text;
+        }
+        offset += size;
+      }
+    }
+  }
+
+  // 2. Fallback: Check trailing ID3v1 ('TAG' in last 128 bytes)
+  if (view.length >= 128) {
+    const start = view.length - 128;
+    if (view[start] === 0x54 && view[start + 1] === 0x41 && view[start + 2] === 0x47) {
+      const title = decodeId3Text(view.subarray(start + 3, start + 33), 0)
+        .replace(/\0/g, '')
+        .trim();
+      if (title) return title;
+    }
+  }
+
+  return null;
+}
+
 function formatTrackTitle(filename, groupLabel) {
+  const lower = String(filename || '').toLowerCase();
   if (FRIENDLY_TITLES[filename]) return FRIENDLY_TITLES[filename];
+  if (FRIENDLY_TITLES[lower]) return FRIENDLY_TITLES[lower];
+  // Never show raw generic filenames like "scenic-0" or "battle-10"
+  if (/^scenic[-_]\d+\.mp3$/i.test(filename)) return 'Wandering Ink & Bamboo';
+  if (/^battle[-_]\d+\.mp3$/i.test(filename)) return 'Steel & Ink Skirmish';
   const stem = filename.replace(/\.mp3$/i, '').replace(/[-_]+/g, ' ');
   const titled = stem.replace(/\b\w/g, (ch) => ch.toUpperCase());
   return `${titled} (${groupLabel})`;
@@ -157,6 +306,8 @@ export class FlowMediaManager {
   constructor({ audioEngine, onTrackChange = null }) {
     this.audioEngine = audioEngine;
     this.onTrackChange = onTrackChange;
+    this.onCatalogUpdated = null;
+    this._id3Probed = new Set();
 
     this.hasIntroVideo = false;
     this.muted = false;
@@ -278,10 +429,38 @@ export class FlowMediaManager {
     }
   }
 
+  async _probeEmbeddedId3Title(trackId) {
+    const meta = SOUNDTRACK_CATALOG[trackId];
+    if (!meta || this._id3Probed.has(trackId)) return;
+    this._id3Probed.add(trackId);
+    try {
+      // Request initial 64KB header bytes first for fast ID3v2 TIT2 extraction
+      const res = await fetch(meta.url, { headers: { Range: 'bytes=0-65535' } });
+      if (!res.ok) return;
+      const buf = await res.arrayBuffer();
+      const embedded = parseMp3EmbeddedTitle(buf);
+      if (embedded && embedded.length >= 2) {
+        meta.title = embedded;
+        if (this.currentTrackId === trackId || this._pendingTrackId === trackId) {
+          this._emitTrackChange();
+        }
+        if (this.onCatalogUpdated) {
+          this.onCatalogUpdated(this.getJukeboxGroups());
+        }
+      }
+    } catch {
+      // Silently keep curated fallback title if Range/fetch fails
+    }
+  }
+
   async init() {
     // Queue initial Scenic sanctuary theme immediately (zero unnecessary 404 probes)
     this.hasIntroVideo = false;
     this.requestTrack(this._activeScenicId);
+    // Lazily read real embedded ID3 titles for all discovered MP3 tracks so HUD & Jukebox show real titles!
+    SOUNDTRACK_IDS.forEach((id) => {
+      this._probeEmbeddedId3Title(id);
+    });
   }
 
   _getTargetVolume() {
@@ -298,6 +477,7 @@ export class FlowMediaManager {
     this.onTrackChange({
       trackId: meta.id,
       title: meta.title,
+      category: meta.category,
       context: meta.context,
       pinnedTrackId: this.pinnedTrackId,
       isAuto: this.pinnedTrackId === 'auto',
@@ -363,6 +543,7 @@ export class FlowMediaManager {
       this._activeDeckIdx = nextIdx;
       this._crossfadeTimer = prevDeck.paused ? 0 : this._crossfadeDuration;
       this.currentTrackId = resolvedId;
+      this._probeEmbeddedId3Title(resolvedId);
       this._emitTrackChange();
     } catch {
       // Never allow audio buffering errors to interrupt gameplay

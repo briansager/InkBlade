@@ -130,8 +130,8 @@ const PALETTES = {
     scale: 1.22, // Heroic Shadow Fight 2 commanding screen presence
     shoulderHalfWidth: 0.255,
     bladeLength: 1.18,
-    maxHp: 100,
-    maxPosture: 100,
+    maxHp: 220,
+    maxPosture: 120,
   },
   boss: {
     ink: 0x1e222e,
@@ -746,7 +746,11 @@ export class Fighter {
     tipAnchor.position.set(0, bladeStart + length + 0.16, -0.055);
     group.add(tipAnchor);
 
-    return { group, baseAnchor, tipAnchor };
+    const secondaryGrip = new THREE.Object3D();
+    secondaryGrip.position.set(0, -hiltLength * 0.56, 0);
+    group.add(secondaryGrip);
+
+    return { group, baseAnchor, tipAnchor, secondaryGrip };
   }
 
   _buildSpearMesh({ accentMat, inkMat }) {
@@ -787,7 +791,11 @@ export class Fighter {
     tipAnchor.position.set(0, 2.24, 0);
     group.add(tipAnchor);
 
-    return { group, baseAnchor, tipAnchor };
+    const secondaryGrip = new THREE.Object3D();
+    secondaryGrip.position.set(0, -0.24, 0);
+    group.add(secondaryGrip);
+
+    return { group, baseAnchor, tipAnchor, secondaryGrip };
   }
 
   _buildStaffMesh({ accentMat, inkMat }) {
@@ -823,7 +831,11 @@ export class Fighter {
     tipAnchor.position.set(0, 1.88, 0);
     group.add(tipAnchor);
 
-    return { group, baseAnchor, tipAnchor };
+    const secondaryGrip = new THREE.Object3D();
+    secondaryGrip.position.set(0, -0.26, 0);
+    group.add(secondaryGrip);
+
+    return { group, baseAnchor, tipAnchor, secondaryGrip };
   }
 
   _buildSickleMesh({ accentMat, inkMat }) {
@@ -1005,7 +1017,11 @@ export class Fighter {
     tipAnchor.position.set(0, 2.08, 0);
     group.add(tipAnchor);
 
-    return { group, baseAnchor, tipAnchor };
+    const secondaryGrip = new THREE.Object3D();
+    secondaryGrip.position.set(0, -0.3, 0);
+    group.add(secondaryGrip);
+
+    return { group, baseAnchor, tipAnchor, secondaryGrip };
   }
 
   /**
@@ -1999,16 +2015,17 @@ export class Fighter {
     this.rightArm = this._createArm(1, p.shoulderHalfWidth, inkMat);
     this.upperChest.add(this.leftArm.shoulder, this.rightArm.shoulder);
 
-    // Weapon Mounts on articulated hands
+    // M19: Recalibrated Palm-Socket Weapon Mounts (hilt centered cleanly inside the closed fist!)
     this.weapon = new THREE.Group();
-    this.weapon.position.set(0, -0.04, 0.03);
-    this.weapon.rotation.x = Math.PI * 0.44;
+    this.weapon.position.set(0, -0.024, 0.008);
+    this.weapon.rotation.x = Math.PI * 0.38;
     this.rightArm.hand.add(this.weapon);
 
     this.offhandWeapon = new THREE.Group();
-    this.offhandWeapon.position.set(0, -0.04, 0.03);
-    this.offhandWeapon.rotation.x = Math.PI * 0.44;
+    this.offhandWeapon.position.set(0, -0.024, 0.008);
+    this.offhandWeapon.rotation.x = Math.PI * 0.38;
     this.leftArm.hand.add(this.offhandWeapon);
+    this.secondaryGripAnchor = null;
 
     if (this.role === 'player') {
       this.twinRight = this._buildBladeMesh({
@@ -2544,7 +2561,8 @@ export class Fighter {
           (tm.postureMult || 1)
       )
     );
-    this.postureRegenRate = 14 + bonusRegen;
+    this.postureRegenRate = 16 * (pm.postureRegenMult || 1) + bonusRegen;
+    this.iframeDuration = 0.35 * (tm.iframeMult || 1) * (pm.iframeMult || 1);
     this.walkSpeed = 5.3 * (cls.speedMult || 1) * speedMult * bareSpeedBonus;
     this.sprintSpeed = 8.8 * (cls.speedMult || 1) * speedMult * bareSpeedBonus;
     this.dodgeSpeed = 13.0 * (am.speedMult || 1);
@@ -2576,6 +2594,7 @@ export class Fighter {
     if (this.playerUmbrella) this.playerUmbrella.group.visible = false;
     this.offhandBaseAnchor = null;
     this.offhandTipAnchor = null;
+    this.secondaryGripAnchor = null;
 
     if (this.weaponType === 'barehanded') {
       this.bladeBaseAnchor = this.bareHandBaseR;
@@ -2586,6 +2605,7 @@ export class Fighter {
       this.odachi.group.visible = true;
       this.bladeBaseAnchor = this.odachi.baseAnchor;
       this.bladeTipAnchor = this.odachi.tipAnchor;
+      this.secondaryGripAnchor = this.odachi.secondaryGrip || null;
     } else if (this.weaponType === 'ironFan' && this.playerFan) {
       this.playerFan.group.visible = true;
       this.bladeBaseAnchor = this.playerFan.baseAnchor;
@@ -2594,6 +2614,7 @@ export class Fighter {
       this.playerGreatsword.group.visible = true;
       this.bladeBaseAnchor = this.playerGreatsword.baseAnchor;
       this.bladeTipAnchor = this.playerGreatsword.tipAnchor;
+      this.secondaryGripAnchor = this.playerGreatsword.secondaryGrip || null;
     } else if (this.weaponType === 'steelUmbrella' && this.playerUmbrella) {
       this.playerUmbrella.group.visible = true;
       this.bladeBaseAnchor = this.playerUmbrella.baseAnchor;
@@ -2602,10 +2623,12 @@ export class Fighter {
       this.playerSpear.group.visible = true;
       this.bladeBaseAnchor = this.playerSpear.baseAnchor;
       this.bladeTipAnchor = this.playerSpear.tipAnchor;
+      this.secondaryGripAnchor = this.playerSpear.secondaryGrip || null;
     } else if (this.weaponType === 'ironStaff') {
       this.playerStaff.group.visible = true;
       this.bladeBaseAnchor = this.playerStaff.baseAnchor;
       this.bladeTipAnchor = this.playerStaff.tipAnchor;
+      this.secondaryGripAnchor = this.playerStaff.secondaryGrip || null;
     } else if (this.weaponType === 'shadowSickles') {
       this.playerSickleR.group.visible = true;
       this.playerSickleL.group.visible = true;
@@ -3032,6 +3055,7 @@ export class Fighter {
     this._trackCombatEvents(dt);
     this._updateAnimation(dt, sprint);
     this._applyPoseBlend(dt);
+    this._solveTwoHandedOffhandIK();
     this._updateFaceAndMeridians(dt, lockTarget);
     this._updateArticulatedWeapons(dt);
     this._updateFlowingCloth(dt);
@@ -3246,6 +3270,62 @@ export class Fighter {
     _ikQ.setFromEuler(_ikE);
     leg.foot.quaternion.copy(_ikQ2.multiply(_ikQ));
     return knee;
+  }
+
+  /**
+   * M19: Analytic 2-Bone Left-Arm IK for true Two-Handed Weapon Grips
+   * (Odachi, Xuan Iron Greatsword, Crimson Lotus Spear & Mountain Iron Staff).
+   * Dynamically locks the left fist onto the weapon's secondaryGrip shaft/pommel anchor!
+   */
+  _solveTwoHandedOffhandIK() {
+    const grip = this.secondaryGripAnchor;
+    if (!grip || this.isDead || this.isStaggered || this.isDodging || this.isTransitioning) return;
+    if (this.attack && (this.attack.isKick || this.attack.style === 'spinFinisher')) return;
+    // Allow relaxed one-hand shoulder rest when sprinting fast with Greatsword
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (this.weaponType === 'greatsword' && !this.attack && !this.isGuarding && speed > 5.8) return;
+
+    this.root.updateMatrixWorld(true);
+    const targetWorld = new THREE.Vector3();
+    grip.getWorldPosition(targetWorld);
+    const targetChest = this.upperChest.worldToLocal(targetWorld.clone());
+    const shPos = this.leftArm.shoulder.position;
+    const toTarget = targetChest.sub(shPos);
+
+    const L1 = 0.34;
+    const L2 = 0.345;
+    const D = clamp(toTarget.length(), 0.14, L1 + L2 - 0.008);
+    if (D < 0.05) return;
+
+    const u = toTarget.clone().divideScalar(Math.max(0.001, toTarget.length()));
+    const pole = new THREE.Vector3(-0.62, -0.52, -0.26);
+    const pPerp = pole.sub(u.clone().multiplyScalar(pole.dot(u)));
+    if (pPerp.lengthSq() < 0.0001) pPerp.set(-1, 0, 0);
+    pPerp.normalize();
+
+    const cosAlpha = clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1);
+    const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+    const dUpper = u
+      .clone()
+      .multiplyScalar(cosAlpha)
+      .addScaledVector(pPerp, sinAlpha)
+      .normalize();
+
+    const cosElbow = clamp((L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2), -1, 1);
+    const elbowBend = Math.PI - Math.acos(cosElbow);
+
+    // Local -Y = dUpper -> +Y = -dUpper; local +Z points along forearm bend toward target u
+    const yAxis = dUpper.clone().negate();
+    const zAxis = u.clone().sub(dUpper.clone().multiplyScalar(u.dot(dUpper)));
+    if (zAxis.lengthSq() < 0.0001) zAxis.set(0, 0, 1);
+    zAxis.normalize();
+    const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+    zAxis.crossVectors(xAxis, yAxis).normalize();
+
+    const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+    this.leftArm.shoulder.quaternion.setFromRotationMatrix(basis);
+    this.leftArm.forearm.rotation.set(-elbowBend, 0, 0);
+    this.leftArm.hand.rotation.set(0.18, 0.1, 0);
   }
 
   /** Rotates the whole body around a horizontal pivot height (rolls/flips spin around the body's centre). */
@@ -3582,11 +3662,11 @@ export class Fighter {
 
     this._updateBladeGlow();
 
-    // Per-frame accessory defaults (every state writes what it needs on top)
-    this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
-    this.offhandWeapon.rotation.set(Math.PI * 0.44, 0, 0);
-    this.rightArm.hand.rotation.set(0, 0, 0);
-    this.leftArm.hand.rotation.set(0, 0, 0);
+    // Per-frame accessory defaults (M19: natural palm-aligned grip & subtle wrist pitch!)
+    this.weapon.rotation.set(Math.PI * 0.38, 0, 0);
+    this.offhandWeapon.rotation.set(Math.PI * 0.38, 0, 0);
+    this.rightArm.hand.rotation.set(0.14, 0, 0);
+    this.leftArm.hand.rotation.set(0.14, 0, 0);
     this.pelvis.position.x = 0;
     this.pelvis.position.z = 0;
 
@@ -3812,27 +3892,27 @@ export class Fighter {
       return;
     }
 
-    // M16: Forward / Diagonal Shoulder Roll — clean center-of-mass somersault (0 → 2π),
-    // lifted arc y = sin(p * π) * 0.42 above terrain, symmetrical tucked knees & smooth 22% exit blend!
+    // M19: Grounded Forward Shoulder Roll — drops center of mass low (0.92 -> 0.42m)
+    // so the curled back stays tangent to terrainHeight + 0.04m with zero midair floating!
     const rc = dodgeRollCurve(p, this._rollScratch);
     const tuck = rc.tuck;
     const settle = rc.settle;
+    const hipY = rc.hipOffsetY !== undefined ? rc.hipOffsetY : L(0.92, 0.42, tuck);
 
-    // Pure local-X rotation around hips/center of mass (0.88m) — zero gimbal Z twist, zero floor clipping!
-    this._setBodyPivot(rc.pitch, 0, 0, 0.88, rc.liftY);
-    this.pelvis.position.set(0, L(0.88, 0.86, settle), 0);
-    this.pelvis.rotation.set(0.24 * tuck, 0, 0);
-    this.lowerSpine.rotation.set(0.42 * tuck + 0.12 * settle, 0, 0);
-    this.upperChest.rotation.set(0.48 * tuck + 0.14 * settle, 0, 0);
-    // Chin tucked tightly to chest during roll, smoothly leveling eyes forward on exit
-    this.neck.rotation.set(0.62 * tuck - 0.1 * settle, 0, 0);
+    this._setBodyPivot(rc.pitch, 0, 0, hipY, 0.04 * tuck);
+    this.pelvis.position.set(0, L(hipY, 0.85, settle), 0);
+    this.pelvis.rotation.set(0.28 * tuck, 0, 0);
+    this.lowerSpine.rotation.set(0.46 * tuck + 0.14 * settle, 0, 0);
+    this.upperChest.rotation.set(0.52 * tuck + 0.16 * settle, 0, 0);
+    // Chin tucked tightly to chest during roll, springing eyes forward into low crouch on exit
+    this.neck.rotation.set(0.66 * tuck - 0.12 * settle, 0, 0);
 
     // Symmetrical tucked knees to chest (outward ±0.16 hip separation so legs NEVER clip or cross!)
-    this.leftLeg.hip.rotation.set(L(-0.28, -1.48, tuck), -0.06, -0.16);
-    this.leftLeg.shin.rotation.set(L(0.4, 2.08, tuck), 0, 0);
-    this.rightLeg.hip.rotation.set(L(0.18, -1.42, tuck), 0.06, 0.16);
-    this.rightLeg.shin.rotation.set(L(0.36, 2.04, tuck), 0, 0);
-    this._setFeetFK(0.26 * tuck, 0.26 * tuck);
+    this.leftLeg.hip.rotation.set(L(-0.34, -1.56, tuck), -0.06, -0.16);
+    this.leftLeg.shin.rotation.set(L(0.48, 2.18, tuck), 0, 0);
+    this.rightLeg.hip.rotation.set(L(0.2, -1.5, tuck), 0.06, 0.16);
+    this.rightLeg.shin.rotation.set(L(0.42, 2.12, tuck), 0, 0);
+    this._setFeetFK(0.28 * tuck, 0.28 * tuck);
 
     // Elbows pulled cleanly inward protecting shoulders -> smooth uncoil into martial guard over final 22%
     this.rightArm.shoulder.rotation.set(L(-0.56, -1.22, tuck), L(0.2, 0.46, tuck), L(-0.34, -0.12, tuck));

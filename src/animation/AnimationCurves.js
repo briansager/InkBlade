@@ -401,27 +401,28 @@ export function gaitLeg(phase01, duty = 0.5, out = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// M16: Clean Dodge-Roll & Backflip Kinematic Curves (0 → 2π, zero floor clip)
+// M19: Grounded Martial-Arts Shoulder-Roll Curve (0 → 2π, low center-of-mass!)
 // ---------------------------------------------------------------------------
 /**
- * Evaluates a crisp martial-arts forward shoulder roll over p ∈ [0, 1]:
- *   - 0.00..0.12 : rapid crouch & tuck entry
- *   - 0.12..0.78 : clean forward somersault pitch 0 → 2π around center of mass
- *   - 0.78..1.00 : smooth 22% blend back into upright martial guard
- * Vertical arc `liftY = Math.sin(p * Math.PI) * 0.42` guarantees zero floor clipping.
+ * Evaluates a grounded forward shoulder roll over p ∈ [0, 1]:
+ *   - 0.00..0.10 : drop center of mass low toward the terrain (0.92 → 0.42m)
+ *   - 0.06..0.75 : tight grounded forward roll 0 → 2π with back tangent to ground + 0.04m
+ *   - 0.75..1.00 : spring smoothly back up into a grounded martial crouch
  */
 export function dodgeRollCurve(p, out = {}) {
   const t = clamp01(p);
   const rollStart = 0.06;
-  const rollEnd = 0.78;
+  const rollEnd = 0.75;
   const spinT = clamp01((t - rollStart) / (rollEnd - rollStart));
 
   out.pitch = TAU * easeInOutSine(spinT);
-  out.liftY = Math.sin(t * Math.PI) * 0.42;
-  const enterTuck = easeOutCubic(clamp01(t / 0.14));
-  const exitSettle = smoothstep(0.78, 1.0, t);
+  const enterTuck = easeOutCubic(clamp01(t / 0.13));
+  const exitSettle = smoothstep(0.75, 1.0, t);
   out.tuck = enterTuck * (1 - exitSettle);
   out.settle = exitSettle;
+  // Drop hips low to the ground during roll tuck (0.92 -> 0.42m), springing back up on exit!
+  out.hipOffsetY = lerp(0.92, 0.42, out.tuck);
+  out.liftY = 0;
   return out;
 }
 

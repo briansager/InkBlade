@@ -10,8 +10,8 @@
 
 function defMob(cfg) {
   const tier = cfg.tier || 1;
-  const hp = cfg.maxHp || Math.round(85 + tier * 36);
-  const pos = cfg.maxPosture || Math.round(56 + tier * 24);
+  const hp = cfg.maxHp || Math.round(110 + tier * 52);
+  const pos = cfg.maxPosture || Math.round(64 + tier * 26);
   return {
     radius: cfg.rig === 'brute' || cfg.rig === 'toad' ? 0.78 : 0.56,
     aggroRadius: cfg.combatStyle === 'kunai' ? 16.0 : 13.5,
@@ -1006,9 +1006,9 @@ export const ROAMING_SPAWNS = [
   { id: 'sp_wolf_1', archetype: 'wolf', x: 12, z: 96 },
   { id: 'sp_lotus_guard_1', archetype: 'lotusGuard', x: 18, z: 124 },
   { id: 'sp_parasol_1', archetype: 'parasolDuelist', x: 92, z: 128 },
-  { id: 'sp_celestial_lotus_1', archetype: 'celestialLotus', x: 76, z: 96 },
-  { id: 'sp_bullfrog_1', archetype: 'bullfrogBrute', x: 12, z: 68 },
-  { id: 'sp_marsh_tortoise_1', archetype: 'marshTortoise', x: 72, z: 54 },
+  { id: 'sp_celestial_lotus_1', archetype: 'celestialLotus', x: 88, z: 102 },
+  { id: 'sp_bullfrog_1', archetype: 'bullfrogBrute', x: 6, z: 68 },
+  { id: 'sp_marsh_tortoise_1', archetype: 'marshTortoise', x: 86, z: 52 },
   { id: 'sp_cliff_hawk_1', archetype: 'cliffStormHawk', x: -34, z: 62 },
 
   // B. Emerald Bamboo Sea & Canyon Bluffs — East (11)

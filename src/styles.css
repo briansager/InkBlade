@@ -3459,3 +3459,114 @@ body.victory-vignette::after {
   border-color: rgba(255, 215, 120, 0.78);
   box-shadow: 0 0 10px rgba(230, 184, 76, 0.35);
 }
+
+/* === Milestone 19: Top-Center "Now Playing" HUD Pill & Custom SVG Weapon Icons === */
+.now-playing-hud {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  background: rgba(12, 15, 22, 0.78);
+  border: 1px solid rgba(232, 214, 178, 0.32);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  z-index: 15;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: opacity 280ms ease;
+}
+
+.np-note {
+  color: #f0c254;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.np-category {
+  padding: 1px 6px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  border-radius: 2px;
+  background: rgba(52, 212, 152, 0.2);
+  color: #6af0bc;
+  border: 1px solid rgba(52, 212, 152, 0.45);
+}
+
+.np-category.battle {
+  background: rgba(235, 152, 48, 0.22);
+  color: #ffd06b;
+  border-color: rgba(235, 152, 48, 0.55);
+}
+
+.np-category.boss {
+  background: rgba(217, 38, 46, 0.28);
+  color: #ff6e74;
+  border-color: rgba(235, 68, 76, 0.62);
+}
+
+.np-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f6efe0;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Custom Hand-Brushed SVG Weapon Icons */
+.weapon-icon,
+.armory-wpn-icon,
+.dojo-wpn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.weapon-icon .wpn-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.armory-whead-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.armory-wpn-icon {
+  width: 30px;
+  height: 30px;
+  background: rgba(12, 15, 22, 0.85);
+  border: 1px solid rgba(232, 214, 178, 0.28);
+  border-radius: 3px;
+}
+
+.armory-wpn-icon .wpn-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.armory-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.dojo-wpn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dojo-wpn-icon .wpn-svg {
+  width: 15px;
+  height: 15px;
+}
