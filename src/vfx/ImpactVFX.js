@@ -287,6 +287,45 @@ export class ImpactVFX {
     }
   }
 
+  spawnFootstepDust(pos, heavy = false) {
+    const count = heavy ? 10 : 5;
+    const base = new THREE.Vector3(pos.x, pos.y + 0.08, pos.z);
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (heavy ? 2.4 : 1.3) + Math.random() * 1.4;
+      vel.set(Math.cos(a) * spd, 0.55 + Math.random() * 0.85, Math.sin(a) * spd);
+      this._spawn('ink', base, vel, 0.22 + Math.random() * 0.14, heavy ? 0.8 : 0.52, 0x1a1e26);
+    }
+  }
+
+  spawnWaterSplash(pos) {
+    const base = new THREE.Vector3(pos.x, pos.y + 0.06, pos.z);
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2;
+      vel.set(Math.cos(a) * 2.0, 1.8 + Math.random() * 1.4, Math.sin(a) * 2.0);
+      this._spawn('spark', base, vel, 0.24 + Math.random() * 0.14, 0.62, 0x8cc6d8);
+    }
+    this._triggerRing(new THREE.Vector3(pos.x, pos.y + 0.06, pos.z), 0x8cc6d8, 2.2, 0.28, true);
+  }
+
+  spawnGroundScrapeSparks(pos) {
+    const base = new THREE.Vector3(pos.x, pos.y + 0.12, pos.z);
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      vel.set(Math.cos(a) * 2.6, 1.4 + Math.random() * 2.2, Math.sin(a) * 2.6);
+      this._spawn('spark', base, vel, 0.18 + Math.random() * 0.12, 0.65, i % 2 === 0 ? 0xffb838 : 0xff6e28);
+    }
+  }
+
+  spawnSwingDroplet(pos, dir, colorHex = 0x0b0c10) {
+    const vel = dir.clone().multiplyScalar(3.5 + Math.random() * 3.0);
+    vel.y += 0.8 + Math.random() * 1.2;
+    this._spawn('ink', pos, vel, 0.24 + Math.random() * 0.16, 0.55 + Math.random() * 0.35, colorHex);
+  }
+
   spawnHealSwirl(pos) {
     const center = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z);
     const vel = new THREE.Vector3();

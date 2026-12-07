@@ -1686,9 +1686,11 @@ export class CombatSystem {
     }
 
     this.stats.ghoststeps += 1;
+    this.triggerHitstop(0.075);
     this.triggerSlowMo(0.22, 0.45);
     this.audio.playGhoststep();
     this.camera.addTrauma(0.55);
+    this.camera.triggerFovPunch(-3.0, 0.24);
     this._emitCallout('GHOSTSTEP', 'blue');
 
     if (attacker.posture <= 0) {
@@ -1825,8 +1827,9 @@ export class CombatSystem {
           this.impactVfx.spawnSparks(this._tempHitPos, new THREE.Vector3(0, 1, 0), true, 0xffd24d);
         }
         this.audio.playDeflect();
-        this.triggerHitstop(0.085);
+        this.triggerHitstop(0.075);
         this.camera.addTrauma(0.46);
+        this.camera.addDirectionalRecoil(strikeDir.clone().negate(), 0.22);
         this._emitCallout('DEFLECT', 'gold');
 
         if (attacker.posture <= 0) {
@@ -1941,8 +1944,10 @@ export class CombatSystem {
 
       this.impactVfx.spawnPostureBreak(this._tempHitPos, 0xe83238);
       this.audio.playExecution();
-      this.triggerHitstop(0.13);
+      this.triggerHitstop(0.11);
       this.camera.addTrauma(0.8);
+      this.camera.addDirectionalRecoil(strikeDir, 0.34);
+      this.camera.triggerFovPunch(-3.5, 0.28);
     } else {
       const heavyMult =
         attacker.role === 'player' &&
@@ -1987,8 +1992,14 @@ export class CombatSystem {
 
       this.impactVfx.spawnInkHit(this._tempHitPos, strikeDir, atk.isHeavy);
       this.audio.playSlashHit(atk.isHeavy);
-      this.triggerHitstop(atk.hitstop);
+      const hitstopSec =
+        atk.isHeavy || atk.name === 'switchStrike' ? 0.065 : 0.03;
+      this.triggerHitstop(hitstopSec);
       this.camera.addTrauma(atk.trauma);
+      this.camera.addDirectionalRecoil(strikeDir, atk.isHeavy ? 0.28 : 0.14);
+      if (atk.isHeavy) {
+        this.camera.triggerFovPunch(-3.0, 0.22);
+      }
 
       if (defender.posture <= 0 && !defender.isStaggered && defender.hp > 0) {
         this._triggerPostureBreak(defender);
@@ -2023,8 +2034,9 @@ export class CombatSystem {
       fighter.role === 'boss' ? 0xffb845 : 0xe83238
     );
     this.audio.playPostureBreak();
-    this.triggerHitstop(0.13);
+    this.triggerHitstop(0.11);
     this.camera.addTrauma(0.72);
+    this.camera.triggerFovPunch(-3.0, 0.25);
 
     this._emitCallout(
       fighter.role === 'boss' ? 'POSTURE BROKEN — EXECUTE' : 'GUARD BROKEN',

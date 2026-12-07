@@ -1563,14 +1563,29 @@ export class Fighter {
     const kneeLiftR = Math.max(0, -Math.cos(this.gaitPhase)) * moveFactor;
     const bounce = Math.abs(Math.cos(this.gaitPhase)) * 0.062 * moveFactor;
 
-    // Low martial-arts ready stance when idle/guarding, fluid hip drive when moving
+    // Low martial-arts ready stance when idle/guarding, weapon-distinct posture heights
     const stanceBlend = 1 - Math.min(1, moveFactor * 1.3);
-    const basePelvisY = this.isGuarding ? 0.84 : 0.88 + moveFactor * 0.04;
+    const weaponCrouchOffset =
+      this.weaponType === 'shadowSickles'
+        ? -0.075
+        : this.weaponType === 'twinBlades'
+          ? -0.045
+          : this.weaponType === 'odachi'
+            ? -0.02
+            : 0;
+    const basePelvisY =
+      (this.isGuarding ? 0.84 : 0.88 + moveFactor * 0.04) + weaponCrouchOffset * stanceBlend;
     this.pelvis.position.y = basePelvisY + breath * 0.015 + bounce;
 
-    // Velocity-driven torso banking & turning lean
+    // Velocity-driven torso banking & weapon-distinct forward lean
+    const weaponLeanBonus =
+      this.weaponType === 'shadowSickles'
+        ? 0.24 * stanceBlend
+        : this.weaponType === 'twinBlades'
+          ? 0.14 * stanceBlend
+          : 0;
     const forwardLean =
-      0.08 + (this.localMoveZ / this.sprintSpeed) * (0.2 + sprintFactor * 0.22);
+      0.08 + weaponLeanBonus + (this.localMoveZ / this.sprintSpeed) * (0.2 + sprintFactor * 0.22);
     const sideBank =
       -(this.localMoveX / this.sprintSpeed) * 0.18 -
       THREE.MathUtils.clamp(this._yawVel * 0.035, -0.18, 0.18);
@@ -1627,38 +1642,47 @@ export class Fighter {
       this.leftArm.forearm.rotation.set(-1.12, 0, 0);
       this.offhandWeapon.rotation.set(Math.PI * 0.22, 0, -0.58);
     } else if (this.weaponType === 'odachi') {
-      // Two-handed Odachi guard: left hand supports rear hilt across torso
-      this.rightArm.shoulder.rotation.set(-0.68 + oppStride * 0.2 + breath * 0.03, 0.28, -0.12);
-      this.rightArm.forearm.rotation.set(-0.82 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.32, 0, 0.16);
+      // Heavy Odachi: Two-handed over-shoulder / low-drag guard
+      this.rightArm.shoulder.rotation.set(-1.05 + oppStride * 0.18 + breath * 0.03, 0.36, -0.26);
+      this.rightArm.forearm.rotation.set(-0.98 + breath * 0.03, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.22, 0, 0.24);
 
-      this.leftArm.shoulder.rotation.set(-0.74 + stride * 0.16, -0.56, 0.36);
-      this.leftArm.forearm.rotation.set(-0.96, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.88 + stride * 0.14, -0.62, 0.42);
+      this.leftArm.forearm.rotation.set(-1.04, 0, 0);
     } else if (this.weaponType === 'lotusSpear' || this.weaponType === 'spear') {
-      // Long thrusting Spear stance: right hand coiled back, left hand extended guiding shaft
-      this.rightArm.shoulder.rotation.set(0.18 + oppStride * 0.2, 0.12, -0.25);
-      this.rightArm.forearm.rotation.set(-1.05 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.48, 0, 0.08);
+      // Crimson Lotus Spear: Long forward-extended one-handed guard with rear counter-balance arm
+      this.rightArm.shoulder.rotation.set(-0.62 + oppStride * 0.18, 0.16, -0.18);
+      this.rightArm.forearm.rotation.set(-0.48 + breath * 0.03, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.49, 0, 0.06);
 
-      this.leftArm.shoulder.rotation.set(-0.95 + stride * 0.16, -0.42, 0.25);
-      this.leftArm.forearm.rotation.set(-0.55, 0, 0);
+      this.leftArm.shoulder.rotation.set(0.42 + stride * 0.16, -0.35, 0.46);
+      this.leftArm.forearm.rotation.set(-0.28, 0, 0);
     } else if (this.weaponType === 'ironStaff' || this.weaponType === 'staff') {
-      // Shaolin Bo-Staff diagonal ward stance
-      this.rightArm.shoulder.rotation.set(-0.55 + oppStride * 0.18, 0.25, -0.28);
-      this.rightArm.forearm.rotation.set(-0.92 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.28, 0, 0.34);
+      // Mountain Iron Staff: Wide-grip martial arts center guard
+      this.rightArm.shoulder.rotation.set(-0.72 + oppStride * 0.16, 0.34, -0.38);
+      this.rightArm.forearm.rotation.set(-0.95 + breath * 0.03, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.24, 0, 0.44);
 
-      this.leftArm.shoulder.rotation.set(-0.92 + stride * 0.18, -0.45, 0.38);
-      this.leftArm.forearm.rotation.set(-0.88, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.98 + stride * 0.16, -0.52, 0.44);
+      this.leftArm.forearm.rotation.set(-0.92, 0, 0);
+    } else if (this.weaponType === 'shadowSickles' || this.weaponType === 'sickles') {
+      // Shadow Twin Sickles: Predatory forward-leaning assassin crouch with hooked blades
+      this.rightArm.shoulder.rotation.set(-0.78 + oppStride * 0.36 + breath * 0.04, 0.28, -0.42);
+      this.rightArm.forearm.rotation.set(-1.08 + breath * 0.03, 0, 0.22);
+      this.weapon.rotation.set(Math.PI * 0.54, 0, -0.25);
+
+      this.leftArm.shoulder.rotation.set(-0.68 + stride * 0.38 - breath * 0.04, -0.28, 0.45);
+      this.leftArm.forearm.rotation.set(-1.12, 0, -0.22);
+      this.offhandWeapon.rotation.set(Math.PI * 0.56, 0, 0.25);
     } else {
-      // Twin Ink Blades / Shadow Twin Sickles agile dual-wield stance
-      this.rightArm.shoulder.rotation.set(-0.42 + oppStride * 0.32 + breath * 0.03, 0.1, -0.24);
-      this.rightArm.forearm.rotation.set(-0.62 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
+      // Twin Ink Blades: Low crouched reverse-grip agile stance
+      this.rightArm.shoulder.rotation.set(-0.34 + oppStride * 0.32 + breath * 0.03, 0.16, -0.34);
+      this.rightArm.forearm.rotation.set(-0.72 + breath * 0.03, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.62, 0, 0.18);
 
-      this.leftArm.shoulder.rotation.set(-0.36 + stride * 0.34 - breath * 0.03, -0.1, 0.28);
-      this.leftArm.forearm.rotation.set(-0.68, 0, 0);
-      this.offhandWeapon.rotation.set(Math.PI * 0.46, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.46 + stride * 0.34 - breath * 0.03, -0.18, 0.36);
+      this.leftArm.forearm.rotation.set(-0.78, 0, 0);
+      this.offhandWeapon.rotation.set(Math.PI * 0.6, 0, -0.18);
     }
   }
 

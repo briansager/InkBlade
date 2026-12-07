@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {
   OpenWorld,
   WORLD_LANDMARKS,
   BLACKSMITH_POS,
   SEAL_ALTAR_POS,
+  RIVER_HALF_WIDTH,
+  getRiverCenterZ,
   resolveWorldCollision,
   getTerrainHeight,
 } from './world/OpenWorld.js';
@@ -18,6 +24,7 @@ import { InputManager } from './input/InputManager.js';
 import { AudioEngine } from './audio/AudioEngine.js';
 import { SwordTrail } from './vfx/SwordTrail.js';
 import { ImpactVFX } from './vfx/ImpactVFX.js';
+import { LockOnReticle } from './vfx/LockOnReticle.js';
 import { CombatSystem } from './combat/CombatSystem.js';
 import { HUD } from './ui/HUD.js';
 import { EndScreen } from './ui/EndScreen.js';
@@ -143,8 +150,53 @@ function respawnAllRoamingEnemies() {
 const lockOnCamera = new LockOnCamera(window.innerWidth / window.innerHeight);
 lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
 
+// Post-Processing: EffectComposer + High-Threshold Selective Bloom + Rice-Paper Vignette
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, lockOnCamera.camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.32, // subtle bloom strength
+  0.42, // tight glow radius
+  0.92  // high threshold so rice-paper sky never washes out
+);
+composer.addPass(bloomPass);
+
+const ricePaperPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      // Subtle sumi-e rice-paper fiber grain
+      float grain = sin(vUv.x * 420.0 + sin(vUv.y * 90.0)) * cos(vUv.y * 340.0);
+      vec3 col = tex.rgb + vec3(grain * 0.011);
+      // Soft calligraphic corner vignette
+      vec2 centered = vUv - 0.5;
+      float vig = 1.0 - dot(centered, centered) * 0.42;
+      col *= clamp(vig, 0.72, 1.0);
+      gl_FragColor = vec4(col, tex.a);
+    }
+  `,
+});
+composer.addPass(ricePaperPass);
+
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
+const lockOnReticle = new LockOnReticle(scene);
 const saveManager = new SaveManager();
 const inventory = new Inventory();
 world.syncChestsFromInventory(inventory);
@@ -1190,6 +1242,8 @@ function onResize() {
     qualityMode === 'performance' ? 1 : Math.min(window.devicePixelRatio || 1, 2)
   );
   renderer.setSize(width, height);
+  composer.setSize(width, height);
+  bloomPass.setSize(width, height);
   lockOnCamera.resize(width / height);
 }
 window.addEventListener('resize', onResize);
@@ -1211,6 +1265,10 @@ let lastTime = performance.now();
 let fpsFrames = 0;
 let fpsAccum = 0;
 let smoothedFrameMs = 16.67;
+let footstepVfxTimer = 0;
+let prevPlayerDodging = false;
+let scrapeSparkTimer = 0;
+let dropletTimer = 0;
 
 function keepBossInLandmark(b) {
   const cfg = b.bossConfig;
@@ -1402,6 +1460,53 @@ function fixedUpdate(dt) {
     lockTarget: activeLockPos,
   });
 
+  // Dynamic FOV widening (+4 deg) on Sprint or active attack lunge
+  const pSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+  const isFastMotion =
+    (!combat.duelEnded && input.isSprinting() && pSpeed > 5.0) ||
+    Boolean(player.attack && player.attack.phase === 'active');
+  lockOnCamera.setMotionFov(isFastMotion);
+
+  // Environmental Contact VFX: Sprint footstep dust, dodge landing dust, shallow river splash & stone scrape sparks
+  footstepVfxTimer = Math.max(0, footstepVfxTimer - simDt);
+  if (pSpeed > 5.2 && !player.isDodging && footstepVfxTimer <= 0) {
+    footstepVfxTimer = 0.22;
+    const nearWater =
+      Math.abs(player.position.z - getRiverCenterZ(player.position.x)) < RIVER_HALF_WIDTH + 2.4 &&
+      player.position.y < 0.35;
+    if (nearWater) impactVfx.spawnWaterSplash(player.position);
+    else impactVfx.spawnFootstepDust(player.position, false);
+  }
+  if (prevPlayerDodging && !player.isDodging) {
+    impactVfx.spawnFootstepDust(player.position, true);
+  }
+  prevPlayerDodging = player.isDodging;
+
+  scrapeSparkTimer = Math.max(0, scrapeSparkTimer - simDt);
+  const heavyWindupScrape =
+    player.attack &&
+    player.attack.phase === 'windup' &&
+    (player.weaponType === 'odachi' || player.attack.isHeavy);
+  if (heavyWindupScrape && scrapeSparkTimer <= 0) {
+    scrapeSparkTimer = 0.09;
+    player.getBladeTipWorld(bladeTip);
+    bladeTip.y = player.position.y + 0.08;
+    impactVfx.spawnGroundScrapeSparks(bladeTip);
+  }
+  if (
+    engagedBoss &&
+    !engagedBoss.isDead &&
+    engagedBoss.attack &&
+    engagedBoss.attack.phase === 'windup' &&
+    engagedBoss.attack.isHeavy &&
+    scrapeSparkTimer <= 0
+  ) {
+    scrapeSparkTimer = 0.1;
+    engagedBoss.getBladeTipWorld(bladeTip);
+    bladeTip.y = engagedBoss.position.y + 0.08;
+    impactVfx.spawnGroundScrapeSparks(bladeTip);
+  }
+
   // Update all 4 bosses (engaged boss fights; others maintain ambient idle pose at landmark)
   for (const b of bosses) {
     if (!b.root.visible) continue;
@@ -1445,11 +1550,21 @@ function fixedUpdate(dt) {
 
   resolveWorldCollision(player.position, player.radius);
 
-  // Player Sword Trails
+  // Player Sword Trails + Flung Ink Droplets
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
+  dropletTimer = Math.max(0, dropletTimer - simDt);
   if (playerEmitting) {
     player.getBladeBaseWorld(bladeBase);
     player.getBladeTipWorld(bladeTip);
+    if (dropletTimer <= 0) {
+      dropletTimer = 0.045;
+      const flingDir = new THREE.Vector3(
+        Math.sin(player.facingYaw) + (Math.random() - 0.5) * 0.9,
+        0.25,
+        Math.cos(player.facingYaw) + (Math.random() - 0.5) * 0.9
+      ).normalize();
+      impactVfx.spawnSwingDroplet(bladeTip, flingDir, 0x0b0c10);
+    }
   }
   playerTrail.update(simDt, {
     emitting: playerEmitting,
@@ -1517,6 +1632,13 @@ function fixedUpdate(dt) {
 
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
+  const lockedEntity =
+    lockOnCamera.isLockedOn && engagedBoss && !engagedBoss.isDead
+      ? engagedBoss
+      : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
+        ? lockedRoamingEnemy
+        : null;
+  lockOnReticle.update(dt, lockedEntity);
   const camTargetPos = engagedBoss
     ? engagedBoss.position
     : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
@@ -1570,7 +1692,12 @@ requestAnimationFrame(animate);
     accumulator -= FIXED_DT;
   }
 
-  renderer.render(scene, lockOnCamera.camera);
+  ricePaperPass.uniforms.uTime.value = elapsedTime;
+  if (qualityMode === 'performance') {
+    renderer.render(scene, lockOnCamera.camera);
+  } else {
+    composer.render();
+  }
   updateStatsUI(rawDt);
 }
 

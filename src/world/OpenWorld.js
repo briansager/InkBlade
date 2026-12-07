@@ -274,6 +274,9 @@ export class OpenWorld {
     this._buildBambooGroves();
     this._buildShadowGorge();
     this._buildPerimeterPeaks();
+    this._buildWindFoliage();
+    this._buildWaterfalls();
+    this._buildArchitecturalPolish();
     this._buildGroundMist();
     this._buildMapleLeaves();
     this._buildRain();
@@ -414,10 +417,11 @@ export class OpenWorld {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    const colParchment = new THREE.Color(0xe3ddd0);
-    const colPath = new THREE.Color(0xc2baa9);
-    const colBank = new THREE.Color(0x9d988c);
-    const colMountain = new THREE.Color(0xb8b3a6);
+    const colParchment = new THREE.Color(0xe5dfd2);
+    const colPath = new THREE.Color(0x6e727c); // Damp dark-slate brushed stone road
+    const colBank = new THREE.Color(0x6c7c6e); // Mossy ink-wash riverbanks
+    const colMountain = new THREE.Color(0x9c988e);
+    const colCliffInk = new THREE.Color(0x3a3e48); // Steep Shan Shui ink rock slopes
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
@@ -426,20 +430,32 @@ export class OpenWorld {
       const y = getGroundOnlyHeight(x, z);
       pos.setY(i, y);
 
-      // Paint subtle sumi-e paths, riverbanks, and elevated mountain stone via vertex colors
+      // Compute local slope steepness for sumi-e mountain ink wash
+      const hx = getGroundOnlyHeight(x + 1.4, z) - y;
+      const hz = getGroundOnlyHeight(x, z + 1.4) - y;
+      const slope = Math.hypot(hx, hz) / 1.4;
+
       tmp.copy(colParchment);
 
-      // Brushed-ink north-south main path (x ~ 0) & east-west path (z ~ 22)
-      const onMainPath = Math.abs(x) < 2.8 && z > -48 && z < 26;
-      const onEastPath = Math.abs(z - 18) < 2.6 && x > -34 && x < 52;
+      // Damp dark-slate brushed stone paths connecting Shrine, Bridges & Landmarks
+      const onMainPath = Math.abs(x) < 3.0 && z > -50 && z < 28;
+      const onEastPath = Math.abs(z - 18) < 2.8 && x > -42 && x < 54;
       if (onMainPath || onEastPath) {
-        tmp.lerp(colPath, 0.72);
+        tmp.lerp(colPath, 0.42);
       }
 
-      if (y < -0.25) {
-        tmp.lerp(colBank, smoothstep(-0.25, -1.8, y));
-      } else if (y > 2.2) {
-        tmp.lerp(colMountain, smoothstep(2.2, 7.5, y) * 0.75);
+      // Mossy ink-wash riverbanks & shallow borders
+      const dRiver = Math.abs(z - getRiverCenterZ(x));
+      if (dRiver < RIVER_HALF_WIDTH + 6.5) {
+        const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.5, RIVER_HALF_WIDTH + 6.5, dRiver);
+        tmp.lerp(colBank, bankMask * 0.65);
+      }
+
+      if (y > 1.8) {
+        tmp.lerp(colMountain, smoothstep(1.8, 7.2, y) * 0.65);
+      }
+      if (slope > 0.28) {
+        tmp.lerp(colCliffInk, smoothstep(0.28, 0.95, slope) * 0.72);
       }
 
       colors[i * 3] = tmp.r;
@@ -450,10 +466,34 @@ export class OpenWorld {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
+    // Procedural rice-paper fiber grain texture tiled smoothly across the world
+    const grainCanvas = document.createElement('canvas');
+    grainCanvas.width = 256;
+    grainCanvas.height = 256;
+    const gctx = grainCanvas.getContext('2d');
+    gctx.fillStyle = '#f8f5ee';
+    gctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const gx = Math.random() * 256;
+      const gy = Math.random() * 256;
+      const len = 6 + Math.random() * 22;
+      gctx.strokeStyle = i % 3 === 0 ? 'rgba(30, 34, 42, 0.06)' : 'rgba(130, 122, 108, 0.08)';
+      gctx.lineWidth = 0.7 + Math.random() * 0.9;
+      gctx.beginPath();
+      gctx.moveTo(gx, gy);
+      gctx.lineTo(gx + len, gy + (Math.random() - 0.5) * 4);
+      gctx.stroke();
+    }
+    const grainTex = new THREE.CanvasTexture(grainCanvas);
+    grainTex.wrapS = THREE.RepeatWrapping;
+    grainTex.wrapT = THREE.RepeatWrapping;
+    grainTex.repeat.set(28, 28);
+
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.03,
+      map: grainTex,
+      roughness: 0.9,
+      metalness: 0.04,
     });
 
     const terrain = new THREE.Mesh(geo, mat);
@@ -1044,6 +1084,242 @@ export class OpenWorld {
     }
   }
 
+  _buildWindFoliage() {
+    // GPU vertex-wave instanced lakeside reeds, tall ink-grass tufts & wild bamboo shoots
+    const count = 920;
+    const bladeGeo = new THREE.ConeGeometry(0.065, 1.15, 4);
+    bladeGeo.translate(0, 0.575, 0);
+
+    this._foliageUniforms = {
+      uTime: { value: 0 },
+      uWind: { value: 1.0 },
+    };
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x1b2324,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this._foliageUniforms.uTime;
+      shader.uniforms.uWind = this._foliageUniforms.uWind;
+      shader.vertexShader =
+        'uniform float uTime;\nuniform float uWind;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float bend = transformed.y * transformed.y;
+          vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float gust = sin(uTime * 2.4 + wp.x * 0.22 + wp.z * 0.18) * 0.24 * uWind;
+          transformed.x += gust * bend;
+          transformed.z += cos(uTime * 1.9 + wp.z * 0.25) * 0.12 * uWind * bend;`
+        );
+    };
+
+    const mesh = new THREE.InstancedMesh(bladeGeo, mat, count);
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    let placed = 0;
+    let tries = 0;
+
+    while (placed < count && tries < count * 5) {
+      tries += 1;
+      const isReed = placed < 460;
+      const x = (Math.random() - 0.5) * 185;
+      let z;
+      if (isReed) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        z = getRiverCenterZ(x) + side * (RIVER_HALF_WIDTH + 0.6 + Math.random() * 5.2);
+      } else {
+        z = (Math.random() - 0.5) * 165;
+      }
+
+      // Keep clear of Shrine center, Boss rings & roads
+      if (Math.hypot(x, z - 22) < 10.5) continue;
+      if (Math.hypot(x, z + 48) < 15.5) continue;
+      if (Math.hypot(x - 50, z - 14) < 15.0) continue;
+      if (Math.hypot(x + 52, z + 12) < 13.5) continue;
+      if (Math.hypot(x + 42, z - 28) < 14.5) continue;
+      if (Math.abs(x) < 3.4 && z > -48 && z < 26) continue;
+      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH - 0.2) continue;
+
+      const y = getGroundOnlyHeight(x, z);
+      dummy.position.set(x, y - 0.05, z);
+      dummy.rotation.set(
+        (Math.random() - 0.5) * 0.22,
+        Math.random() * Math.PI * 2,
+        (Math.random() - 0.5) * 0.22
+      );
+      const hScale = isReed ? 0.9 + Math.random() * 1.15 : 0.55 + Math.random() * 0.85;
+      dummy.scale.set(0.85 + Math.random() * 0.5, hScale, 0.85 + Math.random() * 0.5);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(placed, dummy.matrix);
+
+      color.setHex(isReed ? 0x26352e : placed % 3 === 0 ? 0x161c22 : 0x323b34);
+      mesh.setColorAt(placed, color);
+      placed += 1;
+    }
+
+    mesh.count = placed;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.group.add(mesh);
+  }
+
+  _buildWaterfalls() {
+    this.waterfallUniforms = { uTime: { value: 0 } };
+    const wfMat = new THREE.ShaderMaterial({
+      uniforms: this.waterfallUniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          float flow = vUv.y * 5.0 + uTime * 2.2;
+          float streaks = sin(vUv.x * 26.0) * 0.5 + 0.5;
+          float foam = smoothstep(0.25, 0.85, sin(flow * 4.5 + streaks * 3.0) * 0.5 + 0.5);
+          float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+          float topBotFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+          vec3 col = mix(vec3(0.76, 0.84, 0.88), vec3(0.97, 0.96, 0.92), foam);
+          float alpha = edgeFade * topBotFade * (0.48 + foam * 0.38);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    const falls = [
+      { x: -56, z: -21, w: 5.5, h: 14, rotY: 0.35 },
+      { x: -68, z: -3, w: 7.2, h: 18, rotY: 1.1 },
+    ];
+    falls.forEach((f) => {
+      const y = getGroundOnlyHeight(f.x, f.z);
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), wfMat);
+      sheet.position.set(f.x, y + f.h * 0.42, f.z);
+      sheet.rotation.y = f.rotY;
+      this.group.add(sheet);
+
+      // Misty splash pool at waterfall base
+      const splash = new THREE.Mesh(
+        new THREE.CircleGeometry(f.w * 0.72, 20),
+        new THREE.MeshBasicMaterial({
+          color: 0xf4f2ea,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+        })
+      );
+      splash.rotation.x = -Math.PI / 2;
+      splash.position.set(f.x, Math.max(-1.6, y + 0.15), f.z);
+      this.group.add(splash);
+    });
+  }
+
+  _buildArchitecturalPolish() {
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.78 });
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb8242a, roughness: 0.65 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd26a });
+
+    // Tiered curved pagoda crown over Central Wayfarer Shrine
+    const shrineY = getGroundOnlyHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z);
+    const pagoda = new THREE.Group();
+    pagoda.position.set(WORLD_LANDMARKS.shrine.x, shrineY, WORLD_LANDMARKS.shrine.z - 5.2);
+    [0, 1].forEach((tier) => {
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(3.4 - tier * 0.9, 1.15, 4),
+        darkRoofMat
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 4.6 + tier * 1.45;
+      roof.castShadow = true;
+      pagoda.add(roof);
+    });
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.1, 1.1, 6), goldMat);
+    spire.position.y = 7.1;
+    pagoda.add(spire);
+    applyInkOutline(pagoda, { thickness: 0.03 });
+    this.group.add(pagoda);
+
+    // Wind-animated cloth banners hanging near Shrine & Seal Altar
+    this.clothBanners = [];
+    const bannerSpots = [
+      { x: -4.2, z: 16.5 },
+      { x: 4.2, z: 16.5 },
+      { x: -3.2, z: -22.5 },
+      { x: 3.2, z: -22.5 },
+    ];
+    bannerSpots.forEach((pt, idx) => {
+      const by = getGroundOnlyHeight(pt.x, pt.z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.6, 6), darkRoofMat);
+      pole.position.set(pt.x, by + 1.8, pt.z);
+      this.group.add(pole);
+
+      const bannerPivot = new THREE.Group();
+      bannerPivot.position.set(pt.x, by + 3.4, pt.z);
+      const cloth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 1.55, 0.025),
+        idx < 2 ? crimsonMat : darkRoofMat
+      );
+      cloth.position.y = -0.78;
+      bannerPivot.add(cloth);
+      this.group.add(bannerPivot);
+      this.clothBanners.push({ pivot: bannerPivot, phase: idx * 1.3 });
+    });
+
+    // Warm flickering amber lantern light pools near Wayfarer Shrine & Seal Altar
+    this.lanternLights = [];
+    [
+      { x: -3.8, z: 20.5 },
+      { x: 3.8, z: 20.5 },
+      { x: 0, z: -24 },
+    ].forEach((lp, idx) => {
+      const ly = getGroundOnlyHeight(lp.x, lp.z);
+      const light = new THREE.PointLight(0xffa94d, 4.5, 16, 1.6);
+      light.position.set(lp.x, ly + 2.4, lp.z);
+      this.group.add(light);
+      this.lanternLights.push({ light, phase: idx * 2.1 });
+    });
+
+    // Floating golden fireflies near Wayfarer Shrine & Seal Altar
+    const ffCount = 48;
+    const ffPos = new Float32Array(ffCount * 3);
+    this._fireflySeeds = [];
+    for (let i = 0; i < ffCount; i++) {
+      const nearShrine = i < 32;
+      const cx = nearShrine ? WORLD_LANDMARKS.shrine.x : SEAL_ALTAR_POS.x;
+      const cz = nearShrine ? WORLD_LANDMARKS.shrine.z : SEAL_ALTAR_POS.z;
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 2.0 + Math.random() * 10.5;
+      const bx = cx + Math.cos(ang) * rad;
+      const bz = cz + Math.sin(ang) * rad;
+      const by = getGroundOnlyHeight(bx, bz) + 0.8 + Math.random() * 2.6;
+      ffPos[i * 3] = bx;
+      ffPos[i * 3 + 1] = by;
+      ffPos[i * 3 + 2] = bz;
+      this._fireflySeeds.push({ bx, by, bz, phase: Math.random() * Math.PI * 2, spd: 0.7 + Math.random() * 0.8 });
+    }
+    this.fireflyGeo = new THREE.BufferGeometry();
+    this.fireflyGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      color: 0xffd978,
+      size: 0.24,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fireflyPoints = new THREE.Points(this.fireflyGeo, this.fireflyMat);
+    this.group.add(this.fireflyPoints);
+  }
+
   _buildGroundMist() {
     const mistTex = createMistTexture();
     const mistGeo = new THREE.PlaneGeometry(24, 24);
@@ -1234,6 +1510,41 @@ export class OpenWorld {
     }
     if (this.waterMaterial) {
       this.waterMaterial.uniforms.uTime.value = elapsedTime;
+    }
+    if (this._foliageUniforms) {
+      this._foliageUniforms.uTime.value = elapsedTime;
+      this._foliageUniforms.uWind.value = 1.0 + this.phase2Blend * 0.85 + this.phase3Blend * 0.6;
+    }
+    if (this.waterfallUniforms) {
+      this.waterfallUniforms.uTime.value = elapsedTime;
+    }
+    if (this.clothBanners) {
+      const wStr = 1 + this.phase2Blend * 0.8;
+      for (let i = 0; i < this.clothBanners.length; i++) {
+        const cb = this.clothBanners[i];
+        cb.pivot.rotation.x = 0.14 + Math.sin(elapsedTime * 2.8 * wStr + cb.phase) * 0.16 * wStr;
+        cb.pivot.rotation.z = Math.cos(elapsedTime * 2.1 + cb.phase) * 0.08 * wStr;
+      }
+    }
+    if (this.lanternLights) {
+      for (let i = 0; i < this.lanternLights.length; i++) {
+        const ll = this.lanternLights[i];
+        ll.light.intensity = 4.2 + Math.sin(elapsedTime * 7.2 + ll.phase) * 0.75 + this.phase2Blend * 2.2;
+      }
+    }
+    if (this.fireflyGeo && this._fireflySeeds) {
+      const attr = this.fireflyGeo.attributes.position;
+      for (let i = 0; i < this._fireflySeeds.length; i++) {
+        const s = this._fireflySeeds[i];
+        attr.setXYZ(
+          i,
+          s.bx + Math.sin(elapsedTime * s.spd + s.phase) * 0.85,
+          s.by + Math.sin(elapsedTime * (s.spd * 1.4) + s.phase) * 0.45,
+          s.bz + Math.cos(elapsedTime * s.spd + s.phase) * 0.85
+        );
+      }
+      attr.needsUpdate = true;
+      this.fireflyMat.opacity = 0.55 + Math.max(this.phase2Blend, this.phase3Blend) * 0.42;
     }
 
     // Center rain & directional shadow frustum around player as they explore the 260x260 world!

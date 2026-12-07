@@ -30,10 +30,16 @@ export class LockOnCamera {
     this._tempDesiredPos = new THREE.Vector3();
     this._tempDesiredLook = new THREE.Vector3();
     this._shakeOffset = new THREE.Vector3();
+    this._recoilOffset = new THREE.Vector3();
     this._up = new THREE.Vector3(0, 1, 0);
 
     this.trauma = 0;
     this.shakeTime = 0;
+
+    this.motionFovBoost = 0;
+    this.fovPunchTimer = 0;
+    this.fovPunchDuration = 0.22;
+    this.fovPunchDelta = 0;
 
     this.execZoomTimer = 0;
     this.execZoomDuration = 0.65;
@@ -79,6 +85,24 @@ export class LockOnCamera {
     this.trauma = Math.min(1.0, this.trauma + amount);
   }
 
+  addDirectionalRecoil(worldDir, strength = 0.24) {
+    if (!worldDir) return;
+    this._recoilOffset.addScaledVector(worldDir, strength);
+    if (this._recoilOffset.length() > 0.45) {
+      this._recoilOffset.setLength(0.45);
+    }
+  }
+
+  setMotionFov(isFast = false) {
+    this.motionFovBoost = isFast ? 4.0 : 0.0;
+  }
+
+  triggerFovPunch(delta = -3.0, duration = 0.22) {
+    this.fovPunchDelta = delta;
+    this.fovPunchDuration = duration;
+    this.fovPunchTimer = duration;
+  }
+
   triggerExecutionZoom(duration = 0.72) {
     this.execZoomDuration = duration;
     this.execZoomTimer = duration;
@@ -111,8 +135,14 @@ export class LockOnCamera {
       (Math.cos(this.shakeTime * 64.7) + Math.sin(this.shakeTime * 103.5)) * 0.5 * maxOffset,
       Math.sin(this.shakeTime * 48.2) * 0.35 * maxOffset
     );
+    this._recoilOffset.lerp(new THREE.Vector3(), 1 - Math.exp(-18 * dt));
 
-    let targetFov = this.baseFov;
+    let targetFov = this.baseFov + this.motionFovBoost;
+    if (this.fovPunchTimer > 0) {
+      this.fovPunchTimer = Math.max(0, this.fovPunchTimer - dt);
+      const fp = this.fovPunchTimer / Math.max(0.01, this.fovPunchDuration);
+      targetFov += Math.sin(fp * Math.PI) * this.fovPunchDelta;
+    }
     if (this.execZoomTimer > 0) {
       this.execZoomTimer = Math.max(0, this.execZoomTimer - dt);
       const p = this.execZoomTimer / this.execZoomDuration;
@@ -125,11 +155,11 @@ export class LockOnCamera {
       this.camera.updateProjectionMatrix();
     }
 
-    this.camera.position.copy(this._currentPos).add(this._shakeOffset);
+    this.camera.position.copy(this._currentPos).add(this._shakeOffset).add(this._recoilOffset);
     this.camera.lookAt(
-      this._currentLookAt.x + this._shakeOffset.x * 0.45,
-      this._currentLookAt.y + this._shakeOffset.y * 0.45,
-      this._currentLookAt.z
+      this._currentLookAt.x + this._shakeOffset.x * 0.45 + this._recoilOffset.x * 0.35,
+      this._currentLookAt.y + this._shakeOffset.y * 0.45 + this._recoilOffset.y * 0.35,
+      this._currentLookAt.z + this._recoilOffset.z * 0.35
     );
   }
 

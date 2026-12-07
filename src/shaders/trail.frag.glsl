@@ -8,18 +8,26 @@ varying float vSide;
 void main() {
   // vAge: 0.0 at newest blade edge, 1.0 at oldest faded tail
   // vSide: 0.0 at blade base, 1.0 at blade tip
-  float lifeFade = pow(clamp(1.0 - vAge, 0.0, 1.0), 1.45);
 
-  // Sumi-e calligraphy brush bristle texture
-  float brushNoise = 0.84 + 0.16 * sin(vSide * 28.0 + vAge * 14.0) * cos(vAge * 19.0);
-  float widthFade = smoothstep(0.0, 0.24, vSide);
+  // Tapered brush-bristle tail thinning as vAge approaches 1.0
+  float tailTaper = smoothstep(1.0, 0.28, vAge + (1.0 - vSide) * 0.25);
+  float lifeFade = pow(clamp(1.0 - vAge, 0.0, 1.0), 1.35) * tailTaper;
 
-  // Deep wet-ink black core transitioning cleanly into vivid crimson/gold/blue/red edge
-  float edgeGlow = smoothstep(0.56, 0.94, vSide);
+  // Multi-layered sumi-e dry-brush bristle streaks along the swing tail
+  float fineBristles = sin(vSide * 64.0 + vAge * 16.0) * 0.5 + 0.5;
+  float coarseBristles = sin(vSide * 24.0 - vAge * 10.0) * 0.5 + 0.5;
+  float bristleMask = mix(1.0, smoothstep(0.18, 0.72, fineBristles * 0.6 + coarseBristles * 0.4), smoothstep(0.25, 0.88, vAge));
+
+  float widthFade = smoothstep(0.0, 0.22, vSide);
+
+  // Opaque wet-ink core transitioning into crisp luminous edge & razor-white tip glint
+  float edgeGlow = smoothstep(0.52, 0.9, vSide);
+  float razorTip = smoothstep(0.88, 0.99, vSide) * (1.0 - vAge * 0.75);
   vec3 color = mix(uCoreColor, uEdgeColor, edgeGlow);
+  color = mix(color, vec3(1.0, 0.98, 0.92), razorTip * 0.55);
 
-  float alpha = lifeFade * widthFade * brushNoise * uIntensity * 0.96;
-  if (alpha < 0.015) discard;
+  float alpha = lifeFade * widthFade * bristleMask * uIntensity * 0.98;
+  if (alpha < 0.02) discard;
 
-  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.96));
+  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.98));
 }
