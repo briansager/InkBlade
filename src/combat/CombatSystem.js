@@ -1185,6 +1185,7 @@ export class CombatSystem {
     this.comboResetTimer = 0;
     this.duelEnded = false;
     this._phase2BurstDone = false;
+    this.currentSoftTarget = null;
 
     this.stats = this._createEmptyStats();
 
@@ -1236,6 +1237,7 @@ export class CombatSystem {
     this.comboResetTimer = 0;
     this.duelEnded = false;
     this._phase2BurstDone = false;
+    this.currentSoftTarget = null;
     this.stats = this._createEmptyStats();
     this.bossAI.reset();
     if (this.onWeaponChange) {
@@ -1374,7 +1376,73 @@ export class CombatSystem {
     return true;
   }
 
-  handlePlayerInput(input, dt) {
+  _getBaseWeaponRange(weaponType) {
+    if (weaponType === 'lotusSpear') return 4.1;
+    if (weaponType === 'ironStaff') return 3.6;
+    if (weaponType === 'odachi') return 3.5;
+    if (weaponType === 'shadowSickles') return 2.9;
+    return 3.0;
+  }
+
+  /**
+   * Smart Soft-Lock Auto-Aim: scores all alive targets within weaponRange + 3.5m
+   * by proximity and alignment with WASD input (or camera forward if standing still).
+   */
+  findBestSoftTarget(targets, moveWorldDir = null, camForward = null, maxRange = 6.8) {
+    if (!targets || targets.length === 0) return null;
+    const p = this.player;
+
+    let aimX = Math.sin(p.facingYaw);
+    let aimZ = Math.cos(p.facingYaw);
+    if (moveWorldDir && moveWorldDir.lengthSq() > 0.01) {
+      const len = Math.hypot(moveWorldDir.x, moveWorldDir.z);
+      if (len > 0.001) {
+        aimX = moveWorldDir.x / len;
+        aimZ = moveWorldDir.z / len;
+      }
+    } else if (camForward && camForward.lengthSq() > 0.01) {
+      const len = Math.hypot(camForward.x, camForward.z);
+      if (len > 0.001) {
+        aimX = camForward.x / len;
+        aimZ = camForward.z / len;
+      }
+    }
+
+    let best = null;
+    let bestScore = -Infinity;
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (!t || t.isDead || (t.root && !t.root.visible)) continue;
+      const dx = t.position.x - p.position.x;
+      const dz = t.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxRange) continue;
+
+      const dot = dist > 0.01 ? (dx * aimX + dz * aimZ) / dist : 1.0;
+      if (dist > 2.4 && dot < -0.25) continue;
+
+      const proximityScore = 1.0 - dist / maxRange;
+      const alignScore = (dot + 1.0) * 0.5;
+      const bossBias = t.isBoss ? 0.12 : 0;
+      const staggerBias = t.isStaggered ? 0.25 : 0;
+      const score = proximityScore * 1.15 + alignScore * 0.95 + bossBias + staggerBias;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  updateSoftTargetPreview(targets, moveWorldDir = null, camForward = null) {
+    const range = this._getBaseWeaponRange(this.player.weaponType) + 3.5;
+    this.currentSoftTarget = this.findBestSoftTarget(targets, moveWorldDir, camForward, range);
+    return this.currentSoftTarget;
+  }
+
+  handlePlayerInput(input, dt, { targets = [], moveWorldDir = null, camForward = null } = {}) {
     const p = this.player;
     const b = this.boss;
 
@@ -1384,6 +1452,7 @@ export class CombatSystem {
 
     if (p.isDead || p.isStaggered || p.hitstunTimer > 0 || p.healTimer > 0) {
       p.isGuarding = false;
+      p.softLockTarget = null;
       return;
     }
 
@@ -1393,6 +1462,18 @@ export class CombatSystem {
         this.playerComboStep = 0;
       }
     }
+
+    const softRange = this._getBaseWeaponRange(p.weaponType) + 3.5;
+    const snapToBestTarget = () => {
+      const target = this.findBestSoftTarget(targets, moveWorldDir, camForward, softRange);
+      p.softLockTarget = target;
+      if (target) {
+        p.faceTarget(target.position, 1, 100);
+      } else if (moveWorldDir && moveWorldDir.lengthSq() > 0.01) {
+        p.facingYaw = Math.atan2(moveWorldDir.x, moveWorldDir.z);
+      }
+      return target;
+    };
 
     // Weapon Switch / Mid-Combo Switch-Strike (toggles Primary <-> Secondary Inventory slots)
     if (input.consumeWeaponSwitch()) {
@@ -1425,11 +1506,27 @@ export class CombatSystem {
         this.stats.switchStrikes += 1;
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
+        snapToBestTarget();
         this._startAttack(p, 'switchStrike');
         if (this.onSwitchStrike) this.onSwitchStrike();
         this._emitCallout('SWITCH-STRIKE', 'gold');
         return;
       }
+    }
+
+    // Crisp Animation Cancel: RMB Block / Deflect cleanly cancels out of attack recovery frames!
+    if (
+      input.isGuarding() &&
+      !p.isDodging &&
+      p.attack &&
+      !p.attack.isExecution &&
+      p.attack.phase === 'recovery'
+    ) {
+      p.attack = null;
+      p.softLockTarget = null;
+      p.isGuarding = true;
+      p.guardHoldTime = input.guardHoldTime;
+      return;
     }
 
     if (!p.isDodging && !p.attack) {
@@ -1444,7 +1541,7 @@ export class CombatSystem {
       p.attack &&
       !p.attack.isExecution &&
       p.attack.phase === 'recovery' &&
-      p.attack.timer >= p.attack.activeEnd + 0.025;
+      p.attack.timer >= p.attack.activeEnd + 0.02;
 
     if (!canStartNew && !canChainCombo) return;
 
@@ -1453,8 +1550,9 @@ export class CombatSystem {
 
     if (!wantsLight && !wantsHeavy) return;
 
-    const distToBoss = p.position.distanceTo(b.position);
-    if (b.isStaggered && !b.isDead && !b.isTransitioning && distToBoss <= 3.6) {
+    const distToBoss = b && !b.isDead ? p.position.distanceTo(b.position) : Infinity;
+    if (b && b.isStaggered && !b.isDead && !b.isTransitioning && distToBoss <= 4.0) {
+      p.softLockTarget = b;
       p.faceTarget(b.position, 1, 100);
       this._startAttack(p, 'execution');
       this.playerComboStep = 0;
@@ -1471,6 +1569,9 @@ export class CombatSystem {
       shadowSickles: { prefix: 'sickle', steps: 4, heavy: 'sickleHeavy' },
     };
     const wInfo = weaponPrefixMap[p.weaponType] || weaponPrefixMap.twinBlades;
+
+    // Smart Soft-Lock Auto-Aim & Melee Magnetism step-in (never touches camera!)
+    snapToBestTarget();
 
     if (wantsLight) {
       const nextStep = (this.playerComboStep % wInfo.steps) + 1;

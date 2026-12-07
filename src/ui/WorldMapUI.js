@@ -8,12 +8,12 @@ import {
 import { REGIONAL_BOSS_IDS } from '../combat/BossRoster.js';
 
 const FAST_TRAVEL_NODES = [
-  { id: 'shrine', name: 'Wayfarer Shrine', x: 0, z: 22, alwaysOpen: true },
-  { id: 'sealAltar', name: 'Ancient Ink Seal Altar', x: SEAL_ALTAR_POS.x, z: SEAL_ALTAR_POS.z + 3.5, alwaysOpen: true },
-  { id: 'bossArena', name: 'Misty Courtyard Ruins', x: 0, z: -34, bossId: 'kurogane' },
-  { id: 'bambooGrove', name: 'Autumn Bamboo Crossing', x: 38, z: 14, bossId: 'vermilion' },
-  { id: 'mountainSummit', name: 'Shan Shui Summit', x: -40, z: -6, bossId: 'zenko' },
-  { id: 'shadowGorge', name: 'Shadow River Gorge', x: -30, z: 26, bossId: 'kageyama' },
+  { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 32, alwaysOpen: true },
+  { id: 'sealAltar', name: 'Ancient Ink Seal Altar', x: SEAL_ALTAR_POS.x, z: SEAL_ALTAR_POS.z + 4.5, alwaysOpen: true },
+  { id: 'bossArena', name: 'Crimson Maple Ruins', x: 0, z: -72, bossId: 'kurogane' },
+  { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 70, z: 22, bossId: 'vermilion' },
+  { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -72, z: -14, bossId: 'zenko' },
+  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -56, z: 52, bossId: 'kageyama' },
 ];
 
 const BESTIARY_ENTRIES = [
@@ -249,9 +249,26 @@ export class WorldMapUI {
     const ctx = this.ctx;
     const size = this.canvas.width;
 
-    // Rice-paper cartography parchment background
-    ctx.fillStyle = '#e7e0d0';
+    // Rice-paper cartography parchment background + 5 color-coded Biome Washes
+    ctx.fillStyle = '#ece5d6';
     ctx.fillRect(0, 0, size, size);
+
+    const drawMapBiome = (wx, wz, r, rgba) => {
+      const pt = this._worldToCanvas(wx, wz, size);
+      const rad = (r / (WORLD_SIZE * 0.88)) * size;
+      const g = ctx.createRadialGradient(pt.x, pt.y, 6, pt.x, pt.y, rad);
+      g.addColorStop(0, rgba);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawMapBiome(0, 32, 74, 'rgba(255, 148, 196, 0.38)');
+    drawMapBiome(92, 22, 98, 'rgba(54, 174, 96, 0.36)');
+    drawMapBiome(0, -96, 98, 'rgba(224, 68, 48, 0.34)');
+    drawMapBiome(-96, -24, 94, 'rgba(238, 192, 52, 0.38)');
+    drawMapBiome(-78, 56, 90, 'rgba(136, 94, 228, 0.35)');
 
     // Subtle sumi-e grid & compass lines
     ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
@@ -266,14 +283,14 @@ export class WorldMapUI {
       ctx.stroke();
     }
 
-    // Winding Ink-Span River
-    ctx.strokeStyle = 'rgba(46, 72, 92, 0.72)';
-    ctx.lineWidth = 22;
+    // Winding Ink-Span River across 420x420 map
+    ctx.strokeStyle = 'rgba(42, 118, 138, 0.78)';
+    ctx.lineWidth = 18;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -120; wx <= 120; wx += 6) {
+    for (let wx = -200; wx <= 200; wx += 8) {
       const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
-      if (wx === -120) ctx.moveTo(pt.x, pt.y);
+      if (wx === -200) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

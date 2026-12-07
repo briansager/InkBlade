@@ -1,21 +1,23 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from '../world/OpenWorld.js';
 
-const MIN_PITCH = THREE.MathUtils.degToRad(-12);
-const MAX_PITCH = THREE.MathUtils.degToRad(58);
+const MIN_PITCH = THREE.MathUtils.degToRad(-8);
+const MAX_PITCH = THREE.MathUtils.degToRad(52);
 
 export class LockOnCamera {
   constructor(aspect) {
-    this.baseFov = 46;
-    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 240);
+    this.baseFov = 48;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.12, 460);
 
     this.isLockedOn = false;
 
-    // Damped target & current Free Exploration angles (weighty Elden Ring / Sekiro feel)
+    // Damped target & current Free Exploration angles (weighty Ghost of Tsushima / Elden Ring feel)
     this.targetFreeYaw = Math.PI;
-    this.targetFreePitch = 0.26;
+    this.targetFreePitch = 0.24;
     this.freeYaw = Math.PI;
-    this.freePitch = 0.26;
+    this.freePitch = 0.24;
+    this.currentBoomDist = 6.8;
+    this._orbitIdleTimer = 0;
 
     // Subtle mouse framing nudge while locked on (springs smoothly back to 0)
     this.lockNudgeX = 0;
@@ -66,10 +68,11 @@ export class LockOnCamera {
   }
 
   addOrbitDelta(deltaYaw, deltaPitch = 0) {
+    this._orbitIdleTimer = 0;
     if (this.isLockedOn) {
-      // Subtle framing nudge during Lock-On without breaking target lock
-      this.lockNudgeX = THREE.MathUtils.clamp(this.lockNudgeX + deltaYaw * 1.4, -0.75, 0.75);
-      this.lockNudgeY = THREE.MathUtils.clamp(this.lockNudgeY - deltaPitch * 1.1, -0.45, 0.55);
+      // Subtle framing nudge during manual Hard Lock-On without breaking target lock
+      this.lockNudgeX = THREE.MathUtils.clamp(this.lockNudgeX + deltaYaw * 1.2, -0.75, 0.75);
+      this.lockNudgeY = THREE.MathUtils.clamp(this.lockNudgeY - deltaPitch * 0.9, -0.45, 0.55);
       return;
     }
 
@@ -192,10 +195,12 @@ export class LockOnCamera {
     this.camera.lookAt(this._currentLookAt);
   }
 
-  update(dt, playerPos, bossPos = null) {
+  update(dt, playerPos, bossPos = null, { isSprintingForward = false } = {}) {
+    this._orbitIdleTimer += dt;
+
     if (this.isLockedOn && bossPos) {
-      // Gently decay lock-on mouse framing nudge back to center
-      const nudgeDecay = 1 - Math.exp(-4.5 * dt);
+      // Optional manual Hard Lock-On: smooth, non-disorienting framing of both player & target
+      const nudgeDecay = 1 - Math.exp(-4.0 * dt);
       this.lockNudgeX = THREE.MathUtils.lerp(this.lockNudgeX, 0, nudgeDecay);
       this.lockNudgeY = THREE.MathUtils.lerp(this.lockNudgeY, 0, nudgeDecay);
 
@@ -203,7 +208,7 @@ export class LockOnCamera {
       this._tempToBoss.y = 0;
       const dist = this._tempToBoss.length();
 
-      if (dist > 0.05) {
+      if (dist > 0.2) {
         this._tempToBoss.divideScalar(dist);
       } else {
         this._tempToBoss.copy(this._orbitDir);
@@ -212,16 +217,17 @@ export class LockOnCamera {
       if (!this.initialized) {
         this._orbitDir.copy(this._tempToBoss);
       } else {
-        const orbitBlend = 1 - Math.exp(-5.5 * dt);
+        // Gentle angular tracking so close strafing never violently whips the camera
+        const orbitBlend = 1 - Math.exp(-3.6 * dt);
         this._orbitDir.lerp(this._tempToBoss, orbitBlend).normalize();
       }
 
       this._tempRight.crossVectors(this._orbitDir, this._up).normalize();
 
-      const zoomPull = this.execZoomTimer > 0 ? 1.15 : 0;
-      const pullback = THREE.MathUtils.clamp(5.4 + dist * 0.16 - zoomPull, 4.1, 7.6);
-      const height = THREE.MathUtils.clamp(2.55 + dist * 0.07 - zoomPull * 0.3, 2.1, 3.65);
-      const shoulderOffset = 1.1 + this.lockNudgeX;
+      const zoomPull = this.execZoomTimer > 0 ? 1.1 : 0;
+      const pullback = THREE.MathUtils.clamp(5.8 + dist * 0.16 - zoomPull, 4.6, 8.2);
+      const height = THREE.MathUtils.clamp(2.65 + dist * 0.06 - zoomPull * 0.25, 2.2, 3.8);
+      const shoulderOffset = 1.05 + this.lockNudgeX;
 
       this._tempDesiredPos
         .copy(playerPos)
@@ -229,37 +235,74 @@ export class LockOnCamera {
         .addScaledVector(this._tempRight, shoulderOffset);
       this._tempDesiredPos.y = playerPos.y + height + this.lockNudgeY;
 
-      const bossWeight = THREE.MathUtils.clamp(0.58 - dist * 0.012, 0.42, 0.6);
+      const bossWeight = THREE.MathUtils.clamp(0.46 - dist * 0.008, 0.34, 0.5);
       this._tempDesiredLook.lerpVectors(playerPos, bossPos, bossWeight);
-      this._tempDesiredLook.y = Math.max(playerPos.y, bossPos.y) + 1.38;
+      this._tempDesiredLook.y = Math.max(playerPos.y, bossPos.y) + 1.55;
     } else {
-      // Exponential angular damping for buttery 360-degree Free Exploration camera
-      const angleBlend = 1 - Math.exp(-16 * dt);
+      // Default Free Third-Person Camera: smooth critically-damped follow + gentle sprint pitch level
+      if (isSprintingForward && this._orbitIdleTimer > 0.65) {
+        this.targetFreePitch = THREE.MathUtils.lerp(
+          this.targetFreePitch,
+          0.24,
+          1 - Math.exp(-1.6 * dt)
+        );
+      }
+
+      const angleBlend = 1 - Math.exp(-14 * dt);
       this.freeYaw += (this.targetFreeYaw - this.freeYaw) * angleBlend;
       this.freePitch += (this.targetFreePitch - this.freePitch) * angleBlend;
-
-      const dist = 6.6;
-      const horiz = Math.cos(this.freePitch) * dist;
-      const vert = Math.sin(this.freePitch) * dist + 1.65;
 
       const fwdX = Math.sin(this.freeYaw);
       const fwdZ = Math.cos(this.freeYaw);
       this._orbitDir.set(fwdX, 0, fwdZ);
 
-      this._tempDesiredPos.set(
-        playerPos.x - fwdX * horiz,
-        playerPos.y + vert,
-        playerPos.z - fwdZ * horiz
+      const pivotX = playerPos.x;
+      const pivotY = playerPos.y + 1.68;
+      const pivotZ = playerPos.z;
+
+      // Smooth spherical terrain pull-in along the camera boom so slopes never cause jarring snaps
+      const maxBoom = 6.8;
+      let safeBoom = maxBoom;
+      const cosP = Math.cos(this.freePitch);
+      const sinP = Math.sin(this.freePitch);
+
+      for (let s = 1; s <= 4; s++) {
+        const frac = s / 4;
+        const testDist = maxBoom * frac;
+        const tx = pivotX - fwdX * cosP * testDist;
+        const tz = pivotZ - fwdZ * cosP * testDist;
+        const ty = pivotY + sinP * testDist;
+        const groundY = getTerrainHeight(tx, tz) + 0.95;
+        if (ty < groundY) {
+          safeBoom = Math.min(safeBoom, Math.max(2.6, testDist * 0.82));
+        }
+      }
+
+      const boomSpeed = safeBoom < this.currentBoomDist ? 14 : 5.5;
+      this.currentBoomDist = THREE.MathUtils.lerp(
+        this.currentBoomDist,
+        safeBoom,
+        1 - Math.exp(-boomSpeed * dt)
       );
+
+      const horiz = cosP * this.currentBoomDist;
+      const vert = sinP * this.currentBoomDist;
+
+      this._tempDesiredPos.set(
+        pivotX - fwdX * horiz,
+        pivotY + vert,
+        pivotZ - fwdZ * horiz
+      );
+      // Look slightly above upper torso & forward so incoming enemies and vistas stay framed cleanly
       this._tempDesiredLook.set(
-        playerPos.x + fwdX * 1.4,
-        playerPos.y + 1.5,
-        playerPos.z + fwdZ * 1.4
+        pivotX + fwdX * 1.9,
+        pivotY + 0.12,
+        pivotZ + fwdZ * 1.9
       );
     }
 
-    // Ground-collision height clamp so camera never clips underground on slopes or bridges
-    const minCamY = getTerrainHeight(this._tempDesiredPos.x, this._tempDesiredPos.z) + 1.2;
+    // Final gentle ground safety lift
+    const minCamY = getTerrainHeight(this._tempDesiredPos.x, this._tempDesiredPos.z) + 0.95;
     if (this._tempDesiredPos.y < minCamY) {
       this._tempDesiredPos.y = minCamY;
     }
@@ -269,8 +312,8 @@ export class LockOnCamera {
       this._currentLookAt.copy(this._tempDesiredLook);
       this.initialized = true;
     } else {
-      const posBlend = 1 - Math.exp(-8.5 * dt);
-      const lookBlend = 1 - Math.exp(-10.5 * dt);
+      const posBlend = 1 - Math.exp(-10.5 * dt);
+      const lookBlend = 1 - Math.exp(-12.5 * dt);
       this._currentPos.lerp(this._tempDesiredPos, posBlend);
       this._currentLookAt.lerp(this._tempDesiredLook, lookBlend);
     }

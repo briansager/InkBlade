@@ -77,7 +77,7 @@ export class LockOnReticle {
     scene.add(this.group);
   }
 
-  update(dt, targetEntity = null) {
+  update(dt, targetEntity = null, mode = 'hard') {
     if (!targetEntity || targetEntity.isDead) {
       this.group.visible = false;
       return;
@@ -94,6 +94,20 @@ export class LockOnReticle {
     const posRatio =
       targetEntity.maxPosture > 0 ? targetEntity.posture / targetEntity.maxPosture : 1;
     const nearBreak = !targetEntity.isStaggered && posRatio <= 0.32;
+
+    if (mode === 'soft') {
+      // Subtle, crisp Soft-Target Ground Ring (distinct from bold Hard Lock-On ring)
+      const breathe = 0.88 + Math.sin(this.time * 4.2) * 0.04;
+      this.outerMat.color.setHex(nearBreak ? 0xff4c54 : 0xf4ead6);
+      this.outerMat.opacity = nearBreak ? 0.65 : 0.46;
+      this.outerRing.scale.setScalar(breathe);
+      this.innerRing.visible = false;
+      this.outerRing.rotation.z += dt * 0.55;
+      return;
+    }
+
+    this.innerRing.visible = true;
+    this.outerMat.opacity = 0.9;
 
     if (targetEntity.isStaggered) {
       const pulse = 1.0 + Math.sin(this.time * 12) * 0.12;

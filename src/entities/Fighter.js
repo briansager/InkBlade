@@ -269,6 +269,7 @@ export class Fighter {
     this.isDead = false;
 
     this.attack = null;
+    this.softLockTarget = null;
 
     // Physics & locomotion state
     this.velocity = new THREE.Vector3();
@@ -1250,11 +1251,17 @@ export class Fighter {
     if (this.isDodging || this.dodgeCooldown > 0 || this.isStaggered || this.hitstunTimer > 0 || this.isDead) {
       return false;
     }
-    if (this.attack && this.attack.phase !== 'recovery') {
+    // Allow crisp Dodge cancels out of attack recovery (and very end of active swing)
+    if (
+      this.attack &&
+      this.attack.phase !== 'recovery' &&
+      !(this.attack.phase === 'active' && this.attack.timer >= this.attack.activeEnd - 0.04)
+    ) {
       return false;
     }
 
     this.attack = null;
+    this.softLockTarget = null;
     this.isGuarding = false;
     this.isDodging = true;
     this.dodgeTimer = 0;
@@ -1330,11 +1337,40 @@ export class Fighter {
     } else if (this.attack) {
       const atk = this.attack;
       let lunge = 0;
-      if (atk.phase === 'windup' && atk.timer > atk.windup * 0.55) {
-        lunge = atk.lungeSpeed * 0.55;
-      } else if (atk.phase === 'active') {
-        lunge = atk.lungeSpeed;
+
+      // Smart Soft-Lock Magnetism Step-In (rotates toward target & stops cleanly at ideal strike distance)
+      const st = this.role === 'player' ? this.softLockTarget : null;
+      if (st && !st.isDead && (atk.phase === 'windup' || atk.phase === 'active')) {
+        const dx = st.position.x - this.root.position.x;
+        const dz = st.position.z - this.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.05) {
+          const desiredYaw = Math.atan2(dx, dz);
+          const diff = shortestAngleDiff(this.facingYaw, desiredYaw);
+          this.facingYaw += diff * (1 - Math.exp(-18 * dt));
+        }
+
+        const targetRadius = st.radius || 0.6;
+        const idealDist = this.radius + targetRadius + (atk.isHeavy ? 0.95 : 0.78);
+        if (dist > idealDist) {
+          const baseLunge =
+            atk.phase === 'windup' && atk.timer > atk.windup * 0.35
+              ? Math.max(atk.lungeSpeed * 0.85, 8.2)
+              : atk.phase === 'active'
+                ? Math.max(atk.lungeSpeed * 1.15, 9.4)
+                : 0;
+          // Clamp step so player never overshoots or clips through the target
+          const maxStepSpeed = Math.max(0, (dist - idealDist) / Math.max(dt, 0.016));
+          lunge = Math.min(baseLunge, maxStepSpeed);
+        }
+      } else {
+        if (atk.phase === 'windup' && atk.timer > atk.windup * 0.55) {
+          lunge = atk.lungeSpeed * 0.55;
+        } else if (atk.phase === 'active') {
+          lunge = atk.lungeSpeed;
+        }
       }
+
       const fwdX = Math.sin(this.facingYaw);
       const fwdZ = Math.cos(this.facingYaw);
       this.velocity.set(fwdX * lunge, 0, fwdZ * lunge);

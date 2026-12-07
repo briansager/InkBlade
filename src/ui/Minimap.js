@@ -3,6 +3,7 @@ import {
   WORLD_LANDMARKS,
   BRIDGES,
   getRiverCenterZ,
+  getBiomeAt,
 } from '../world/OpenWorld.js';
 
 export class Minimap {
@@ -29,31 +30,37 @@ export class Minimap {
 
   _getCurrentZoneName(px, pz) {
     const dBoss = Math.hypot(px - WORLD_LANDMARKS.bossArena.x, pz - WORLD_LANDMARKS.bossArena.z);
-    if (dBoss < 21) return 'MISTY COURTYARD RUINS';
+    if (dBoss < 28) return 'CRIMSON MAPLE RUINS';
 
     const dShrine = Math.hypot(px - WORLD_LANDMARKS.shrine.x, pz - WORLD_LANDMARKS.shrine.z);
-    if (dShrine < 16) return 'WAYFARER SHRINE';
+    if (dShrine < 22) return 'SAKURA SANCTUARY';
 
     const dMtn = Math.hypot(
       px - WORLD_LANDMARKS.mountainSummit.x,
       pz - WORLD_LANDMARKS.mountainSummit.z
     );
-    if (dMtn < 21) return 'SHAN SHUI SUMMIT';
+    if (dMtn < 30) return 'GOLDEN GINKGO SUMMIT';
 
     const dBamboo = Math.hypot(
       px - WORLD_LANDMARKS.bambooGrove.x,
       pz - WORLD_LANDMARKS.bambooGrove.z
     );
-    if (dBamboo < 21) return 'AUTUMN BAMBOO CROSSING';
+    if (dBamboo < 32) return 'EMERALD BAMBOO SEA';
 
     const dGorge = Math.hypot(
       px - WORLD_LANDMARKS.shadowGorge.x,
       pz - WORLD_LANDMARKS.shadowGorge.z
     );
-    if (dGorge < 20) return 'SHADOW RIVER GORGE';
+    if (dGorge < 30) return 'INDIGO WISTERIA GORGE';
 
-    if (Math.abs(pz - getRiverCenterZ(px)) < 11) return 'INK-SPAN RIVER';
-    return 'SUMI-E VALLEY';
+    if (Math.abs(pz - getRiverCenterZ(px)) < 12) return 'INK-SPAN RIVER';
+
+    const b = getBiomeAt(px, pz);
+    if (b === 'bamboo') return 'EMERALD BAMBOO SEA';
+    if (b === 'maple') return 'CRIMSON MAPLE VALE';
+    if (b === 'ginkgo') return 'GOLDEN GINKGO PASS';
+    if (b === 'wisteria') return 'INDIGO WISTERIA GORGE';
+    return 'SAKURA SANCTUARY';
   }
 
   update(playerPos, playerYaw, bosses = [], chests = [], roamingEnemies = []) {
@@ -69,16 +76,34 @@ export class Minimap {
     ctx.arc(half, half, half - 2, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.fillStyle = '#e7e1d4';
+    ctx.fillStyle = '#ebe4d6';
     ctx.fillRect(0, 0, size, size);
 
-    // Winding sumi-e river
-    ctx.strokeStyle = 'rgba(54, 78, 94, 0.72)';
-    ctx.lineWidth = 9;
+    // Subtle color-coded 5-biome watercolor washes on the minimap
+    const drawBiomeWash = (wx, wz, r, rgba) => {
+      const pt = this._worldToMap(wx, wz, size);
+      const rad = (r / (WORLD_SIZE * 0.85)) * size;
+      const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, rad);
+      g.addColorStop(0, rgba);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawBiomeWash(0, 32, 65, 'rgba(255, 160, 200, 0.32)');
+    drawBiomeWash(92, 22, 85, 'rgba(58, 172, 96, 0.32)');
+    drawBiomeWash(0, -96, 85, 'rgba(222, 68, 54, 0.30)');
+    drawBiomeWash(-96, -24, 80, 'rgba(235, 190, 56, 0.34)');
+    drawBiomeWash(-78, 56, 78, 'rgba(136, 98, 224, 0.32)');
+
+    // Winding river across the 420x420 realm
+    ctx.strokeStyle = 'rgba(42, 118, 136, 0.78)';
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    for (let wx = -120; wx <= 120; wx += 8) {
+    for (let wx = -200; wx <= 200; wx += 10) {
       const pt = this._worldToMap(wx, getRiverCenterZ(wx), size);
-      if (wx === -120) ctx.moveTo(pt.x, pt.y);
+      if (wx === -200) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

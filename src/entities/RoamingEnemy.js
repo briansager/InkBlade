@@ -7,16 +7,22 @@ import {
 } from '../world/OpenWorld.js';
 
 export const ROAMING_SPAWNS = [
-  { id: 'ashigaru_west_road', archetype: 'ashigaru', x: -14, z: 12 },
-  { id: 'ashigaru_east_road', archetype: 'ashigaru', x: 18, z: 14 },
-  { id: 'wolf_se_trail_1', archetype: 'wolf', x: 28, z: 28 },
-  { id: 'wolf_se_trail_2', archetype: 'wolf', x: 34, z: 24 },
-  { id: 'ronin_north_bridge', archetype: 'ronin', x: 4, z: -26 },
-  { id: 'ashigaru_nw_ruins', archetype: 'ashigaru', x: -16, z: -30 },
-  { id: 'ronin_mountain_pass', archetype: 'ronin', x: -28, z: 10 },
-  { id: 'wolf_gorge_path', archetype: 'wolf', x: -22, z: 32 },
-  { id: 'ronin_east_bridge', archetype: 'ronin', x: 46, z: -20 },
-  { id: 'ashigaru_north_bank', archetype: 'ashigaru', x: 24, z: -26 },
+  { id: 'ashigaru_sakura_west', archetype: 'ashigaru', x: -20, z: 22 },
+  { id: 'ashigaru_sakura_east', archetype: 'ashigaru', x: 24, z: 24 },
+  { id: 'wolf_sakura_south', archetype: 'wolf', x: 34, z: 48 },
+  { id: 'wolf_bamboo_entry_1', archetype: 'wolf', x: 54, z: 32 },
+  { id: 'wolf_bamboo_entry_2', archetype: 'wolf', x: 62, z: 24 },
+  { id: 'ronin_bamboo_bridge', archetype: 'ronin', x: 74, z: -22 },
+  { id: 'ashigaru_bamboo_north', archetype: 'ashigaru', x: 46, z: -38 },
+  { id: 'ronin_maple_gate', archetype: 'ronin', x: 4, z: -56 },
+  { id: 'ashigaru_maple_west', archetype: 'ashigaru', x: -24, z: -64 },
+  { id: 'ashigaru_maple_east', archetype: 'ashigaru', x: 26, z: -68 },
+  { id: 'ronin_ginkgo_pass', archetype: 'ronin', x: -56, z: -4 },
+  { id: 'wolf_ginkgo_slope', archetype: 'wolf', x: -72, z: -48 },
+  { id: 'ashigaru_ginkgo_ridge', archetype: 'ashigaru', x: -46, z: -54 },
+  { id: 'ronin_wisteria_bridge', archetype: 'ronin', x: -68, z: -4 },
+  { id: 'wolf_wisteria_trail', archetype: 'wolf', x: -42, z: 48 },
+  { id: 'ashigaru_wisteria_arch', archetype: 'ashigaru', x: -52, z: 66 },
 ];
 
 const ARCHETYPE_CONFIG = {
@@ -462,7 +468,7 @@ export class RoamingEnemy {
       Math.hypot(
         player.position.x - WORLD_LANDMARKS.shrine.x,
         player.position.z - WORLD_LANDMARKS.shrine.z
-      ) < 12.2;
+      ) < 15.0;
 
     // State transitions
     if (this.aiState === 'leash') {

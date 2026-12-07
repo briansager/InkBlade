@@ -67,7 +67,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 // Scene & OpenWorld
@@ -528,8 +528,8 @@ function updatePointerLockPill() {
   pointerLockPill.classList.toggle('hidden', !shouldShow);
 }
 
-// Engage a specific boss cleanly
-function engageBoss(bossFighter) {
+// Engage a specific boss cleanly (Free Camera stays default unless player explicitly toggles Hard Lock-On!)
+function engageBoss(bossFighter, { autoLockCamera = false } = {}) {
   if (!bossFighter || bossFighter.isDead) return;
   lockedRoamingEnemy = null;
   engagedBoss = bossFighter;
@@ -538,7 +538,9 @@ function engageBoss(bossFighter) {
   hud.setBossMeta(bossFighter.bossConfig);
   hud.setBossPhase(bossFighter.phase);
   if (hud.bossHud) hud.bossHud.classList.remove('hud-hidden');
-  lockOnCamera.setLockedOn(true);
+  if (autoLockCamera) {
+    lockOnCamera.setLockedOn(true);
+  }
   world.setPhase(bossFighter.phase);
   flowMedia.setPhase(bossFighter.phase);
 }
@@ -982,7 +984,7 @@ function toggleLockOn() {
     }
 
     if (nearestBoss && (!nearestRoaming || bestBossDist <= bestRoamingDist + 4)) {
-      engageBoss(nearestBoss);
+      engageBoss(nearestBoss, { autoLockCamera: true });
       showToast(`LOCKED ON · ${nearestBoss.bossConfig.shortName}`);
     } else if (nearestRoaming) {
       lockedRoamingEnemy = nearestRoaming;
@@ -1478,11 +1480,29 @@ function fixedUpdate(dt) {
     moveWorldDir.normalize();
   }
 
+  // Gather all alive targets for Smart Soft-Lock Auto-Aim & Reticle preview
+  const combatTargets = [];
+  for (let i = 0; i < bosses.length; i++) {
+    const b = bosses[i];
+    if (!b.isDead && b.root.visible) combatTargets.push(b);
+  }
+  if (!isSparringDojo) {
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      const e = roamingEnemies[i];
+      if (!e.isDead && e.root.visible) combatTargets.push(e);
+    }
+  }
+  combat.updateSoftTargetPreview(combatTargets, moveWorldDir, forward);
+
   if (!combat.duelEnded) {
     if (input.consumeDodge()) {
       player.startDodge(moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null);
     }
-    combat.handlePlayerInput(input, simDt);
+    combat.handlePlayerInput(input, simDt, {
+      targets: combatTargets,
+      moveWorldDir,
+      camForward: forward,
+    });
   }
 
   const bossMoveDir =
@@ -1675,19 +1695,24 @@ function fixedUpdate(dt) {
 
   const vfxDt = dt * Math.max(timeScale, 0.55);
   impactVfx.update(vfxDt);
-  const lockedEntity =
+  const hardLockedEntity =
     lockOnCamera.isLockedOn && engagedBoss && !engagedBoss.isDead
       ? engagedBoss
       : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
         ? lockedRoamingEnemy
         : null;
-  lockOnReticle.update(dt, lockedEntity);
-  const camTargetPos = engagedBoss
-    ? engagedBoss.position
-    : lockOnCamera.isLockedOn && lockedRoamingEnemy && !lockedRoamingEnemy.isDead
-      ? lockedRoamingEnemy.position
-      : null;
-  lockOnCamera.update(dt, player.position, camTargetPos);
+  if (hardLockedEntity) {
+    lockOnReticle.update(dt, hardLockedEntity, 'hard');
+  } else if (combat.currentSoftTarget && !combat.currentSoftTarget.isDead) {
+    lockOnReticle.update(dt, combat.currentSoftTarget, 'soft');
+  } else {
+    lockOnReticle.update(dt, null);
+  }
+
+  const camTargetPos = hardLockedEntity ? hardLockedEntity.position : null;
+  const isSprintingForward =
+    !combat.duelEnded && input.isSprinting() && axes.y > 0.35;
+  lockOnCamera.update(dt, player.position, camTargetPos, { isSprintingForward });
   world.update(elapsedTime, dt, player.position);
   hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
   minimap.update(

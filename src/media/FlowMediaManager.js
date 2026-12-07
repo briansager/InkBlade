@@ -274,9 +274,9 @@ export class FlowMediaManager {
     } else if (this._skirmishHoldTimer > 0) {
       desiredTrack = 'battle';
     } else if (playerPos) {
-      const distShrine = Math.hypot(playerPos.x - 0, playerPos.z - 22);
-      const inBambooZone = playerPos.x > 25;
-      desiredTrack = distShrine < 18 || inBambooZone ? 'bamboo' : 'mountain';
+      const distShrine = Math.hypot(playerPos.x - 0, playerPos.z - 32);
+      const inBambooZone = playerPos.x > 40;
+      desiredTrack = distShrine < 24 || inBambooZone ? 'bamboo' : 'mountain';
     } else {
       desiredTrack = 'mountain';
     }

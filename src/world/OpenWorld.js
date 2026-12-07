@@ -6,23 +6,23 @@ import waterFrag from '../shaders/water.frag.glsl?raw';
 import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
 import { TREASURE_CHESTS } from '../progression/Inventory.js';
 
-export const WORLD_SIZE = 260;
-export const WORLD_BOUND = 108;
-export const RIVER_HALF_WIDTH = 7.2;
-export const BLACKSMITH_POS = { x: 4.8, z: 19.5 };
-export const SEAL_ALTAR_POS = { x: 0, z: -24 };
+export const WORLD_SIZE = 420;
+export const WORLD_BOUND = 186;
+export const RIVER_HALF_WIDTH = 8.2;
+export const BLACKSMITH_POS = { x: 6.2, z: 29.0 };
+export const SEAL_ALTAR_POS = { x: 0, z: -34 };
 
 export function getRiverCenterZ(x) {
-  return -12 + Math.sin(x * 0.045) * 9.0;
+  return -16 + Math.sin(x * 0.028) * 14.0;
 }
 
 export const WORLD_LANDMARKS = {
-  shrine: { name: 'Wayfarer Shrine', x: 0, z: 22, radius: 11 },
-  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -24, radius: 10 },
-  bossArena: { name: 'Misty Courtyard Ruins', x: 0, z: -48, radius: 14.5 },
-  mountainSummit: { name: 'Shan Shui Mountain Summit', x: -52, z: -12, radius: 13.5 },
-  bambooGrove: { name: 'Autumn Bamboo Crossing', x: 50, z: 14, radius: 14.5 },
-  shadowGorge: { name: 'Shadow River Gorge', x: -42, z: 28, radius: 14 },
+  shrine: { name: 'Wayfarer Sakura Sanctuary', x: 0, z: 32, radius: 13 },
+  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -34, radius: 10 },
+  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -96, radius: 16.5 },
+  bambooGrove: { name: 'Emerald Bamboo Sea', x: 92, z: 22, radius: 16 },
+  mountainSummit: { name: 'Golden Ginkgo Summit', x: -96, z: -24, radius: 15 },
+  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -78, z: 56, radius: 15.5 },
 };
 
 export const BRIDGES = [
@@ -30,23 +30,127 @@ export const BRIDGES = [
     name: 'Ink-Span Bridge',
     x: 0,
     zCenter: getRiverCenterZ(0),
+    halfWidth: 3.4,
+    halfLength: 11.2,
+    archHeight: 2.35,
+  },
+  {
+    name: 'Emerald Crossing Bridge',
+    x: 74,
+    zCenter: getRiverCenterZ(74),
     halfWidth: 3.1,
-    halfLength: 9.8,
+    halfLength: 11.2,
     archHeight: 2.15,
   },
   {
-    name: 'Autumn Crossing Bridge',
-    x: 46,
-    zCenter: getRiverCenterZ(46),
-    halfWidth: 2.8,
-    halfLength: 9.8,
-    archHeight: 1.95,
+    name: 'Wisteria Span Bridge',
+    x: -68,
+    zCenter: getRiverCenterZ(-68),
+    halfWidth: 3.1,
+    halfLength: 11.2,
+    archHeight: 2.15,
   },
 ];
+
+// Vibrant Ghost of Tsushima / Okami-inspired Biome Atmospheric Palettes
+const BIOME_PALETTES = {
+  sakura: {
+    name: 'WAYFARER SAKURA SANCTUARY',
+    fog: new THREE.Color(0xf4e4dc),
+    skyTop: new THREE.Color(0x6da8dc),
+    skyHorizon: new THREE.Color(0xfce6da),
+    sun: new THREE.Color(0xffdfa8),
+    hemiSky: new THREE.Color(0xfff4ea),
+    hemiGround: new THREE.Color(0x88a47c),
+    petalHex: 0xffa6ca,
+  },
+  bamboo: {
+    name: 'EMERALD BAMBOO SEA',
+    fog: new THREE.Color(0xd2e8d8),
+    skyTop: new THREE.Color(0x4b9478),
+    skyHorizon: new THREE.Color(0xdcf0df),
+    sun: new THREE.Color(0xfff0b8),
+    hemiSky: new THREE.Color(0xe6f8e8),
+    hemiGround: new THREE.Color(0x4a7a52),
+    petalHex: 0x62c478,
+  },
+  maple: {
+    name: 'CRIMSON MAPLE RUINS',
+    fog: new THREE.Color(0xedd2c4),
+    skyTop: new THREE.Color(0x826c8c),
+    skyHorizon: new THREE.Color(0xf5c8ae),
+    sun: new THREE.Color(0xffb880),
+    hemiSky: new THREE.Color(0xffe4d2),
+    hemiGround: new THREE.Color(0x8f4e3c),
+    petalHex: 0xe6362e,
+  },
+  ginkgo: {
+    name: 'GOLDEN GINKGO SUMMIT',
+    fog: new THREE.Color(0xe6e4d4),
+    skyTop: new THREE.Color(0x4c88c4),
+    skyHorizon: new THREE.Color(0xf4ebd0),
+    sun: new THREE.Color(0xffe696),
+    hemiSky: new THREE.Color(0xf8f4df),
+    hemiGround: new THREE.Color(0x8a825c),
+    petalHex: 0xffcf40,
+  },
+  wisteria: {
+    name: 'INDIGO WISTERIA GORGE',
+    fog: new THREE.Color(0xb8b2d6),
+    skyTop: new THREE.Color(0x363268),
+    skyHorizon: new THREE.Color(0xc4b8e6),
+    sun: new THREE.Color(0xd8c8ff),
+    hemiSky: new THREE.Color(0xdcd4f8),
+    hemiGround: new THREE.Color(0x4a4268),
+    petalHex: 0xb788ff,
+  },
+};
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Returns normalized blend weights across the 5 colorful biomes at (x, z).
+ */
+export function getBiomeWeights(x, z) {
+  const centers = {
+    sakura: { x: 0, z: 32, r: 58 },
+    bamboo: { x: 96, z: 22, r: 72 },
+    maple: { x: 0, z: -96, r: 76 },
+    ginkgo: { x: -96, z: -26, r: 72 },
+    wisteria: { x: -80, z: 62, r: 68 },
+  };
+  const weights = {};
+  let sum = 0;
+  for (const [key, c] of Object.entries(centers)) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    const w = Math.exp(-(d * d) / (2 * c.r * c.r));
+    weights[key] = w;
+    sum += w;
+  }
+  if (sum < 0.0001) {
+    weights.sakura = 1;
+    return weights;
+  }
+  for (const k of Object.keys(weights)) {
+    weights[k] /= sum;
+  }
+  return weights;
+}
+
+export function getBiomeAt(x, z) {
+  const w = getBiomeWeights(x, z);
+  let bestKey = 'sakura';
+  let bestVal = -1;
+  for (const [k, v] of Object.entries(w)) {
+    if (v > bestVal) {
+      bestVal = v;
+      bestKey = k;
+    }
+  }
+  return bestKey;
 }
 
 /**
@@ -64,76 +168,78 @@ export function sampleBridgeHeight(x, z) {
 }
 
 /**
- * Pure ground height (excluding bridge decks) used for terrain mesh generation & riverbanks.
+ * Pure ground height (excluding bridge decks) for the expanded 420x420 multi-biome terrain.
  */
 export function getGroundOnlyHeight(x, z) {
-  // Flatten Central Wayfarer Shrine, Seal Altar & all 4 Regional Boss Landmarks
   const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
   const dAltar = Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z);
   const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
   const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
-  const flatMask =
-    smoothstep(9.5, 19, dShrine) *
-    smoothstep(6.5, 13, dAltar) *
-    smoothstep(14.5, 24, dBoss) *
-    smoothstep(13.5, 22, dBamboo) *
-    smoothstep(13.0, 21, dGorge);
 
-  // Subtle rolling ink-wash valley undulation
+  const flatMask =
+    smoothstep(12, 24, dShrine) *
+    smoothstep(7.5, 16, dAltar) *
+    smoothstep(16.5, 28, dBoss) *
+    smoothstep(16, 28, dBamboo) *
+    smoothstep(15.5, 27, dGorge);
+
+  // Rolling terraced hills & valley undulation
   let h =
-    (Math.sin(x * 0.055) * Math.cos(z * 0.055) * 1.15 +
-      Math.sin((x + z) * 0.032) * 0.85) *
+    (Math.sin(x * 0.032) * Math.cos(z * 0.034) * 2.1 +
+      Math.sin((x + z) * 0.02) * 1.35 +
+      Math.cos(x * 0.065 - z * 0.045) * 0.55) *
     flatMask;
 
-  // West Elevated Mountain Trail & Summit Plateau (-52, -12)
-  const dSummit = Math.hypot(x - (-52), z - (-12));
-  const summitLift = (1 - smoothstep(10, 32, dSummit)) * 6.8;
-  // Walkable gentle south-east ramp leading up toward the summit
-  const dRamp = Math.hypot(x - (-34), z - 6);
-  const rampLift = (1 - smoothstep(6, 22, dRamp)) * 2.8;
+  // Golden Ginkgo & Pine Summit terraced alpine elevation (-96, -24)
+  const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
+  const summitLift = (1 - smoothstep(14, 48, dSummit)) * 8.6;
+  // Gentle stepped eastern approach ramp toward the summit
+  const dRamp = Math.hypot(x - (-60), z - (-4));
+  const rampLift = (1 - smoothstep(8, 30, dRamp)) * 3.8;
   h += Math.max(summitLift, rampLift);
 
-  // Perimeter rising Shan Shui cliff walls near edges
+  // Elevated terraced northern approach to Crimson Maple Ruins
+  const dMapleTerrace = Math.hypot(x - 0, z - (-96));
+  h += (1 - smoothstep(18, 46, dMapleTerrace)) * 2.2;
+
+  // Indigo Wisteria Gorge subtle valley depression
+  const gorgeDip = (1 - smoothstep(16, 36, dGorge)) * 1.1;
+  h -= gorgeDip * smoothstep(0, 8, dGorge);
+
+  // Perimeter Shan Shui rising cliffs near world edges
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-  if (edgeDist > 92) {
-    h += smoothstep(92, 128, edgeDist) * 14.0;
+  if (edgeDist > 165) {
+    h += smoothstep(165, 208, edgeDist) * 22.0;
   }
 
-  // Carve flowing river channel
+  // Carve winding river channel
   const riverZ = getRiverCenterZ(x);
   const dRiver = Math.abs(z - riverZ);
-  if (dRiver < RIVER_HALF_WIDTH + 4.5) {
-    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.5, RIVER_HALF_WIDTH + 4.5, dRiver);
-    h = THREE.MathUtils.lerp(h, -2.25, carve);
+  if (dRiver < RIVER_HALF_WIDTH + 5.5) {
+    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.5, RIVER_HALF_WIDTH + 5.5, dRiver);
+    h = THREE.MathUtils.lerp(h, -2.4, carve);
   }
 
   return h;
 }
 
-/**
- * Returns exact walkable height at (x, z), seamlessly supporting arched bridges & mountain ramps.
- */
 export function getTerrainHeight(x, z) {
   const bridgeY = sampleBridgeHeight(x, z);
   if (bridgeY !== null) return bridgeY;
   return getGroundOnlyHeight(x, z);
 }
 
-/**
- * Enforces solid world bounds, bridge railings, and riverbank boundaries.
- */
 export function resolveWorldCollision(pos, radius = 0.55) {
-  // Outer world boundary
   pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_BOUND + radius, WORLD_BOUND - radius);
   pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_BOUND + radius, WORLD_BOUND - radius);
 
-  // Check if crossing a bridge
+  // Walkable arched bridges
   for (let i = 0; i < BRIDGES.length; i++) {
     const b = BRIDGES[i];
     if (
-      Math.abs(zClampCheck(pos.z, b.zCenter, b.halfLength - 0.25)) === 0 &&
-      Math.abs(pos.x - b.x) <= b.halfWidth + 1.4
+      Math.abs(pos.z - b.zCenter) <= b.halfLength - 0.25 &&
+      Math.abs(pos.x - b.x) <= b.halfWidth + 1.5
     ) {
       const innerHalf = b.halfWidth - radius - 0.12;
       pos.x = THREE.MathUtils.clamp(pos.x, b.x - innerHalf, b.x + innerHalf);
@@ -153,72 +259,42 @@ export function resolveWorldCollision(pos, radius = 0.55) {
   pos.y = getTerrainHeight(pos.x, pos.z);
 }
 
-function zClampCheck(z, center, halfLen) {
-  return Math.abs(z - center) <= halfLen ? 0 : 1;
-}
-
-function createBossRingTexture() {
+function createBossRingTexture(accentHex = '#c9262e') {
   const size = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  const cx = size / 2;
-  const cy = size / 2;
+  const half = size / 2;
 
-  const baseGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, size * 0.5);
-  baseGrad.addColorStop(0, '#ebe6dc');
-  baseGrad.addColorStop(0.7, '#dfd9cc');
-  baseGrad.addColorStop(1, '#cfc8b9');
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, size, size);
+  ctx.clearRect(0, 0, size, size);
 
-  // Bold hand-brushed black ink Ensō combat ring
-  for (let pass = 0; pass < 3; pass++) {
-    ctx.strokeStyle = pass === 0 ? 'rgba(14, 16, 22, 0.86)' : 'rgba(18, 20, 26, 0.32)';
-    ctx.lineWidth = pass === 0 ? 12 : 4 + pass * 3;
+  // Stone courtyard wash disc
+  const grad = ctx.createRadialGradient(half, half, 40, half, half, half - 14);
+  grad.addColorStop(0, 'rgba(240, 234, 222, 0.72)');
+  grad.addColorStop(0.74, 'rgba(205, 198, 185, 0.62)');
+  grad.addColorStop(1, 'rgba(180, 174, 162, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(half, half, half - 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hand-brushed Ensō ink battle ring
+  ctx.strokeStyle = 'rgba(20, 22, 28, 0.84)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.lineWidth = 12 - i * 2.2;
     ctx.beginPath();
-    ctx.arc(cx + (pass - 1) * 2, cy + (pass - 1) * 1.5, 462 - pass * 4, 0.08, Math.PI * 1.94);
+    ctx.arc(half, half, half - 62 + i * 3, 0.14 + i * 0.04, Math.PI * 1.88 - i * 0.03);
     ctx.stroke();
   }
 
-  ctx.strokeStyle = 'rgba(206, 42, 48, 0.52)';
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(cx, cy, 444, 0, Math.PI * 2);
+  ctx.arc(half, half, half * 0.56, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(16, 18, 24, 0.52)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 128, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function createMistTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  for (let i = 0; i < 6; i++) {
-    const cx = size * (0.3 + ((i * 29) % 40) / 100);
-    const cy = size * (0.3 + ((i * 47) % 40) / 100);
-    const r = size * (0.28 + (i % 3) * 0.08);
-    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-    g.addColorStop(0, 'rgba(248, 245, 238, 0.34)');
-    g.addColorStop(0.6, 'rgba(235, 230, 220, 0.14)');
-    g.addColorStop(1, 'rgba(235, 230, 220, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -229,56 +305,57 @@ export class OpenWorld {
     this.scene = scene;
     this.group = new THREE.Group();
     this.lanternCores = [];
+    this.lanternLights = [];
     this.bambooStalks = [];
     this.mistPlanes = [];
+    this.clothBanners = [];
     this.chests = [];
-    this.leafMesh = null;
-    this.leafData = [];
-    this.totalLeafCount = 110;
-    this._leafDummy = new THREE.Object3D();
+    this.sunbeams = [];
+    this.wisteriaWisps = null;
 
     this.rainMaterial = null;
     this.rainGeometry = null;
     this.rainPoints = null;
-    this.totalRainCount = 2200;
+    this.totalRainCount = 1600;
     this.waterMaterial = null;
 
-    // Phase 1 (Bright Rice-Paper Parchment) -> Phase 2 (Crimson Ink Dusk)
     this.targetPhase2 = 0;
     this.phase2Blend = 0;
-    this._fogColorP1 = new THREE.Color(0xe6e1d6);
-    this._fogColorP2 = new THREE.Color(0xd9b5ac);
-    this._sunColorP1 = new THREE.Color(0xd43832);
-    this._sunColorP2 = new THREE.Color(0xa6161c);
-    this._keyColorP1 = new THREE.Color(0xfffaf0);
-    this._keyColorP2 = new THREE.Color(0xffd2c4);
-    this._hemiSkyP1 = new THREE.Color(0xfffcf5);
-    this._hemiSkyP2 = new THREE.Color(0xf2c5ba);
-    this._fogColorP3 = new THREE.Color(0x28141a);
-    this._sunColorP3 = new THREE.Color(0xffb838);
-    this._keyColorP3 = new THREE.Color(0xff9c66);
-    this._hemiSkyP3 = new THREE.Color(0x4a2028);
     this.targetPhase3 = 0;
     this.phase3Blend = 0;
 
-    this._setupAtmosphere();
+    // Live blended biome atmosphere state
+    this._curFog = BIOME_PALETTES.sakura.fog.clone();
+    this._curSkyTop = BIOME_PALETTES.sakura.skyTop.clone();
+    this._curSkyHorizon = BIOME_PALETTES.sakura.skyHorizon.clone();
+    this._curSun = BIOME_PALETTES.sakura.sun.clone();
+    this._curHemiSky = BIOME_PALETTES.sakura.hemiSky.clone();
+    this._curHemiGround = BIOME_PALETTES.sakura.hemiGround.clone();
+    this._curPetalCol = new THREE.Color(BIOME_PALETTES.sakura.petalHex);
+
+    this._fogP2 = new THREE.Color(0xc98a7e);
+    this._fogP3 = new THREE.Color(0x28141a);
+    this._sunP2 = new THREE.Color(0xff9466);
+    this._sunP3 = new THREE.Color(0xffb838);
+    this._skyTopP2 = new THREE.Color(0x522634);
+    this._skyTopP3 = new THREE.Color(0x160a12);
+
+    this._setupAtmosphereAndSky();
     this._buildTerrainMesh();
     this._buildRiverWater();
     this._buildArchedBridges();
-    this._buildWayfarerShrine();
+    this._buildWayfarerSanctuary();
     this._buildSealAltar();
     this._buildBlacksmithNPC();
     this._buildTreasureChests();
-    this._buildBossCourtyard();
-    this._buildMountainSummit();
-    this._buildBambooGroves();
-    this._buildShadowGorge();
-    this._buildPerimeterPeaks();
+    this._buildRegionalLandmarks();
+    this._buildFiveBiomeForests();
+    this._buildEmeraldSunbeams();
+    this._buildWisteriaArchesAndWisps();
     this._buildWindFoliage();
     this._buildWaterfalls();
-    this._buildArchitecturalPolish();
-    this._buildGroundMist();
-    this._buildMapleLeaves();
+    this._buildPerimeterMountainsAndClouds();
+    this._buildAmbientPetals();
     this._buildRain();
 
     syncInkOutlineFog(this.scene);
@@ -297,63 +374,13 @@ export class OpenWorld {
     this.sealAltar.beacon.visible = Boolean(unlocked);
   }
 
-  _buildSealAltar() {
-    const g = new THREE.Group();
-    const y = getGroundOnlyHeight(SEAL_ALTAR_POS.x, SEAL_ALTAR_POS.z);
-    g.position.set(SEAL_ALTAR_POS.x, y, SEAL_ALTAR_POS.z);
-
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.72, metalness: 0.15 });
-    const runeMat = new THREE.MeshBasicMaterial({ color: 0x5c6472 });
-
-    // Octagonal ceremonial dais
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.25, 0.36, 8), stoneMat);
-    dais.position.y = 0.18;
-    dais.receiveShadow = true;
-    g.add(dais);
-
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.06, 8, 32), runeMat);
-    ring.rotation.x = Math.PI * 0.5;
-    ring.position.y = 0.38;
-    g.add(ring);
-
-    // Pedestal & floating Unwritten Scroll tablet
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 1.15, 6), stoneMat);
-    ped.position.y = 0.92;
-    ped.castShadow = true;
-    g.add(ped);
-
-    const scrollGroup = new THREE.Group();
-    scrollGroup.position.set(0, 2.05, 0);
-    const scrollBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.05, 0.08), stoneMat);
-    const scrollBorder = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.035, 8, 24), runeMat);
-    scrollGroup.add(scrollBody, scrollBorder);
-    g.add(scrollGroup);
-
-    // Vertical golden-crimson beacon when all 4 regional seals are broken
-    const beaconMat = new THREE.MeshBasicMaterial({
-      color: 0xffb838,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.68, 16, 12, 1, true), beaconMat);
-    beacon.position.y = 8.4;
-    beacon.visible = false;
-    g.add(beacon);
-
-    applyInkOutline(g, { thickness: 0.03 });
-    this.group.add(g);
-    this.sealAltar = { group: g, scrollGroup, runeMat, beacon, beaconMat, unlocked: false };
-  }
-
   setQuality(mode) {
     const isPerf = mode === 'performance';
     if (this.rainGeometry) {
-      this.rainGeometry.setDrawRange(0, isPerf ? 900 : this.totalRainCount);
+      this.rainGeometry.setDrawRange(0, isPerf ? 650 : this.totalRainCount);
     }
     if (this.leafMesh) {
-      this.leafMesh.count = isPerf ? 44 : this.totalLeafCount;
+      this.leafMesh.count = isPerf ? 75 : this.totalLeafCount;
     }
     this.keyLight.castShadow = !isPerf;
   }
@@ -361,67 +388,91 @@ export class OpenWorld {
   reset() {
     this.targetPhase2 = 0;
     this.phase2Blend = 0;
-    // Phase 3 Sovereign Gold & Crimson Eclipse palette
-    this._fogColorP3 = new THREE.Color(0x28141a);
-    this._sunColorP3 = new THREE.Color(0xffb838);
-    this._keyColorP3 = new THREE.Color(0xff9c66);
-    this._hemiSkyP3 = new THREE.Color(0x4a2028);
     this.targetPhase3 = 0;
     this.phase3Blend = 0;
-
-    this._applyPhaseAtmosphere(0, 0);
   }
 
-  _setupAtmosphere() {
-    this.scene.background = this._fogColorP1.clone();
-    this.scene.fog = new THREE.FogExp2(0xe6e1d6, 0.0082);
+  _setupAtmosphereAndSky() {
+    this.scene.background = this._curFog.clone();
+    this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.0046);
 
-    this.hemiLight = new THREE.HemisphereLight(0xfffcf5, 0xc7bfb0, 1.4);
+    // Rich Unity/UE4-style daylight Hemisphere + Directional Sun + Shadow Frustum
+    this.hemiLight = new THREE.HemisphereLight(0xfff4ea, 0x88a47c, 1.35);
     this.group.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
-    this.keyLight.position.set(-22, 42, -26);
+    this.keyLight = new THREE.DirectionalLight(0xffdfa8, 1.85);
+    this.keyLight.position.set(-28, 52, -32);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 140;
-    const d = 32;
+    this.keyLight.shadow.camera.far = 180;
+    const d = 44;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
     this.keyLight.shadow.camera.bottom = -d;
-    this.keyLight.shadow.bias = -0.0004;
+    this.keyLight.shadow.bias = -0.00035;
     this.keyLight.shadow.normalBias = 0.03;
     this.group.add(this.keyLight);
     this.group.add(this.keyLight.target);
 
-    // Vermilion seal sun disc hanging above the northern Shan Shui horizon
-    const sunGeo = new THREE.CircleGeometry(14, 40);
-    this.sunMat = new THREE.MeshBasicMaterial({
-      color: 0xd43832,
-      transparent: true,
-      opacity: 0.72,
+    // Stylized Painted Sky Dome Gradient
+    this.skyUniforms = {
+      uTopColor: { value: this._curSkyTop.clone() },
+      uHorizonColor: { value: this._curSkyHorizon.clone() },
+      uSunDir: { value: new THREE.Vector3(-0.38, 0.36, -0.85).normalize() },
+      uSunColor: { value: new THREE.Color(0xffe9b0) },
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
       fog: false,
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        varying vec3 vWorldDir;
+        void main() {
+          float h = clamp(vWorldDir.y, 0.0, 1.0);
+          vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
+          float sunDot = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunDot, 18.0) * 0.42;
+          col += vec3(1.0, 0.94, 0.82) * smoothstep(0.9965, 0.9988, sunDot) * 0.85;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
     });
-    const sun = new THREE.Mesh(sunGeo, this.sunMat);
-    sun.position.set(-24, 38, -145);
-    sun.lookAt(0, 4, 0);
-    this.group.add(sun);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(390, 28, 18), skyMat);
+    this.group.add(this.skyDome);
   }
 
   _buildTerrainMesh() {
-    const segs = 128;
+    const segs = 168;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    const colParchment = new THREE.Color(0xe5dfd2);
-    const colPath = new THREE.Color(0x6e727c); // Damp dark-slate brushed stone road
-    const colBank = new THREE.Color(0x6c7c6e); // Mossy ink-wash riverbanks
-    const colMountain = new THREE.Color(0x9c988e);
-    const colCliffInk = new THREE.Color(0x3a3e48); // Steep Shan Shui ink rock slopes
+    const colSakura = new THREE.Color(0xdbd2be);    // Sunlit cream gravel & moss
+    const colBamboo = new THREE.Color(0x527d58);    // Deep mossy jade earth
+    const colMaple = new THREE.Color(0x9c5646);     // Autumn crimson-leaf forest floor
+    const colGinkgo = new THREE.Color(0x8c8770);    // Alpine golden-slate meadow
+    const colWisteria = new THREE.Color(0x565470);  // Twilight wet indigo gorge stone
+
+    const colRoad = new THREE.Color(0x88847c);      // Flagstone / stone path
+    const colMossBank = new THREE.Color(0x4b6e56);  // Riverbank moss
+    const colCliffRock = new THREE.Color(0x4a4d58); // Steep cliff stone
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
@@ -430,32 +481,55 @@ export class OpenWorld {
       const y = getGroundOnlyHeight(x, z);
       pos.setY(i, y);
 
-      // Compute local slope steepness for sumi-e mountain ink wash
-      const hx = getGroundOnlyHeight(x + 1.4, z) - y;
-      const hz = getGroundOnlyHeight(x, z + 1.4) - y;
-      const slope = Math.hypot(hx, hz) / 1.4;
+      const hx = getGroundOnlyHeight(x + 1.8, z) - y;
+      const hz = getGroundOnlyHeight(x, z + 1.8) - y;
+      const slope = Math.hypot(hx, hz) / 1.8;
 
-      tmp.copy(colParchment);
+      // Smooth 5-biome terrain ground color blending
+      const w = getBiomeWeights(x, z);
+      tmp.setRGB(
+        colSakura.r * w.sakura +
+          colBamboo.r * w.bamboo +
+          colMaple.r * w.maple +
+          colGinkgo.r * w.ginkgo +
+          colWisteria.r * w.wisteria,
+        colSakura.g * w.sakura +
+          colBamboo.g * w.bamboo +
+          colMaple.g * w.maple +
+          colGinkgo.g * w.ginkgo +
+          colWisteria.g * w.wisteria,
+        colSakura.b * w.sakura +
+          colBamboo.b * w.bamboo +
+          colMaple.b * w.maple +
+          colGinkgo.b * w.ginkgo +
+          colWisteria.b * w.wisteria
+      );
 
-      // Damp dark-slate brushed stone paths connecting Shrine, Bridges & Landmarks
-      const onMainPath = Math.abs(x) < 3.0 && z > -50 && z < 28;
-      const onEastPath = Math.abs(z - 18) < 2.8 && x > -42 && x < 54;
-      if (onMainPath || onEastPath) {
-        tmp.lerp(colPath, 0.42);
+      // Subtle grass/moss patches near Wayfarer Shrine courtyard edge
+      const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
+      if (dShrine > 13 && dShrine < 36) {
+        tmp.lerp(colBamboo, 0.25);
       }
 
-      // Mossy ink-wash riverbanks & shallow borders
+      // Main stone pilgrimage roads connecting Sanctuary -> Bridges -> All 4 Biomes
+      const onNSRoad = Math.abs(x) < 3.4 && z > -98 && z < 40;
+      const onEastRoad = Math.abs(z - 26) < 3.0 && x > -2 && x < 94;
+      const onWestRoad = Math.abs(z - 42) < 3.0 && x > -80 && x < 2;
+      const onSummitRoad = Math.abs(z + 24) < 3.2 && x > -96 && x < -4;
+      if (onNSRoad || onEastRoad || onWestRoad || onSummitRoad) {
+        tmp.lerp(colRoad, 0.52);
+      }
+
+      // Riverbanks
       const dRiver = Math.abs(z - getRiverCenterZ(x));
       if (dRiver < RIVER_HALF_WIDTH + 6.5) {
         const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.5, RIVER_HALF_WIDTH + 6.5, dRiver);
-        tmp.lerp(colBank, bankMask * 0.65);
+        tmp.lerp(colMossBank, bankMask * 0.58);
       }
 
-      if (y > 1.8) {
-        tmp.lerp(colMountain, smoothstep(1.8, 7.2, y) * 0.65);
-      }
-      if (slope > 0.28) {
-        tmp.lerp(colCliffInk, smoothstep(0.28, 0.95, slope) * 0.72);
+      // Steep slopes become dark painterly cliff stone
+      if (slope > 0.25) {
+        tmp.lerp(colCliffRock, smoothstep(0.25, 0.85, slope) * 0.72);
       }
 
       colors[i * 3] = tmp.r;
@@ -466,18 +540,18 @@ export class OpenWorld {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // Procedural rice-paper fiber grain texture tiled smoothly across the world
+    // Subtle procedural rice-paper & stone grain map
     const grainCanvas = document.createElement('canvas');
     grainCanvas.width = 256;
     grainCanvas.height = 256;
     const gctx = grainCanvas.getContext('2d');
-    gctx.fillStyle = '#f8f5ee';
+    gctx.fillStyle = '#faf8f2';
     gctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 900; i++) {
       const gx = Math.random() * 256;
       const gy = Math.random() * 256;
-      const len = 6 + Math.random() * 22;
-      gctx.strokeStyle = i % 3 === 0 ? 'rgba(30, 34, 42, 0.06)' : 'rgba(130, 122, 108, 0.08)';
+      const len = 6 + Math.random() * 20;
+      gctx.strokeStyle = i % 3 === 0 ? 'rgba(30, 34, 42, 0.055)' : 'rgba(130, 122, 108, 0.07)';
       gctx.lineWidth = 0.7 + Math.random() * 0.9;
       gctx.beginPath();
       gctx.moveTo(gx, gy);
@@ -487,13 +561,13 @@ export class OpenWorld {
     const grainTex = new THREE.CanvasTexture(grainCanvas);
     grainTex.wrapS = THREE.RepeatWrapping;
     grainTex.wrapT = THREE.RepeatWrapping;
-    grainTex.repeat.set(28, 28);
+    grainTex.repeat.set(42, 42);
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: grainTex,
-      roughness: 0.9,
-      metalness: 0.04,
+      roughness: 0.88,
+      metalness: 0.03,
     });
 
     const terrain = new THREE.Mesh(geo, mat);
@@ -502,10 +576,9 @@ export class OpenWorld {
   }
 
   _buildRiverWater() {
-    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 36, 96, 16);
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 42, 120, 18);
     geo.rotateX(-Math.PI / 2);
 
-    // Follow winding river center along X
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -519,339 +592,352 @@ export class OpenWorld {
       fragmentShader: waterFrag,
       uniforms: {
         uTime: { value: 0 },
-        uFogColor: { value: this._fogColorP1.clone() },
-        uFogDensity: { value: 0.0082 },
+        uDeepColor: { value: new THREE.Color(0x1f566e) },
+        uShallowColor: { value: new THREE.Color(0x4ca6a8) },
+        uFoamColor: { value: new THREE.Color(0xf4f7f5) },
+        uFogColor: { value: this._curFog.clone() },
+        uFogDensity: { value: 0.0046 },
       },
       transparent: true,
       depthWrite: false,
     });
 
     const water = new THREE.Mesh(geo, this.waterMaterial);
-    water.position.y = -0.52;
+    water.position.y = -0.68;
+    water.renderOrder = 1;
     this.group.add(water);
   }
 
   _buildArchedBridges() {
-    const woodMat = new THREE.MeshStandardMaterial({
-      color: 0x2a211d,
-      roughness: 0.88,
-      metalness: 0.05,
-    });
-    const crimsonRailMat = new THREE.MeshStandardMaterial({
-      color: 0xb8242a,
-      roughness: 0.65,
-      metalness: 0.1,
-    });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.8 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xc22a2e, roughness: 0.55 });
+    const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.4, metalness: 0.55 });
 
     BRIDGES.forEach((b) => {
-      const bridgeGroup = new THREE.Group();
-      const planks = 18;
-      const totalLen = b.halfLength * 2;
-      const plankLen = totalLen / planks;
+      const grp = new THREE.Group();
+      const planks = 22;
+      const len = b.halfLength * 2;
+      const stepZ = len / planks;
 
-      for (let i = 0; i < planks; i++) {
-        const t = (i + 0.5) / planks;
-        const z = b.zCenter - b.halfLength + t * totalLen;
+      for (let i = 0; i <= planks; i++) {
+        const t = i / planks;
+        const z = b.zCenter - b.halfLength + i * stepZ;
         const y = Math.sin(t * Math.PI) * b.archHeight;
-        const nextT = Math.min(1, (i + 1) / planks);
-        const prevT = Math.max(0, i / planks);
-        const slope =
-          (Math.sin(nextT * Math.PI) - Math.sin(prevT * Math.PI)) *
-          b.archHeight /
-          plankLen;
+        const nextY = Math.sin(Math.min(1, t + 1 / planks) * Math.PI) * b.archHeight;
+        const pitch = Math.atan2(nextY - y, stepZ);
 
         const plank = new THREE.Mesh(
-          new THREE.BoxGeometry(b.halfWidth * 2, 0.22, plankLen + 0.08),
+          new THREE.BoxGeometry(b.halfWidth * 2, 0.22, stepZ + 0.14),
           woodMat
         );
-        plank.position.set(b.x, y - 0.04, z);
-        plank.rotation.x = -Math.atan(slope);
+        plank.position.set(b.x, y - 0.05, z);
+        plank.rotation.x = -pitch;
         plank.castShadow = true;
         plank.receiveShadow = true;
-        bridgeGroup.add(plank);
+        grp.add(plank);
 
-        // Vermilion ink railing posts every 3 planks
-        if (i % 3 === 0 || i === planks - 1) {
+        if (i % 3 === 0) {
           [-1, 1].forEach((side) => {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), crimsonRailMat);
-            post.position.set(b.x + side * (b.halfWidth - 0.12), y + 0.55, z);
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), railMat);
+            post.position.set(b.x + side * (b.halfWidth - 0.12), y + 0.52, z);
             post.castShadow = true;
-            bridgeGroup.add(post);
+            grp.add(post);
 
-            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), woodMat);
-            cap.position.set(b.x + side * (b.halfWidth - 0.12), y + 1.16, z);
-            bridgeGroup.add(cap);
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), goldCapMat);
+            cap.position.set(b.x + side * (b.halfWidth - 0.12), y + 1.14, z);
+            grp.add(cap);
           });
         }
       }
 
-      // Continuous curved side handrails
-      [-1, 1].forEach((side) => {
-        for (let i = 0; i < planks; i++) {
-          const t0 = i / planks;
-          const t1 = (i + 1) / planks;
-          const z0 = b.zCenter - b.halfLength + t0 * totalLen;
-          const z1 = b.zCenter - b.halfLength + t1 * totalLen;
-          const y0 = Math.sin(t0 * Math.PI) * b.archHeight + 0.92;
-          const y1 = Math.sin(t1 * Math.PI) * b.archHeight + 0.92;
-
-          const rail = new THREE.Mesh(
-            new THREE.BoxGeometry(0.12, 0.1, Math.hypot(z1 - z0, y1 - y0) + 0.04),
-            crimsonRailMat
-          );
-          rail.position.set(b.x + side * (b.halfWidth - 0.12), (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-          rail.rotation.x = -Math.atan2(y1 - y0, z1 - z0);
-          bridgeGroup.add(rail);
-        }
-      });
-
-      applyInkOutline(bridgeGroup, { thickness: 0.022 });
-      this.group.add(bridgeGroup);
+      applyInkOutline(grp, { thickness: 0.024 });
+      this.group.add(grp);
     });
   }
 
-  _addCrimsonLantern(x, z) {
-    const y = getGroundOnlyHeight(x, z);
-    const inkMat = new THREE.MeshStandardMaterial({
-      color: 0x14171e,
-      roughness: 0.88,
-      metalness: 0.06,
+  _buildWayfarerSanctuary() {
+    const sx = WORLD_LANDMARKS.shrine.x;
+    const sz = WORLD_LANDMARKS.shrine.z;
+    const sy = getGroundOnlyHeight(sx, sz);
+
+    const g = new THREE.Group();
+    g.position.set(sx, sy, sz);
+
+    // Cream-stone paved sanctuary plaza
+    const plazaMat = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.85 });
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.26, 36), plazaMat);
+    plaza.position.y = 0.12;
+    plaza.receiveShadow = true;
+    g.add(plaza);
+
+    // Iconic Crimson Torii Gate facing north toward Ink-Span Bridge
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc9262e, roughness: 0.5 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.72 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xefb948, roughness: 0.35, metalness: 0.6 });
+
+    const torii = new THREE.Group();
+    torii.position.set(0, 0, -9.2);
+    [-3.1, 3.1].forEach((px) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 6.2, 12), crimsonMat);
+      col.position.set(px, 3.1, 0);
+      col.castShadow = true;
+      torii.add(col);
     });
+    const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.38, 0.56), crimsonMat);
+    lintel1.position.y = 5.6;
+    lintel1.castShadow = true;
+    const capBeam = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.34, 0.72), darkRoofMat);
+    capBeam.position.y = 6.18;
+    capBeam.castShadow = true;
+    const subBeam = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.26, 0.36), crimsonMat);
+    subBeam.position.y = 4.65;
+    torii.add(lintel1, capBeam, subBeam);
+    g.add(torii);
 
-    const lantern = new THREE.Group();
-    lantern.position.set(x, y, z);
-
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.3, 6), inkMat);
-    base.position.y = 0.15;
+    // Tiered Crimson & Obsidian Wayfarer Pagoda Shrine behind the player
+    const pagoda = new THREE.Group();
+    pagoda.position.set(0, 0, 7.6);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.1, 4.4), new THREE.MeshStandardMaterial({ color: 0x62666e, roughness: 0.9 }));
+    base.position.y = 0.55;
     base.castShadow = true;
-    lantern.add(base);
+    base.receiveShadow = true;
+    pagoda.add(base);
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.5, 6), inkMat);
-    shaft.position.y = 1.05;
-    shaft.castShadow = true;
-    lantern.add(shaft);
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.8, 3.4), crimsonMat);
+    hall.position.y = 2.5;
+    hall.castShadow = true;
+    pagoda.add(hall);
 
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xe63a32 });
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.52, 8), coreMat);
-    core.position.y = 2.08;
-    core.userData.skipInkOutline = true;
-    lantern.add(core);
-    this.lanternCores.push({ material: coreMat, phase: (x + z) * 0.27 });
+    [0, 1, 2].forEach((tier) => {
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.2 - tier * 0.95, 1.25, 4),
+        darkRoofMat
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 4.35 + tier * 1.55;
+      roof.castShadow = true;
+      pagoda.add(roof);
+    });
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.4, 8), goldMat);
+    spire.position.y = 8.4;
+    pagoda.add(spire);
+    g.add(pagoda);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.36, 6), inkMat);
-    roof.position.y = 2.52;
-    roof.castShadow = true;
-    lantern.add(roof);
-
-    applyInkOutline(lantern, { thickness: 0.02 });
-    this.group.add(lantern);
-  }
-
-  _addMapleTree(x, z, scale = 1) {
-    const y = getGroundOnlyHeight(x, z);
-    const tree = new THREE.Group();
-    tree.position.set(x, y, z);
-    tree.scale.setScalar(scale);
-
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x18171c, roughness: 0.92 });
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xc92a32, roughness: 0.85 });
-
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 3.2, 7), trunkMat);
-    trunk.position.y = 1.6;
-    trunk.rotation.z = 0.08;
-    trunk.castShadow = true;
-    tree.add(trunk);
-
-    const clusters = [
-      [0.15, 3.6, 0, 1.55],
-      [-0.85, 3.1, 0.4, 1.15],
-      [0.95, 3.2, -0.35, 1.2],
+    // Flickering Amber Stone Lanterns casting warm light pools
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5c6066, roughness: 0.9 });
+    const lanternCoords = [
+      [-5.2, -4.5],
+      [5.2, -4.5],
+      [-5.6, 4.2],
+      [5.6, 4.2],
     ];
-    clusters.forEach(([cx, cy, cz, r]) => {
-      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), canopyMat);
-      foliage.position.set(cx, cy, cz);
-      foliage.scale.set(1.25, 0.68, 1.15);
-      foliage.castShadow = true;
-      tree.add(foliage);
+    lanternCoords.forEach(([lx, lz], idx) => {
+      const l = new THREE.Group();
+      l.position.set(lx, 0, lz);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.75, 6), stoneMat);
+      shaft.position.y = 0.88;
+      shaft.castShadow = true;
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), coreMat);
+      core.position.y = 1.98;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.48, 6), darkRoofMat);
+      roof.position.y = 2.42;
+      roof.castShadow = true;
+      l.add(shaft, core, roof);
+      g.add(l);
+      this.lanternCores.push({ material: coreMat, phase: idx * 1.4 });
+
+      if (idx < 2) {
+        const pt = new THREE.PointLight(0xffaa44, 5.2, 18, 1.6);
+        pt.position.set(sx + lx, sy + 2.3, sz + lz);
+        this.group.add(pt);
+        this.lanternLights.push({ light: pt, phase: idx * 1.9 });
+      }
     });
 
-    applyInkOutline(tree, { thickness: 0.025 });
-    this.group.add(tree);
+    // Emerald mossy boulders around the sanctuary rim
+    const mossRockMat = new THREE.MeshStandardMaterial({ color: 0x4b7054, roughness: 0.92 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      const r = 12.2 + (i % 2) * 1.8;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (i % 3) * 0.35, 0), mossRockMat);
+      rock.scale.set(1.3, 0.65, 1.1);
+      rock.position.set(Math.cos(a) * r, 0.35, Math.sin(a) * r);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      g.add(rock);
+    }
+
+    // Wind-animated crimson silk banners flanking north gate
+    [-4.6, 4.6].forEach((bx, idx) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.8, 6), darkRoofMat);
+      pole.position.set(bx, 1.9, -7.8);
+      g.add(pole);
+      const bp = new THREE.Group();
+      bp.position.set(bx, 3.6, -7.8);
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.7, 0.03), crimsonMat);
+      cloth.position.y = -0.85;
+      bp.add(cloth);
+      g.add(bp);
+      this.clothBanners.push({ pivot: bp, phase: idx * 1.6 });
+    });
+
+    applyInkOutline(g, { thickness: 0.025 });
+    this.group.add(g);
   }
 
-  _buildWayfarerShrine() {
-    const { x, z } = WORLD_LANDMARKS.shrine;
-    const inkMat = new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.88 });
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc2282e, roughness: 0.72 });
+  _buildSealAltar() {
+    const g = new THREE.Group();
+    const y = getGroundOnlyHeight(SEAL_ALTAR_POS.x, SEAL_ALTAR_POS.z);
+    g.position.set(SEAL_ALTAR_POS.x, y, SEAL_ALTAR_POS.z);
 
-    // Small raised stone shrine pavilion to the west of spawn
-    const shrine = new THREE.Group();
-    shrine.position.set(x - 6.5, 0, z + 3.5);
-    shrine.rotation.y = 0.45;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x262a34, roughness: 0.72, metalness: 0.15 });
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0x6c7484 });
 
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.45, 2.6), inkMat);
-    plinth.position.y = 0.22;
-    shrine.add(plinth);
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.6, 0.38, 8), stoneMat);
+    dais.position.y = 0.19;
+    dais.receiveShadow = true;
+    g.add(dais);
 
-    [
-      [-1.3, -0.9],
-      [1.3, -0.9],
-      [-1.3, 0.9],
-      [1.3, 0.9],
-    ].forEach(([px, pz]) => {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8), crimsonMat);
-      p.position.set(px, 1.7, pz);
-      p.castShadow = true;
-      shrine.add(p);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.065, 8, 32), runeMat);
+    ring.rotation.x = Math.PI * 0.5;
+    ring.position.y = 0.4;
+    g.add(ring);
+
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.2, 6), stoneMat);
+    ped.position.y = 0.96;
+    ped.castShadow = true;
+    g.add(ped);
+
+    const scrollGroup = new THREE.Group();
+    scrollGroup.position.set(0, 2.15, 0);
+    const scrollBody = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.1, 0.09), stoneMat);
+    const scrollBorder = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.04, 8, 24), runeMat);
+    scrollGroup.add(scrollBody, scrollBorder);
+    g.add(scrollGroup);
+
+    const beaconMat = new THREE.MeshBasicMaterial({
+      color: 0xffc445,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.75, 22, 12, 1, true), beaconMat);
+    beacon.position.y = 11.4;
+    beacon.visible = false;
+    g.add(beacon);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.35, 4), inkMat);
-    roof.rotation.y = Math.PI / 4;
-    roof.position.y = 3.55;
-    roof.castShadow = true;
-    shrine.add(roof);
-
-    applyInkOutline(shrine, { thickness: 0.022 });
-    this.group.add(shrine);
-
-    // Shrine lanterns & crimson maple trees
-    this._addCrimsonLantern(x - 4.2, z - 6);
-    this._addCrimsonLantern(x + 4.2, z - 6);
-    this._addCrimsonLantern(x + 6.5, z + 4);
-    this._addMapleTree(x + 8.5, z + 6.5, 1.15);
-    this._addMapleTree(x - 9.5, z - 1.5, 0.95);
+    applyInkOutline(g, { thickness: 0.028 });
+    this.group.add(g);
+    this.sealAltar = { group: g, scrollGroup, runeMat, beacon, beaconMat, unlocked: false };
   }
 
   _buildBlacksmithNPC() {
-    const bx = BLACKSMITH_POS.x;
-    const bz = BLACKSMITH_POS.z;
-    const by = getGroundOnlyHeight(bx, bz);
+    const g = new THREE.Group();
+    const y = getGroundOnlyHeight(BLACKSMITH_POS.x, BLACKSMITH_POS.z);
+    g.position.set(BLACKSMITH_POS.x, y, BLACKSMITH_POS.z);
 
-    const inkMat = new THREE.MeshStandardMaterial({ color: 0x0c0e14, roughness: 0.9 });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xdba33b,
-      roughness: 0.45,
-      metalness: 0.4,
-      emissive: 0x4a3208,
-      emissiveIntensity: 0.3,
-    });
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x101218, roughness: 0.72 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffc445 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6228 });
 
-    const npc = new THREE.Group();
-    npc.position.set(bx, by, bz);
-    npc.rotation.y = -0.65;
-
-    // Stickman Blacksmith silhouette
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.62, 8), inkMat);
-    torso.position.y = 1.18;
-    torso.castShadow = true;
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.56, 0.14), goldMat);
-    apron.position.set(0, 0.98, 0.06);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), inkMat);
-    head.position.y = 1.66;
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.18, 14), inkMat);
-    hat.position.y = 1.82;
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.85, 8), inkMat);
-    legL.position.set(-0.11, 0.42, 0);
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.85, 8), inkMat);
-    legR.position.set(0.11, 0.42, 0);
-
-    // Anvil & glowing forge brazier right beside him
-    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 0.42), inkMat);
-    anvil.position.set(0.72, 0.26, 0.45);
+    // Anvil + glowing forge brazier
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.56, 0.44), inkMat);
+    anvil.position.set(0.85, 0.28, 0.3);
     anvil.castShadow = true;
-    const ember = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff7b2e })
-    );
-    ember.position.set(-0.68, 0.58, 0.35);
-    ember.userData.skipInkOutline = true;
-    const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.52, 8), inkMat);
-    brazier.position.set(-0.68, 0.26, 0.35);
+    const forge = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.62, 8), inkMat);
+    forge.position.set(-0.95, 0.31, 0.2);
+    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), emberMat);
+    coal.scale.set(1, 0.45, 1);
+    coal.position.set(-0.95, 0.64, 0.2);
+    g.add(anvil, forge, coal);
 
-    npc.add(torso, apron, head, hat, legL, legR, anvil, brazier, ember);
-    applyInkOutline(npc, { thickness: 0.016 });
-    this.group.add(npc);
+    // Blacksmith stickman silhouette
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.78, 8), inkMat);
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), inkMat);
+    head.position.y = 1.68;
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.22, 14), inkMat);
+    hat.position.y = 1.84;
+    const hatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.02, 6, 18), goldMat);
+    hatTrim.rotation.x = Math.PI * 0.5;
+    hatTrim.position.y = 1.74;
+    g.add(torso, head, hat, hatTrim);
+
+    applyInkOutline(g, { thickness: 0.025 });
+    this.group.add(g);
   }
 
   _buildTreasureChests() {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.82 });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xdba33b,
-      roughness: 0.35,
-      metalness: 0.65,
-      emissive: 0x4d3408,
-      emissiveIntensity: 0.35,
-    });
+    const chestMat = new THREE.MeshStandardMaterial({ color: 0x261d19, roughness: 0.68, metalness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe6b347, roughness: 0.35, metalness: 0.75 });
 
-    for (const def of TREASURE_CHESTS) {
-      const cy = getGroundOnlyHeight(def.x, def.z);
+    TREASURE_CHESTS.forEach((def) => {
       const root = new THREE.Group();
-      root.position.set(def.x, cy, def.z);
-      root.rotation.y = Math.atan2(-def.x, -def.z);
+      const y = getGroundOnlyHeight(def.x, def.z);
+      root.position.set(def.x, y, def.z);
 
-      // Coffer base
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.72), woodMat);
-      base.position.y = 0.28;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.58, 0.72), chestMat);
+      base.position.y = 0.29;
       base.castShadow = true;
       base.receiveShadow = true;
       root.add(base);
 
-      // Ornate gold bands & front clasp
-      [-0.36, 0.36].forEach((ox) => {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 0.75), goldMat);
-        band.position.set(ox, 0.28, 0);
-        root.add(band);
-      });
-      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), goldMat);
-      clasp.position.set(0, 0.52, 0.37);
-      root.add(clasp);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.12, 0.76), trimMat);
+      band.position.y = 0.52;
+      root.add(band);
 
-      // Hinged lid pivot at back edge
       const lidPivot = new THREE.Group();
-      lidPivot.position.set(0, 0.56, -0.36);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.2, 0.74), woodMat);
-      lid.position.set(0, 0.1, 0.36);
+      lidPivot.position.set(0, 0.58, -0.36);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.26, 0.74), chestMat);
+      lid.position.set(0, 0.13, 0.36);
       lid.castShadow = true;
-      const lidTrim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.05, 0.76), goldMat);
-      lidTrim.position.set(0, 0.02, 0.36);
-      lidPivot.add(lid, lidTrim);
+      lidPivot.add(lid);
       root.add(lidPivot);
 
-      // Subtle vertical golden ink-mote beacon (visible while unopened)
       const beaconMat = new THREE.MeshBasicMaterial({
-        color: 0xe6b23e,
+        color: 0xffd25a,
         transparent: true,
-        opacity: 0.38,
+        opacity: 0.3,
         depthWrite: false,
+        side: THREE.DoubleSide,
       });
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.28, 4.6, 8, 1, true), beaconMat);
-      beacon.position.y = 2.5;
-      beacon.userData.skipInkOutline = true;
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.42, 7.5, 10, 1, true), beaconMat);
+      beacon.position.y = 4.0;
       root.add(beacon);
 
-      applyInkOutline(root, { thickness: 0.018 });
+      applyInkOutline(root, { thickness: 0.022 });
       this.group.add(root);
-
-      this.chests.push({
-        def,
-        root,
-        lidPivot,
-        beacon,
-        beaconMat,
-        opened: false,
-        lidAngle: 0,
-      });
-    }
+      this.chests.push({ def, root, lidPivot, beacon, beaconMat, opened: false, lidAngle: 0 });
+    });
   }
 
   syncChestsFromInventory(inventory) {
-    for (const c of this.chests) {
-      const isOpen = inventory.isChestOpened(c.def.id);
-      c.opened = isOpen;
-      c.lidAngle = isOpen ? -1.45 : 0;
+    if (!inventory) return;
+    this.chests.forEach((c) => {
+      const isOpened = inventory.isChestOpened(c.def.id);
+      c.opened = isOpened;
+      c.lidAngle = isOpened ? -1.45 : 0;
       c.lidPivot.rotation.x = c.lidAngle;
-      c.beacon.visible = !isOpen;
+      c.beacon.visible = !isOpened;
+    });
+  }
+
+  getNearestClosedChest(pos, maxDist = 3.4) {
+    let best = null;
+    let bestD = maxDist;
+    for (let i = 0; i < this.chests.length; i++) {
+      const c = this.chests[i];
+      if (c.opened) continue;
+      const d = Math.hypot(pos.x - c.def.x, pos.z - c.def.z);
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
     }
+    return best;
   }
 
   markChestOpened(chestId) {
@@ -861,234 +947,405 @@ export class OpenWorld {
     c.beacon.visible = false;
   }
 
-  getNearestClosedChest(playerPos, maxDist = 3.2) {
-    let nearest = null;
-    let best = maxDist;
-    for (const c of this.chests) {
-      if (c.opened) continue;
-      const d = Math.hypot(playerPos.x - c.def.x, playerPos.z - c.def.z);
-      if (d < best) {
-        best = d;
-        nearest = c;
+  _buildRegionalLandmarks() {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x454952, roughness: 0.88 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e28 });
+
+    // 1. Boss Arena Engraved Calligraphy Rings for all 4 Regional Bosses
+    const rings = [
+      { lm: WORLD_LANDMARKS.bossArena, color: '#d92a24' },
+      { lm: WORLD_LANDMARKS.bambooGrove, color: '#2ea65a' },
+      { lm: WORLD_LANDMARKS.mountainSummit, color: '#e6b835' },
+      { lm: WORLD_LANDMARKS.shadowGorge, color: '#8658e8' },
+    ];
+    rings.forEach(({ lm, color }) => {
+      const tex = createBossRingTexture(color);
+      const disc = new THREE.Mesh(
+        new THREE.PlaneGeometry(lm.radius * 2.1, lm.radius * 2.1),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+      );
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(lm.x, getGroundOnlyHeight(lm.x, lm.z) + 0.06, lm.z);
+      this.group.add(disc);
+    });
+
+    // 2. Crimson Maple Ruins weathered stone pillars & warm glowing braziers (North)
+    const mr = WORLD_LANDMARKS.bossArena;
+    const mry = getGroundOnlyHeight(mr.x, mr.z);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.25;
+      const px = mr.x + Math.cos(a) * 16.5;
+      const pz = mr.z + Math.sin(a) * 16.5;
+      const h = i % 2 === 0 ? 5.2 : 3.4;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, h, 8), stoneMat);
+      pillar.position.set(px, mry + h * 0.5, pz);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      this.group.add(pillar);
+
+      if (i % 2 === 0) {
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), emberMat);
+        bowl.position.set(px, mry + h + 0.2, pz);
+        this.group.add(bowl);
       }
     }
-    return nearest;
-  }
 
-  _buildBossCourtyard() {
-    const { x, z, radius } = WORLD_LANDMARKS.bossArena;
-    const floorMap = createBossRingTexture();
-
-    const ringMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(radius + 0.6, 72),
-      new THREE.MeshStandardMaterial({ map: floorMap, roughness: 0.88, metalness: 0.04 })
-    );
-    ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(x, 0.03, z);
-    ringMesh.receiveShadow = true;
-    this.group.add(ringMesh);
-
-    // 8 perimeter crimson lanterns around Kurogane's courtyard
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      this._addCrimsonLantern(x + Math.cos(a) * (radius + 1.3), z + Math.sin(a) * (radius + 1.3));
+    // 3. Stone Stairways climbing up toward Golden Ginkgo Summit (-62, -6 -> -84, -18)
+    for (let s = 0; s < 14; s++) {
+      const t = s / 13;
+      const sx = THREE.MathUtils.lerp(-58, -82, t);
+      const sz = THREE.MathUtils.lerp(-4, -18, t);
+      const sy = getGroundOnlyHeight(sx, sz);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.32, 1.3), stoneMat);
+      step.position.set(sx, sy + 0.05, sz);
+      step.rotation.y = Math.atan2(-24, -14);
+      step.receiveShadow = true;
+      this.group.add(step);
     }
-
-    // Grand Paifang temple gate behind Kurogane
-    const gateMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.92 });
-    const gate = new THREE.Group();
-    gate.position.set(x, 0, z - 19);
-
-    const postGeo = new THREE.CylinderGeometry(0.44, 0.56, 10.6, 10);
-    const leftPost = new THREE.Mesh(postGeo, gateMat);
-    leftPost.position.set(-5.2, 5.3, 0);
-    const rightPost = new THREE.Mesh(postGeo, gateMat);
-    rightPost.position.set(5.2, 5.3, 0);
-    gate.add(leftPost, rightPost);
-
-    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.68, 0.8), gateMat);
-    lowerBeam.position.set(0, 8.2, 0);
-    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.88, 1.1), gateMat);
-    upperBeam.position.set(0, 10.2, 0);
-    gate.add(lowerBeam, upperBeam);
-
-    const eaveLeft = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
-    eaveLeft.position.set(-8.7, 10.65, 0);
-    eaveLeft.rotation.z = -0.24;
-    const eaveRight = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.42, 1.25), gateMat);
-    eaveRight.position.set(8.7, 10.65, 0);
-    eaveRight.rotation.z = 0.24;
-    gate.add(eaveLeft, eaveRight);
-
-    this.group.add(gate);
   }
 
-  _buildMountainSummit() {
-    const { x, z } = WORLD_LANDMARKS.mountainSummit;
-    const y = getGroundOnlyHeight(x, z);
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc4262c, roughness: 0.72 });
-    const inkMat = new THREE.MeshStandardMaterial({ color: 0x14171e, roughness: 0.9 });
+  /**
+   * Sculpted Multi-Branch Instanced Trees across all 5 vibrant biomes:
+   * Sakura (Pink), Crimson Maple (Scarlet/Orange), Golden Ginkgo (Yellow),
+   * Evergreen Pine (Deep Pine), Emerald Bamboo (Jade multi-segment stalks + leafy canopies),
+   * and Indigo Wisteria (Lavender hanging blossoms).
+   */
+  _buildFiveBiomeForests() {
+    const trunkData = [];
+    const branchData = [];
+    const canopyClusters = []; // { x, y, z, sx, sy, sz, colorHex }
+    const pineTiers = [];      // { x, y, z, r, h, colorHex }
 
-    // Torii gate overlooking the river valley
-    const torii = new THREE.Group();
-    torii.position.set(x, y, z);
-    torii.rotation.y = Math.PI * 0.35;
+    const isClearForTree = (x, z) => {
+      if (Math.hypot(x, z - 32) < 15.5) return false; // Shrine
+      if (Math.hypot(x, z + 34) < 10) return false;   // Seal Altar
+      if (Math.hypot(x, z + 96) < 18.5) return false; // Maple Ruins
+      if (Math.hypot(x - 92, z - 22) < 18) return false; // Bamboo Arena
+      if (Math.hypot(x + 96, z + 24) < 17) return false; // Summit Arena
+      if (Math.hypot(x + 78, z - 56) < 17.5) return false; // Gorge Arena
+      if (Math.abs(x) < 5.0 && z > -100 && z < 44) return false; // Main road
+      if (Math.abs(z - 26) < 4.5 && x > 0 && x < 94) return false;
+      if (Math.abs(z - 42) < 4.5 && x > -80 && x < 0) return false;
+      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH + 3.2) return false;
+      return true;
+    };
 
-    const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 8), crimsonMat);
-    pL.position.set(-2.4, 3.1, 0);
-    const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 8), crimsonMat);
-    pR.position.set(2.4, 3.1, 0);
-    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.38, 0.42), crimsonMat);
-    beam1.position.set(0, 5.1, 0);
-    const beam2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.48, 0.55), inkMat);
-    beam2.position.set(0, 6.1, 0);
-    torii.add(pL, pR, beam1, beam2);
+    const addBroadleafTree = (x, z, palette, scale = 1.0) => {
+      const y = getGroundOnlyHeight(x, z);
+      const h = (4.2 + Math.random() * 2.2) * scale;
+      const leanX = (Math.random() - 0.5) * 0.16;
+      const leanZ = (Math.random() - 0.5) * 0.16;
+      trunkData.push({ x, y, z, h, leanX, leanZ, r: 0.28 * scale });
 
-    applyInkOutline(torii, { thickness: 0.025 });
-    this.group.add(torii);
+      // 3 sculpted upper limbs branching outward
+      for (let b = 0; b < 3; b++) {
+        const ba = (b / 3) * Math.PI * 2 + Math.random() * 0.7;
+        const bx = x + Math.cos(ba) * 0.9 * scale;
+        const bz = z + Math.sin(ba) * 0.9 * scale;
+        const by = y + h * 0.76;
+        branchData.push({ x: bx, y: by, z: bz, len: 2.1 * scale, yaw: ba, tilt: 0.65 });
 
-    this._addCrimsonLantern(x + 4.5, z + 3.5);
-    this._addMapleTree(x - 5.5, z - 4.2, 1.25);
-
-    // Subtle ink boundary ring at Master Zenkō's summit
-    this._addLandmarkRing(x, y + 0.06, z, 11.5, 0x262932);
-  }
-
-  _addLandmarkRing(x, y, z, radius, colorHex = 0x181b22) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.22, radius, 56),
-      new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.58,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, y, z);
-    this.group.add(ring);
-  }
-
-  _buildShadowGorge() {
-    const { x, z, radius } = WORLD_LANDMARKS.shadowGorge;
-    const y = getGroundOnlyHeight(x, z);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.9 });
-
-    // Subtle ink-cobalt boundary ring for Kageyama's Mirage Gorge
-    this._addLandmarkRing(x, y + 0.05, z, radius - 0.5, 0x243456);
-
-    // Standing shadow monoliths around the gorge
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      const px = x + Math.cos(a) * (radius + 1.2);
-      const pz = z + Math.sin(a) * (radius + 1.2);
-      const py = getGroundOnlyHeight(px, pz);
-      const h = 4.5 + (i % 3) * 1.8;
-      const mono = new THREE.Mesh(new THREE.BoxGeometry(0.95, h, 0.95), pillarMat);
-      mono.position.set(px, py + h * 0.5, pz);
-      mono.rotation.y = a;
-      mono.castShadow = true;
-      this.group.add(mono);
-      applyInkOutline(mono, { thickness: 0.028 });
-    }
-
-    this._addCrimsonLantern(x + 9.5, z - 6);
-    this._addCrimsonLantern(x - 9.5, z + 6);
-  }
-
-  _buildBambooGroves() {
-    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.88 });
-    const leafMat = new THREE.MeshBasicMaterial({ color: 0x181c24, side: THREE.DoubleSide });
-
-    const groveCenters = [
-      [34, 14],
-      [48, 22],
-      [58, 8],
-      [52, -28],
-      [32, -32],
-      [-22, 24],
-      [-26, -34],
-      [20, -48],
-    ];
-
-    groveCenters.forEach(([gx, gz], gIdx) => {
-      for (let s = 0; s < 5; s++) {
-        const angle = (s / 5) * Math.PI * 2 + gIdx * 0.7;
-        const dist = 1.6 + (s % 3) * 1.9;
-        const bx = gx + Math.cos(angle) * dist;
-        const bz = gz + Math.sin(angle) * dist;
-        const by = getGroundOnlyHeight(bx, bz);
-        if (by < -0.2) continue;
-
-        const height = 6.5 + ((gIdx * 3 + s * 2) % 5) * 1.4;
-        const pivot = new THREE.Group();
-        pivot.position.set(bx, by, bz);
-
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, height, 6), bambooMat);
-        stalk.position.y = height * 0.5;
-        stalk.castShadow = true;
-        pivot.add(stalk);
-
-        for (let n = 2; n <= 4; n++) {
-          const ny = (n / 4.5) * height;
-          for (let l = 0; l < 2; l++) {
-            const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.7), leafMat);
-            const la = n * 2.1 + l * Math.PI + s;
-            leaf.position.set(Math.cos(la) * 0.25, ny + 0.12, Math.sin(la) * 0.25);
-            leaf.rotation.set(0.65, la, 0.45);
-            pivot.add(leaf);
-          }
+        // Layered organic leaf puffs crowning each branch
+        const puffCount = 2;
+        for (let p = 0; p < puffCount; p++) {
+          const rad = (1.6 + Math.random() * 1.15) * scale;
+          canopyClusters.push({
+            x: bx + Math.cos(ba + p * 0.5) * (0.95 * scale),
+            y: by + (0.95 + p * 0.55) * scale,
+            z: bz + Math.sin(ba + p * 0.5) * (0.95 * scale),
+            sx: rad * 1.28,
+            sy: rad * 0.72,
+            sz: rad * 1.22,
+            colorHex: palette[Math.floor(Math.random() * palette.length)],
+          });
         }
+      }
+      // Central crown canopy puff
+      const topR = (2.15 + Math.random() * 0.75) * scale;
+      canopyClusters.push({
+        x,
+        y: y + h + 0.65 * scale,
+        z,
+        sx: topR * 1.25,
+        sy: topR * 0.78,
+        sz: topR * 1.25,
+        colorHex: palette[0],
+      });
+    };
 
-        this.group.add(pivot);
-        this.bambooStalks.push({
-          pivot,
-          phase: gIdx * 1.1 + s * 0.7,
-          baseLeanX: (Math.random() - 0.5) * 0.06,
-          baseLeanZ: (Math.random() - 0.5) * 0.06,
+    const addPineTree = (x, z, scale = 1.0) => {
+      const y = getGroundOnlyHeight(x, z);
+      const h = (5.4 + Math.random() * 2.5) * scale;
+      trunkData.push({ x, y, z, h: h * 0.72, leanX: 0, leanZ: 0, r: 0.24 * scale });
+      const pinePalette = [0x1c4a32, 0x225c3c, 0x163b28];
+      for (let t = 0; t < 3; t++) {
+        pineTiers.push({
+          x,
+          y: y + h * (0.45 + t * 0.24),
+          z,
+          r: (2.3 - t * 0.52) * scale,
+          h: (2.4 - t * 0.25) * scale,
+          colorHex: pinePalette[t % pinePalette.length],
+        });
+      }
+    };
+
+    // 1. Sakura Sanctuary Trees (Center — vibrant pink cherry blossoms)
+    const sakuraColors = [0xff9ec4, 0xffb8d4, 0xff7eb3, 0xffe0ec];
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
+      const rad = 16.5 + Math.random() * 38;
+      const x = Math.cos(ang) * rad;
+      const z = 32 + Math.sin(ang) * rad;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, sakuraColors, 0.95 + Math.random() * 0.45);
+    }
+
+    // 2. Crimson Maple Ruins Forest (North — fiery scarlet, vermilion & burnt-orange maples)
+    const mapleColors = [0xd92a24, 0xe84824, 0xf26b26, 0xb81c20, 0xff9436];
+    for (let i = 0; i < 42; i++) {
+      const x = (Math.random() - 0.5) * 145;
+      const z = -42 - Math.random() * 115;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, mapleColors, 1.0 + Math.random() * 0.5);
+    }
+
+    // 3. Golden Ginkgo & Evergreen Pine Summit (South-West & West Cliffs)
+    const ginkgoColors = [0xf5be28, 0xffd645, 0xe59c1c, 0xffe678];
+    for (let i = 0; i < 46; i++) {
+      const x = -42 - Math.random() * 118;
+      const z = -88 + Math.random() * 100;
+      if (!isClearForTree(x, z)) continue;
+      if (i % 2 === 0) addBroadleafTree(x, z, ginkgoColors, 0.95 + Math.random() * 0.45);
+      else addPineTree(x, z, 1.0 + Math.random() * 0.5);
+    }
+
+    // 4. Indigo Wisteria Gorge Trees (West/South-West — deep twilight purple/lavender blossoms)
+    const wisteriaColors = [0x9262f5, 0xb28aff, 0x7344d8, 0xd4baff];
+    for (let i = 0; i < 34; i++) {
+      const x = -34 - Math.random() * 116;
+      const z = 22 + Math.random() * 108;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, wisteriaColors, 0.95 + Math.random() * 0.45);
+    }
+
+    // 5. Emerald Bamboo Sea (East — towering multi-segment emerald/jade bamboo stalks + leafy canopies)
+    const bambooStalkMat = new THREE.MeshStandardMaterial({ color: 0x267542, roughness: 0.52 });
+    const bambooLeafColors = [0x2ea652, 0x3dc462, 0x1e803e, 0x56d474];
+    const bambooPositions = [];
+    for (let i = 0; i < 110; i++) {
+      const x = 36 + Math.random() * 124;
+      const z = -54 + Math.random() * 144;
+      if (isClearForTree(x, z)) {
+        bambooPositions.push({ x, z, h: 9.0 + Math.random() * 6.5 });
+      }
+    }
+    const bambooGeo = new THREE.CylinderGeometry(0.11, 0.16, 1, 7);
+    bambooGeo.translate(0, 0.5, 0);
+    const bambooMesh = new THREE.InstancedMesh(bambooGeo, bambooStalkMat, bambooPositions.length);
+    bambooMesh.castShadow = true;
+    bambooMesh.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+
+    bambooPositions.forEach((bp, idx) => {
+      const y = getGroundOnlyHeight(bp.x, bp.z);
+      dummy.position.set(bp.x, y - 0.1, bp.z);
+      dummy.rotation.set((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1);
+      dummy.scale.set(1, bp.h, 1);
+      dummy.updateMatrix();
+      bambooMesh.setMatrixAt(idx, dummy.matrix);
+      colTmp.setHex(idx % 3 === 0 ? 0x1f6838 : idx % 3 === 1 ? 0x2f8c4c : 0x389c52);
+      bambooMesh.setColorAt(idx, colTmp);
+
+      // Leafy emerald upper bamboo canopy cluster
+      if (idx % 2 === 0) {
+        canopyClusters.push({
+          x: bp.x,
+          y: y + bp.h * 0.88,
+          z: bp.z,
+          sx: 2.4 + Math.random() * 1.1,
+          sy: 0.95 + Math.random() * 0.45,
+          sz: 2.4 + Math.random() * 1.1,
+          colorHex: bambooLeafColors[idx % bambooLeafColors.length],
         });
       }
     });
+    bambooMesh.instanceMatrix.needsUpdate = true;
+    if (bambooMesh.instanceColor) bambooMesh.instanceColor.needsUpdate = true;
+    this.group.add(bambooMesh);
 
-    // Extra autumn maple trees & boundary ring for Lady Vermilion's Bamboo Crossing
-    this._addLandmarkRing(
-      WORLD_LANDMARKS.bambooGrove.x,
-      getGroundOnlyHeight(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z) + 0.05,
-      WORLD_LANDMARKS.bambooGrove.z,
-      13.2,
-      0xa62028
-    );
-    this._addMapleTree(42, 6, 1.1);
-    this._addMapleTree(55, 18, 1.25);
-    this._addMapleTree(40, -28, 1.05);
+    // Instanced Sculpted Bark Trunks
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x332824, roughness: 0.9 });
+    const trunkGeo = new THREE.CylinderGeometry(0.55, 1.0, 1, 7);
+    trunkGeo.translate(0, 0.5, 0);
+    const trunkMesh = new THREE.InstancedMesh(trunkGeo, barkMat, trunkData.length);
+    trunkMesh.castShadow = true;
+    trunkMesh.receiveShadow = true;
+    trunkData.forEach((t, i) => {
+      dummy.position.set(t.x, t.y - 0.15, t.z);
+      dummy.rotation.set(t.leanX, i * 0.9, t.leanZ);
+      dummy.scale.set(t.r, t.h, t.r);
+      dummy.updateMatrix();
+      trunkMesh.setMatrixAt(i, dummy.matrix);
+    });
+    trunkMesh.instanceMatrix.needsUpdate = true;
+    this.group.add(trunkMesh);
+
+    // Instanced Sculpted Branches
+    const branchMesh = new THREE.InstancedMesh(trunkGeo, barkMat, branchData.length);
+    branchMesh.castShadow = true;
+    branchData.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(b.tilt, b.yaw, 0);
+      dummy.scale.set(0.11, b.len, 0.11);
+      dummy.updateMatrix();
+      branchMesh.setMatrixAt(i, dummy.matrix);
+    });
+    branchMesh.instanceMatrix.needsUpdate = true;
+    this.group.add(branchMesh);
+
+    // Instanced Vibrant Layered Foliage Canopies
+    const leafGeo = new THREE.DodecahedronGeometry(1.0, 1);
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.78,
+      metalness: 0.02,
+      flatShading: true,
+    });
+    const canopyMesh = new THREE.InstancedMesh(leafGeo, leafMat, canopyClusters.length);
+    canopyMesh.castShadow = true;
+    canopyMesh.receiveShadow = true;
+    canopyClusters.forEach((c, i) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(i * 0.4, i * 1.1, i * 0.25);
+      dummy.scale.set(c.sx, c.sy, c.sz);
+      dummy.updateMatrix();
+      canopyMesh.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(c.colorHex);
+      canopyMesh.setColorAt(i, colTmp);
+    });
+    canopyMesh.instanceMatrix.needsUpdate = true;
+    if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
+    this.group.add(canopyMesh);
+
+    // Instanced Evergreen Pine Tiers
+    const pineGeo = new THREE.ConeGeometry(1, 1, 7);
+    const pineMesh = new THREE.InstancedMesh(pineGeo, leafMat, pineTiers.length);
+    pineMesh.castShadow = true;
+    pineMesh.receiveShadow = true;
+    pineTiers.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, i * 0.8, 0);
+      dummy.scale.set(p.r, p.h, p.r);
+      dummy.updateMatrix();
+      pineMesh.setMatrixAt(i, dummy.matrix);
+      colTmp.setHex(p.colorHex);
+      pineMesh.setColorAt(i, colTmp);
+    });
+    pineMesh.instanceMatrix.needsUpdate = true;
+    if (pineMesh.instanceColor) pineMesh.instanceColor.needsUpdate = true;
+    this.group.add(pineMesh);
   }
 
-  _buildPerimeterPeaks() {
-    const nearMtnMat = new THREE.MeshStandardMaterial({ color: 0x3b404c, roughness: 0.96 });
-    const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x727782, roughness: 0.98 });
+  _buildEmeraldSunbeams() {
+    // Translucent golden sunbeam shafts filtering through the Emerald Bamboo Sea
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0b2,
+      transparent: true,
+      opacity: 0.12,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    const spots = [
+      { x: 64, z: 18 },
+      { x: 82, z: 32 },
+      { x: 102, z: 8 },
+      { x: 78, z: -8 },
+      { x: 96, z: 38 },
+    ];
+    spots.forEach((s, idx) => {
+      const y = getGroundOnlyHeight(s.x, s.z);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 3.6, 22, 10, 1, true), beamMat);
+      shaft.position.set(s.x, y + 10.5, s.z);
+      shaft.rotation.z = 0.24;
+      shaft.rotation.x = 0.12;
+      this.group.add(shaft);
+      this.sunbeams.push({ mesh: shaft, phase: idx * 1.2 });
+    });
+  }
 
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + 0.08;
-      const isFar = i % 2 === 1;
-      const dist = isFar ? 132 + (i % 3) * 12 : 114 + (i % 3) * 8;
-      const h = isFar ? 44 + (i % 5) * 12 : 28 + (i % 4) * 9;
-      const r = isFar ? 24 + (i % 3) * 6 : 16 + (i % 3) * 5;
-      const peak = new THREE.Mesh(
-        new THREE.ConeGeometry(r, h, 5),
-        isFar ? farMtnMat : nearMtnMat
-      );
-      peak.position.set(Math.cos(a) * dist, h * 0.42, Math.sin(a) * dist);
-      peak.rotation.y = i * 0.85;
-      this.group.add(peak);
+  _buildWisteriaArchesAndWisps() {
+    // Hanging lavender-purple wisteria garlands + glowing pale-cyan wisps in Indigo Wisteria Gorge
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x343248, roughness: 0.9 });
+    const wisteriaMat = new THREE.MeshBasicMaterial({ color: 0xb788ff });
+    const gx = WORLD_LANDMARKS.shadowGorge.x;
+    const gz = WORLD_LANDMARKS.shadowGorge.z;
+    const gy = getGroundOnlyHeight(gx, gz);
+
+    // Rocky arch spanning gorge entry
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(9.5, 1.35, 8, 20, Math.PI), rockMat);
+    arch.position.set(gx + 14, gy, gz - 10);
+    arch.rotation.y = 0.7;
+    arch.castShadow = true;
+    this.group.add(arch);
+
+    // Draped lavender wisteria blossom chains hanging from the arch
+    for (let i = 0; i < 12; i++) {
+      const t = (i + 1) / 13;
+      const a = t * Math.PI;
+      const lx = Math.cos(a) * 8.8;
+      const ly = Math.sin(a) * 8.8;
+      const chain = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2 + (i % 3) * 0.8, 5), wisteriaMat);
+      chain.rotation.x = Math.PI;
+      chain.position.set(lx, ly - 1.2, 0);
+      arch.add(chain);
     }
+
+    // Glowing cyan/gold shrine wisps & fireflies across Sakura Sanctuary & Wisteria Gorge
+    const wispCount = 64;
+    const pos = new Float32Array(wispCount * 3);
+    const cols = new Float32Array(wispCount * 3);
+    this._fireflySeeds = [];
+    const cGold = new THREE.Color(0xffd978);
+    const cCyan = new THREE.Color(0x78f0ff);
+
+    for (let i = 0; i < wispCount; i++) {
+      const inGorge = i >= 34;
+      const cx = inGorge ? gx : WORLD_LANDMARKS.shrine.x;
+      const cz = inGorge ? gz : WORLD_LANDMARKS.shrine.z;
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 2.5 + Math.random() * 18;
+      const bx = cx + Math.cos(ang) * rad;
+      const bz = cz + Math.sin(ang) * rad;
+      const by = getGroundOnlyHeight(bx, bz) + 1.0 + Math.random() * 3.0;
+      pos[i * 3] = bx;
+      pos[i * 3 + 1] = by;
+      pos[i * 3 + 2] = bz;
+      const c = inGorge ? cCyan : cGold;
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
+      this._fireflySeeds.push({ bx, by, bz, phase: Math.random() * Math.PI * 2, spd: 0.7 + Math.random() * 0.8 });
+    }
+
+    this.fireflyGeo = new THREE.BufferGeometry();
+    this.fireflyGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.fireflyGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    this.fireflyMat = new THREE.PointsMaterial({
+      size: 0.34,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fireflyPoints = new THREE.Points(this.fireflyGeo, this.fireflyMat);
+    this.group.add(this.fireflyPoints);
   }
 
   _buildWindFoliage() {
-    // GPU vertex-wave instanced lakeside reeds, tall ink-grass tufts & wild bamboo shoots
-    const count = 920;
-    const bladeGeo = new THREE.ConeGeometry(0.065, 1.15, 4);
-    bladeGeo.translate(0, 0.575, 0);
+    const count = 1350;
+    const bladeGeo = new THREE.ConeGeometry(0.075, 1.1, 4);
+    bladeGeo.translate(0, 0.55, 0);
 
     this._foliageUniforms = {
       uTime: { value: 0 },
@@ -1096,9 +1353,9 @@ export class OpenWorld {
     };
 
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x1b2324,
-      roughness: 0.85,
-      metalness: 0.05,
+      color: 0xffffff,
+      roughness: 0.84,
+      metalness: 0.02,
     });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this._foliageUniforms.uTime;
@@ -1110,9 +1367,9 @@ export class OpenWorld {
           `#include <begin_vertex>
           float bend = transformed.y * transformed.y;
           vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float gust = sin(uTime * 2.4 + wp.x * 0.22 + wp.z * 0.18) * 0.24 * uWind;
+          float gust = sin(uTime * 2.4 + wp.x * 0.18 + wp.z * 0.16) * 0.24 * uWind;
           transformed.x += gust * bend;
-          transformed.z += cos(uTime * 1.9 + wp.z * 0.25) * 0.12 * uWind * bend;`
+          transformed.z += cos(uTime * 1.9 + wp.z * 0.22) * 0.12 * uWind * bend;`
         );
     };
 
@@ -1124,38 +1381,44 @@ export class OpenWorld {
 
     while (placed < count && tries < count * 5) {
       tries += 1;
-      const isReed = placed < 460;
-      const x = (Math.random() - 0.5) * 185;
+      const isReed = placed < 620;
+      const x = (Math.random() - 0.5) * 320;
       let z;
       if (isReed) {
         const side = Math.random() < 0.5 ? -1 : 1;
-        z = getRiverCenterZ(x) + side * (RIVER_HALF_WIDTH + 0.6 + Math.random() * 5.2);
+        z = getRiverCenterZ(x) + side * (RIVER_HALF_WIDTH + 0.6 + Math.random() * 6.0);
       } else {
-        z = (Math.random() - 0.5) * 165;
+        z = (Math.random() - 0.5) * 300;
       }
 
-      // Keep clear of Shrine center, Boss rings & roads
-      if (Math.hypot(x, z - 22) < 10.5) continue;
-      if (Math.hypot(x, z + 48) < 15.5) continue;
-      if (Math.hypot(x - 50, z - 14) < 15.0) continue;
-      if (Math.hypot(x + 52, z + 12) < 13.5) continue;
-      if (Math.hypot(x + 42, z - 28) < 14.5) continue;
-      if (Math.abs(x) < 3.4 && z > -48 && z < 26) continue;
+      if (Math.hypot(x, z - 32) < 12.5) continue;
+      if (Math.hypot(x, z + 96) < 17.5) continue;
+      if (Math.hypot(x - 92, z - 22) < 16.5) continue;
+      if (Math.hypot(x + 96, z + 24) < 15.5) continue;
+      if (Math.hypot(x + 78, z - 56) < 16.0) continue;
       if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH - 0.2) continue;
 
       const y = getGroundOnlyHeight(x, z);
       dummy.position.set(x, y - 0.05, z);
-      dummy.rotation.set(
-        (Math.random() - 0.5) * 0.22,
-        Math.random() * Math.PI * 2,
-        (Math.random() - 0.5) * 0.22
-      );
-      const hScale = isReed ? 0.9 + Math.random() * 1.15 : 0.55 + Math.random() * 0.85;
+      dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      const hScale = isReed ? 0.95 + Math.random() * 1.2 : 0.5 + Math.random() * 0.8;
       dummy.scale.set(0.85 + Math.random() * 0.5, hScale, 0.85 + Math.random() * 0.5);
       dummy.updateMatrix();
       mesh.setMatrixAt(placed, dummy.matrix);
 
-      color.setHex(isReed ? 0x26352e : placed % 3 === 0 ? 0x161c22 : 0x323b34);
+      // Biome-colored lush grass & reeds!
+      const biome = getBiomeAt(x, z);
+      const hex =
+        biome === 'maple'
+          ? 0x9e3b2e
+          : biome === 'ginkgo'
+            ? 0x9e8c34
+            : biome === 'wisteria'
+              ? 0x4b4e78
+              : biome === 'bamboo'
+                ? 0x2f7d48
+                : 0x4e8a58;
+      color.setHex(hex);
       mesh.setColorAt(placed, color);
       placed += 1;
     }
@@ -1184,21 +1447,21 @@ export class OpenWorld {
         uniform float uTime;
         varying vec2 vUv;
         void main() {
-          float flow = vUv.y * 5.0 + uTime * 2.2;
+          float flow = vUv.y * 5.0 + uTime * 2.4;
           float streaks = sin(vUv.x * 26.0) * 0.5 + 0.5;
           float foam = smoothstep(0.25, 0.85, sin(flow * 4.5 + streaks * 3.0) * 0.5 + 0.5);
           float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
           float topBotFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
-          vec3 col = mix(vec3(0.76, 0.84, 0.88), vec3(0.97, 0.96, 0.92), foam);
-          float alpha = edgeFade * topBotFade * (0.48 + foam * 0.38);
+          vec3 col = mix(vec3(0.32, 0.78, 0.82), vec3(0.95, 0.99, 0.98), foam);
+          float alpha = edgeFade * topBotFade * (0.58 + foam * 0.36);
           gl_FragColor = vec4(col, alpha);
         }
       `,
     });
 
     const falls = [
-      { x: -56, z: -21, w: 5.5, h: 14, rotY: 0.35 },
-      { x: -68, z: -3, w: 7.2, h: 18, rotY: 1.1 },
+      { x: -108, z: -42, w: 6.5, h: 18, rotY: 0.45 },
+      { x: -124, z: -8, w: 8.5, h: 22, rotY: 1.15 },
     ];
     falls.forEach((f) => {
       const y = getGroundOnlyHeight(f.x, f.z);
@@ -1207,204 +1470,105 @@ export class OpenWorld {
       sheet.rotation.y = f.rotY;
       this.group.add(sheet);
 
-      // Misty splash pool at waterfall base
-      const splash = new THREE.Mesh(
-        new THREE.CircleGeometry(f.w * 0.72, 20),
+      // Turquoise-jade plunge pool at waterfall base
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(f.w * 0.92, 24),
         new THREE.MeshBasicMaterial({
-          color: 0xf4f2ea,
+          color: 0x4ad2c8,
           transparent: true,
-          opacity: 0.42,
+          opacity: 0.55,
           depthWrite: false,
         })
       );
-      splash.rotation.x = -Math.PI / 2;
-      splash.position.set(f.x, Math.max(-1.6, y + 0.15), f.z);
-      this.group.add(splash);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(f.x, Math.max(-1.6, y + 0.16), f.z);
+      this.group.add(pool);
     });
   }
 
-  _buildArchitecturalPolish() {
-    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x151820, roughness: 0.78 });
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb8242a, roughness: 0.65 });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd26a });
-
-    // Tiered curved pagoda crown over Central Wayfarer Shrine
-    const shrineY = getGroundOnlyHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z);
-    const pagoda = new THREE.Group();
-    pagoda.position.set(WORLD_LANDMARKS.shrine.x, shrineY, WORLD_LANDMARKS.shrine.z - 5.2);
-    [0, 1].forEach((tier) => {
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(3.4 - tier * 0.9, 1.15, 4),
-        darkRoofMat
-      );
-      roof.rotation.y = Math.PI / 4;
-      roof.position.y = 4.6 + tier * 1.45;
-      roof.castShadow = true;
-      pagoda.add(roof);
+  _buildPerimeterMountainsAndClouds() {
+    // Distant painted mountain silhouettes encircling the 420x420 horizon
+    const peakMat = new THREE.MeshStandardMaterial({
+      color: 0x62738a,
+      roughness: 0.95,
+      flatShading: true,
     });
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.1, 1.1, 6), goldMat);
-    spire.position.y = 7.1;
-    pagoda.add(spire);
-    applyInkOutline(pagoda, { thickness: 0.03 });
-    this.group.add(pagoda);
-
-    // Wind-animated cloth banners hanging near Shrine & Seal Altar
-    this.clothBanners = [];
-    const bannerSpots = [
-      { x: -4.2, z: 16.5 },
-      { x: 4.2, z: 16.5 },
-      { x: -3.2, z: -22.5 },
-      { x: 3.2, z: -22.5 },
-    ];
-    bannerSpots.forEach((pt, idx) => {
-      const by = getGroundOnlyHeight(pt.x, pt.z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.6, 6), darkRoofMat);
-      pole.position.set(pt.x, by + 1.8, pt.z);
-      this.group.add(pole);
-
-      const bannerPivot = new THREE.Group();
-      bannerPivot.position.set(pt.x, by + 3.4, pt.z);
-      const cloth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 1.55, 0.025),
-        idx < 2 ? crimsonMat : darkRoofMat
-      );
-      cloth.position.y = -0.78;
-      bannerPivot.add(cloth);
-      this.group.add(bannerPivot);
-      this.clothBanners.push({ pivot: bannerPivot, phase: idx * 1.3 });
-    });
-
-    // Warm flickering amber lantern light pools near Wayfarer Shrine & Seal Altar
-    this.lanternLights = [];
-    [
-      { x: -3.8, z: 20.5 },
-      { x: 3.8, z: 20.5 },
-      { x: 0, z: -24 },
-    ].forEach((lp, idx) => {
-      const ly = getGroundOnlyHeight(lp.x, lp.z);
-      const light = new THREE.PointLight(0xffa94d, 4.5, 16, 1.6);
-      light.position.set(lp.x, ly + 2.4, lp.z);
-      this.group.add(light);
-      this.lanternLights.push({ light, phase: idx * 2.1 });
-    });
-
-    // Floating golden fireflies near Wayfarer Shrine & Seal Altar
-    const ffCount = 48;
-    const ffPos = new Float32Array(ffCount * 3);
-    this._fireflySeeds = [];
-    for (let i = 0; i < ffCount; i++) {
-      const nearShrine = i < 32;
-      const cx = nearShrine ? WORLD_LANDMARKS.shrine.x : SEAL_ALTAR_POS.x;
-      const cz = nearShrine ? WORLD_LANDMARKS.shrine.z : SEAL_ALTAR_POS.z;
-      const ang = Math.random() * Math.PI * 2;
-      const rad = 2.0 + Math.random() * 10.5;
-      const bx = cx + Math.cos(ang) * rad;
-      const bz = cz + Math.sin(ang) * rad;
-      const by = getGroundOnlyHeight(bx, bz) + 0.8 + Math.random() * 2.6;
-      ffPos[i * 3] = bx;
-      ffPos[i * 3 + 1] = by;
-      ffPos[i * 3 + 2] = bz;
-      this._fireflySeeds.push({ bx, by, bz, phase: Math.random() * Math.PI * 2, spd: 0.7 + Math.random() * 0.8 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = 205 + (i % 3) * 18;
+      const h = 42 + (i % 4) * 18;
+      const w = 36 + (i % 3) * 14;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5), peakMat);
+      cone.position.set(Math.cos(a) * r, h * 0.38 - 4, Math.sin(a) * r);
+      cone.rotation.y = i * 0.7;
+      this.group.add(cone);
     }
-    this.fireflyGeo = new THREE.BufferGeometry();
-    this.fireflyGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-    this.fireflyMat = new THREE.PointsMaterial({
-      color: 0xffd978,
-      size: 0.24,
+
+    // Stylized drifting painted clouds across the high sky
+    this.clouds = [];
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0xfff8ee,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.58,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     });
-    this.fireflyPoints = new THREE.Points(this.fireflyGeo, this.fireflyMat);
-    this.group.add(this.fireflyPoints);
+    for (let i = 0; i < 16; i++) {
+      const cGroup = new THREE.Group();
+      for (let p = 0; p < 3; p++) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(7 + p * 2.5, 10, 8),
+          cloudMat
+        );
+        puff.scale.set(2.4, 0.55, 1.3);
+        puff.position.set((p - 1) * 9.5, (p === 1 ? 1.8 : 0), (p - 1) * 2.5);
+        cGroup.add(puff);
+      }
+      const bx = (Math.random() - 0.5) * 340;
+      const by = 68 + Math.random() * 28;
+      const bz = (Math.random() - 0.5) * 340;
+      cGroup.position.set(bx, by, bz);
+      this.group.add(cGroup);
+      this.clouds.push({ group: cGroup, speed: 1.6 + Math.random() * 1.8 });
+    }
   }
 
-  _buildGroundMist() {
-    const mistTex = createMistTexture();
-    const mistGeo = new THREE.PlaneGeometry(24, 24);
-
-    const spots = [
-      [0, -48],
-      [-14, -40],
-      [14, -42],
-      [0, -12],
-      [28, -14],
-      [-28, -10],
-      [44, 10],
-      [0, 16],
-    ];
-
-    spots.forEach(([mx, mz], i) => {
-      const mat = new THREE.MeshBasicMaterial({
-        map: mistTex,
-        transparent: true,
-        opacity: 0.42,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(mistGeo, mat);
-      mesh.rotation.x = -Math.PI / 2;
-      const my = Math.max(0.1, getGroundOnlyHeight(mx, mz)) + 0.35;
-      mesh.position.set(mx, my, mz);
-      this.group.add(mesh);
-
-      this.mistPlanes.push({
-        mesh,
-        mat,
-        baseX: mx,
-        baseZ: mz,
-        speed: 0.16 + (i % 4) * 0.04,
-        phase: i * 1.37,
-      });
-    });
-  }
-
-  _buildMapleLeaves() {
-    const count = this.totalLeafCount;
-    const leafGeo = new THREE.PlaneGeometry(0.18, 0.26);
-    const leafMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+  _buildAmbientPetals() {
+    this.totalLeafCount = 150;
+    const leafGeo = new THREE.PlaneGeometry(0.28, 0.22);
+    this.leafMat = new THREE.MeshBasicMaterial({
+      color: 0xffa6ca,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
     });
-
-    this.leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, count);
+    this.leafMesh = new THREE.InstancedMesh(leafGeo, this.leafMat, this.totalLeafCount);
     this.leafMesh.frustumCulled = false;
 
-    const leafPalette = [
-      new THREE.Color(0xd6242c),
-      new THREE.Color(0xe64632),
-      new THREE.Color(0xb81a24),
-      new THREE.Color(0x181a20),
-    ];
-
-    for (let i = 0; i < count; i++) {
+    this.leafData = [];
+    this._leafDummy = new THREE.Object3D();
+    for (let i = 0; i < this.totalLeafCount; i++) {
       this.leafData.push({
-        ox: (Math.random() - 0.5) * 44,
-        y: 0.6 + Math.random() * 12,
-        oz: (Math.random() - 0.5) * 44,
-        vx: 1.5 + Math.random() * 1.3,
-        vy: -(0.7 + Math.random() * 0.75),
-        vz: 0.55 + Math.random() * 0.85,
-        rx: Math.random() * Math.PI * 2,
-        ry: Math.random() * Math.PI * 2,
-        rz: Math.random() * Math.PI * 2,
-        spin: 1.8 + Math.random() * 2.4,
+        ox: (Math.random() - 0.5) * 46,
+        y: 1 + Math.random() * 14,
+        oz: (Math.random() - 0.5) * 46,
+        vx: 1.1 + Math.random() * 1.4,
+        vy: -(0.55 + Math.random() * 0.7),
+        vz: 0.6 + Math.random() * 0.9,
+        rx: Math.random() * Math.PI,
+        ry: Math.random() * Math.PI,
+        rz: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 3.8,
         swayPhase: Math.random() * Math.PI * 2,
         scale: 0.75 + Math.random() * 0.65,
       });
-      this.leafMesh.setColorAt(i, leafPalette[i % leafPalette.length]);
     }
-    this.leafMesh.instanceColor.needsUpdate = true;
     this.group.add(this.leafMesh);
   }
 
   _buildRain() {
     const count = this.totalRainCount;
-    const height = 24;
-    const radius = 30;
-
+    const radius = 44;
+    const height = 28;
     const positions = new Float32Array(count * 3);
     const phases = new Float32Array(count);
     const speedScales = new Float32Array(count);
@@ -1415,7 +1579,6 @@ export class OpenWorld {
       positions[i * 3] = Math.cos(theta) * r;
       positions[i * 3 + 1] = Math.random() * height;
       positions[i * 3 + 2] = Math.sin(theta) * r;
-
       phases[i] = Math.random();
       speedScales[i] = 0.8 + Math.random() * 0.45;
     }
@@ -1432,7 +1595,7 @@ export class OpenWorld {
         uTime: { value: 0 },
         uHeight: { value: height },
         uRadius: { value: radius },
-        uSpeed: { value: 21.0 },
+        uSpeed: { value: 19.0 },
       },
       transparent: true,
       depthWrite: false,
@@ -1444,67 +1607,99 @@ export class OpenWorld {
     this.group.add(this.rainPoints);
   }
 
-  _applyPhaseAtmosphere(b, b3 = 0) {
-    this.scene.background.lerpColors(this._fogColorP1, this._fogColorP2, b);
-    if (b3 > 0) this.scene.background.lerp(this._fogColorP3, b3);
-    this.scene.fog.color.copy(this.scene.background);
-    this.scene.fog.density = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(0.0082, 0.0115, b),
-      0.0135,
-      b3
-    );
+  _updateBiomeAtmosphere(dt, fx, fz) {
+    const w = getBiomeWeights(fx, fz);
 
-    this.sunMat.color.lerpColors(this._sunColorP1, this._sunColorP2, b);
-    if (b3 > 0) this.sunMat.color.lerp(this._sunColorP3, b3);
-    this.sunMat.opacity = THREE.MathUtils.lerp(0.72, 0.94, Math.max(b, b3));
+    const blendPalette = (field, target) => {
+      target.setRGB(0, 0, 0);
+      for (const [k, weight] of Object.entries(w)) {
+        const c = BIOME_PALETTES[k][field];
+        target.r += c.r * weight;
+        target.g += c.g * weight;
+        target.b += c.b * weight;
+      }
+      return target;
+    };
 
-    this.keyLight.color.lerpColors(this._keyColorP1, this._keyColorP2, b);
-    if (b3 > 0) this.keyLight.color.lerp(this._keyColorP3, b3);
-    this.hemiLight.color.lerpColors(this._hemiSkyP1, this._hemiSkyP2, b);
-    if (b3 > 0) this.hemiLight.color.lerp(this._hemiSkyP3, b3);
+    const tFog = blendPalette('fog', new THREE.Color());
+    const tSkyTop = blendPalette('skyTop', new THREE.Color());
+    const tSkyHor = blendPalette('skyHorizon', new THREE.Color());
+    const tSun = blendPalette('sun', new THREE.Color());
+    const tHemiSky = blendPalette('hemiSky', new THREE.Color());
+    const tHemiGnd = blendPalette('hemiGround', new THREE.Color());
 
+    // Blend dominant petal/leaf color for the current biome
+    const dominant = getBiomeAt(fx, fz);
+    const tPetal = new THREE.Color(BIOME_PALETTES[dominant].petalHex);
+
+    // Boss Phase 2 & Phase 3 dramatic sky shifts
+    if (this.phase2Blend > 0.001) {
+      tFog.lerp(this._fogP2, this.phase2Blend * 0.72);
+      tSkyTop.lerp(this._skyTopP2, this.phase2Blend * 0.72);
+      tSkyHor.lerp(this._fogP2, this.phase2Blend * 0.72);
+      tSun.lerp(this._sunP2, this.phase2Blend * 0.72);
+    }
+    if (this.phase3Blend > 0.001) {
+      tFog.lerp(this._fogP3, this.phase3Blend * 0.88);
+      tSkyTop.lerp(this._skyTopP3, this.phase3Blend * 0.92);
+      tSkyHor.lerp(this._fogP3, this.phase3Blend * 0.88);
+      tSun.lerp(this._sunP3, this.phase3Blend * 0.9);
+    }
+
+    const rate = 1 - Math.exp(-2.0 * dt);
+    this._curFog.lerp(tFog, rate);
+    this._curSkyTop.lerp(tSkyTop, rate);
+    this._curSkyHorizon.lerp(tSkyHor, rate);
+    this._curSun.lerp(tSun, rate);
+    this._curHemiSky.lerp(tHemiSky, rate);
+    this._curHemiGround.lerp(tHemiGnd, rate);
+    this._curPetalCol.lerp(tPetal, rate);
+
+    this.scene.background.copy(this._curFog);
+    this.scene.fog.color.copy(this._curFog);
+    this.scene.fog.density = THREE.MathUtils.lerp(0.0046, 0.0095, Math.max(this.phase2Blend, this.phase3Blend));
+
+    this.keyLight.color.copy(this._curSun);
+    this.hemiLight.color.copy(this._curHemiSky);
+    this.hemiLight.groundColor.copy(this._curHemiGround);
+
+    if (this.skyUniforms) {
+      this.skyUniforms.uTopColor.value.copy(this._curSkyTop);
+      this.skyUniforms.uHorizonColor.value.copy(this._curSkyHorizon);
+      this.skyUniforms.uSunColor.value.copy(this._curSun);
+    }
+    if (this.leafMat) {
+      this.leafMat.color.copy(this._curPetalCol);
+    }
     if (this.waterMaterial) {
-      this.waterMaterial.uniforms.uFogColor.value.copy(this.scene.fog.color);
+      this.waterMaterial.uniforms.uFogColor.value.copy(this._curFog);
       this.waterMaterial.uniforms.uFogDensity.value = this.scene.fog.density;
     }
-
     syncInkOutlineFog(this.scene);
-
-    if (this.rainMaterial) {
-      this.rainMaterial.uniforms.uSpeed.value = THREE.MathUtils.lerp(21.0, 32.0, Math.max(b, b3));
-    }
   }
 
   update(elapsedTime, dt = 1 / 60, focusPos = null) {
-    let atmoDirty = false;
     if (Math.abs(this.phase2Blend - this.targetPhase2) > 0.001) {
-      this.phase2Blend = THREE.MathUtils.lerp(
-        this.phase2Blend,
-        this.targetPhase2,
-        1 - Math.exp(-2.2 * dt)
-      );
-      atmoDirty = true;
+      this.phase2Blend = THREE.MathUtils.lerp(this.phase2Blend, this.targetPhase2, 1 - Math.exp(-2.2 * dt));
     }
     if (Math.abs(this.phase3Blend - this.targetPhase3) > 0.001) {
-      this.phase3Blend = THREE.MathUtils.lerp(
-        this.phase3Blend,
-        this.targetPhase3,
-        1 - Math.exp(-2.2 * dt)
-      );
-      atmoDirty = true;
-    }
-    if (atmoDirty) {
-      this._applyPhaseAtmosphere(this.phase2Blend, this.phase3Blend);
+      this.phase3Blend = THREE.MathUtils.lerp(this.phase3Blend, this.targetPhase3, 1 - Math.exp(-2.2 * dt));
     }
 
-    if (this.sealAltar) {
-      this.sealAltar.scrollGroup.position.y = 2.05 + Math.sin(elapsedTime * 2.4) * 0.14;
-      this.sealAltar.scrollGroup.rotation.y += dt * (this.sealAltar.unlocked ? 1.15 : 0.35);
-      if (this.sealAltar.unlocked) {
-        this.sealAltar.beaconMat.opacity = 0.24 + 0.14 * Math.sin(elapsedTime * 4.2);
-      }
-    }
+    const fx = focusPos ? focusPos.x : 0;
+    const fz = focusPos ? focusPos.z : 32;
 
+    this._updateBiomeAtmosphere(dt, fx, fz);
+
+    if (this.skyDome) {
+      this.skyDome.position.set(fx, 0, fz);
+    }
+    if (this.rainPoints) {
+      this.rainPoints.position.set(fx, 0, fz);
+      // Rain intensifies in Maple Ruins / Wisteria Gorge / Boss Phase 2+
+      const inRainyZone = fz < -30 || fx < -40 || this.phase2Blend > 0.1;
+      this.rainPoints.visible = inRainyZone;
+    }
     if (this.rainMaterial) {
       this.rainMaterial.uniforms.uTime.value = elapsedTime;
     }
@@ -1513,60 +1708,63 @@ export class OpenWorld {
     }
     if (this._foliageUniforms) {
       this._foliageUniforms.uTime.value = elapsedTime;
-      this._foliageUniforms.uWind.value = 1.0 + this.phase2Blend * 0.85 + this.phase3Blend * 0.6;
+      this._foliageUniforms.uWind.value = 1.0 + this.phase2Blend * 0.8;
     }
     if (this.waterfallUniforms) {
       this.waterfallUniforms.uTime.value = elapsedTime;
     }
-    if (this.clothBanners) {
-      const wStr = 1 + this.phase2Blend * 0.8;
-      for (let i = 0; i < this.clothBanners.length; i++) {
-        const cb = this.clothBanners[i];
-        cb.pivot.rotation.x = 0.14 + Math.sin(elapsedTime * 2.8 * wStr + cb.phase) * 0.16 * wStr;
-        cb.pivot.rotation.z = Math.cos(elapsedTime * 2.1 + cb.phase) * 0.08 * wStr;
+
+    // Dynamically center directional sunlight shadow frustum around player everywhere on the 420x420 map
+    this.keyLight.position.set(fx - 28, 52, fz - 32);
+    this.keyLight.target.position.set(fx, 0, fz);
+
+    if (this.sealAltar) {
+      this.sealAltar.scrollGroup.position.y = 2.15 + Math.sin(elapsedTime * 2.4) * 0.15;
+      this.sealAltar.scrollGroup.rotation.y += dt * (this.sealAltar.unlocked ? 1.15 : 0.35);
+      if (this.sealAltar.unlocked) {
+        this.sealAltar.beaconMat.opacity = 0.24 + 0.14 * Math.sin(elapsedTime * 4.2);
       }
     }
-    if (this.lanternLights) {
-      for (let i = 0; i < this.lanternLights.length; i++) {
-        const ll = this.lanternLights[i];
-        ll.light.intensity = 4.2 + Math.sin(elapsedTime * 7.2 + ll.phase) * 0.75 + this.phase2Blend * 2.2;
+
+    for (let i = 0; i < this.lanternCores.length; i++) {
+      const core = this.lanternCores[i];
+      const pulse = 0.9 + Math.sin(elapsedTime * 6.4 + core.phase) * 0.1;
+      core.material.color.setRGB(Math.min(1, 1.0 * pulse), Math.min(1, 0.68 * pulse), Math.min(1, 0.28 * pulse));
+    }
+
+    for (let i = 0; i < this.lanternLights.length; i++) {
+      const ll = this.lanternLights[i];
+      ll.light.intensity = 4.8 + Math.sin(elapsedTime * 7.2 + ll.phase) * 0.8;
+    }
+
+    for (let i = 0; i < this.clothBanners.length; i++) {
+      const cb = this.clothBanners[i];
+      cb.pivot.rotation.x = 0.14 + Math.sin(elapsedTime * 2.8 + cb.phase) * 0.16;
+      cb.pivot.rotation.z = Math.cos(elapsedTime * 2.1 + cb.phase) * 0.08;
+    }
+
+    if (this.clouds) {
+      for (let i = 0; i < this.clouds.length; i++) {
+        const c = this.clouds[i];
+        c.group.position.x += c.speed * dt;
+        if (c.group.position.x > 210) c.group.position.x = -210;
       }
     }
+
     if (this.fireflyGeo && this._fireflySeeds) {
       const attr = this.fireflyGeo.attributes.position;
       for (let i = 0; i < this._fireflySeeds.length; i++) {
         const s = this._fireflySeeds[i];
         attr.setXYZ(
           i,
-          s.bx + Math.sin(elapsedTime * s.spd + s.phase) * 0.85,
+          s.bx + Math.sin(elapsedTime * s.spd + s.phase) * 0.9,
           s.by + Math.sin(elapsedTime * (s.spd * 1.4) + s.phase) * 0.45,
-          s.bz + Math.cos(elapsedTime * s.spd + s.phase) * 0.85
+          s.bz + Math.cos(elapsedTime * s.spd + s.phase) * 0.9
         );
       }
       attr.needsUpdate = true;
-      this.fireflyMat.opacity = 0.55 + Math.max(this.phase2Blend, this.phase3Blend) * 0.42;
     }
 
-    // Center rain & directional shadow frustum around player as they explore the 260x260 world!
-    const fx = focusPos ? focusPos.x : 0;
-    const fz = focusPos ? focusPos.z : 0;
-    if (this.rainPoints) {
-      this.rainPoints.position.set(fx, 0, fz);
-    }
-    this.keyLight.position.set(fx - 22, 42, fz - 26);
-    this.keyLight.target.position.set(fx, 0, fz);
-
-    for (let i = 0; i < this.lanternCores.length; i++) {
-      const core = this.lanternCores[i];
-      const pulse = 0.9 + Math.sin(elapsedTime * 6.4 + core.phase) * 0.1;
-      core.material.color.setRGB(
-        Math.min(1, 0.92 * pulse),
-        Math.min(1, 0.22 * pulse),
-        Math.min(1, 0.19 * pulse)
-      );
-    }
-
-    // Animate treasure chest hinged lids & golden beacons
     for (let i = 0; i < this.chests.length; i++) {
       const c = this.chests[i];
       if (c.opened && c.lidAngle > -1.44) {
@@ -1579,38 +1777,22 @@ export class OpenWorld {
       }
     }
 
-    const windStrength = 1 + this.phase2Blend * 0.75;
-    for (let i = 0; i < this.bambooStalks.length; i++) {
-      const b = this.bambooStalks[i];
-      b.pivot.rotation.z =
-        b.baseLeanZ + Math.sin(elapsedTime * 1.8 * windStrength + b.phase) * 0.055 * windStrength;
-      b.pivot.rotation.x =
-        b.baseLeanX + Math.cos(elapsedTime * 1.4 * windStrength + b.phase) * 0.035 * windStrength;
-    }
-
-    for (let i = 0; i < this.mistPlanes.length; i++) {
-      const m = this.mistPlanes[i];
-      m.mesh.position.x = m.baseX + Math.sin(elapsedTime * m.speed + m.phase) * 3.4;
-      m.mesh.position.z = m.baseZ + Math.cos(elapsedTime * m.speed * 0.8 + m.phase) * 2.6;
-      m.mesh.rotation.z += dt * 0.025 * (i % 2 === 0 ? 1 : -1);
-    }
-
     if (this.leafMesh) {
       const activeLeaves = this.leafMesh.count;
       const windMult = 1 + this.phase2Blend * 0.55;
       for (let i = 0; i < activeLeaves; i++) {
         const l = this.leafData[i];
-        l.ox += (l.vx * windMult + Math.sin(elapsedTime * 2.2 + l.swayPhase) * 0.45) * dt;
+        l.ox += (l.vx * windMult + Math.sin(elapsedTime * 2.2 + l.swayPhase) * 0.5) * dt;
         l.y += l.vy * dt;
-        l.oz += (l.vz * windMult + Math.cos(elapsedTime * 1.9 + l.swayPhase) * 0.35) * dt;
+        l.oz += (l.vz * windMult + Math.cos(elapsedTime * 1.9 + l.swayPhase) * 0.4) * dt;
         l.rx += l.spin * dt;
         l.ry += l.spin * 0.75 * dt;
         l.rz += l.spin * 0.5 * dt;
 
-        if (l.y < 0.1 || l.ox > 22 || l.oz > 22) {
-          l.ox = -22 + Math.random() * 34;
-          l.y = 7 + Math.random() * 7;
-          l.oz = -22 + Math.random() * 34;
+        if (l.y < 0.2 || l.ox > 26 || l.oz > 26) {
+          l.ox = -24 + Math.random() * 44;
+          l.y = 8 + Math.random() * 8;
+          l.oz = -24 + Math.random() * 44;
         }
 
         this._leafDummy.position.set(fx + l.ox, l.y, fz + l.oz);
