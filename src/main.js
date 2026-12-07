@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {
   OpenWorld,
   WORLD_LANDMARKS,
+  SPAWN_TERRACE_POS,
   BRIDGES,
   BLACKSMITH_POS,
   SEAL_ALTAR_POS,
@@ -80,12 +81,12 @@ const world = new OpenWorld(scene);
 const traversal = new TraversalSystem({ scene, world });
 
 const playerSpawn = new THREE.Vector3(
-  WORLD_LANDMARKS.shrine.x,
-  getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
-  WORLD_LANDMARKS.shrine.z
+  SPAWN_TERRACE_POS.x,
+  getTerrainHeight(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z),
+  SPAWN_TERRACE_POS.z
 );
 const player = new Fighter({ role: 'player', position: playerSpawn });
-player.facingYaw = Math.PI;
+player.facingYaw = SPAWN_TERRACE_POS.yaw;
 scene.add(player.root);
 
 // Persistent World Boss Slain State
@@ -299,9 +300,10 @@ function updateControlHints(mode) {
     controlsHint.innerHTML =
       '<span>L-Stick</span> Move &middot; ' +
       '<span>RB/X</span> Attack &middot; ' +
+      '<span>B</span> Kick / Hold Sprint &middot; ' +
       '<span>RT</span> Heavy &middot; ' +
       '<span>LB</span> Block/Deflect &middot; ' +
-      '<span>B/A</span> Dodge &middot; ' +
+      '<span>A</span> Dodge &middot; ' +
       '<span>Y</span> Leap &middot; ' +
       '<span>L3</span> Blink &middot; ' +
       '<span>D-Pad</span> Switch &middot; ' +
@@ -311,6 +313,7 @@ function updateControlHints(mode) {
     if (weaponKeyEl) weaponKeyEl.textContent = 'Q';
     controlsHint.innerHTML =
       '<span>LMB</span> Attack &middot; ' +
+      '<span>X</span> Kick Chain &middot; ' +
       '<span>F / Hold LMB</span> Heavy &middot; ' +
       '<span>RMB</span> Deflect &middot; ' +
       '<span>Space</span> Roll / Sprint / Wall-Jump &middot; ' +
@@ -402,10 +405,12 @@ function ascendNewGamePlus() {
 
   traversal.reset(player);
   player.position.set(
-    WORLD_LANDMARKS.shrine.x,
-    getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
-    WORLD_LANDMARKS.shrine.z
+    SPAWN_TERRACE_POS.x,
+    getTerrainHeight(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z),
+    SPAWN_TERRACE_POS.z
   );
+  player.facingYaw = SPAWN_TERRACE_POS.yaw;
+  lockOnCamera.setFreeOrientation(SPAWN_TERRACE_POS.yaw, 0.24);
   player.hp = player.maxHp;
   player.posture = player.maxPosture;
 
@@ -435,6 +440,18 @@ const blacksmithUI = new BlacksmithUI({
     hud.showCallout(`FORGED ${WEAPON_CATALOG[weaponId].shortName} +${newLvl}`, 'gold');
     autoSave();
   },
+  onArmorChange: (set, slot, wasCrafted) => {
+    player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
+    if (wasCrafted) {
+      audio.playDeflect();
+      impactVfx.spawnPerfectDodgeBurst(player.position);
+      hud.showCallout(`CRAFTED ${set.shortName} ${slot.toUpperCase()}`, 'gold');
+    } else {
+      audio.playWeaponSwitch();
+      hud.showCallout(`EQUIPPED ${set.shortName}`, 'gold');
+    }
+    autoSave();
+  },
   onGourdUpgrade: (newMax) => {
     audio.playGourdSip();
     hud.updateGourd(inventory);
@@ -442,6 +459,7 @@ const blacksmithUI = new BlacksmithUI({
     autoSave();
   },
   onTalismanChange: () => {
+    player.applyTalismanModifiers(inventory);
     audio.playWeaponSwitch();
     autoSave();
   },
@@ -619,6 +637,8 @@ function stageDojoPreview(cfg) {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
+  player.applyTalismanModifiers(inventory);
   const px = arena.x;
   const pz = arena.z + 6.5;
   player.position.set(px, getTerrainHeight(px, pz), pz);
@@ -824,6 +844,8 @@ function loadActiveSaveSlot() {
 
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
+  player.applyTalismanModifiers(inventory);
   updateWeaponVisuals(inventory.getActiveWeaponId());
   hud.updateProgression(progression);
   hud.updateGourd(inventory);
@@ -874,8 +896,14 @@ const titleScreen = new TitleScreen({
     minimap.setVisible(false);
     flowMedia.startIntro(() => {
       appMode = 'playing';
+      player.position.set(
+        SPAWN_TERRACE_POS.x,
+        getTerrainHeight(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z),
+        SPAWN_TERRACE_POS.z
+      );
+      player.facingYaw = SPAWN_TERRACE_POS.yaw;
       lockOnCamera.setLockedOn(false);
-      lockOnCamera.initialized = false;
+      lockOnCamera.setFreeOrientation(SPAWN_TERRACE_POS.yaw, 0.24);
       lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
       hud.setVisible(true);
       minimap.setVisible(true);
@@ -948,6 +976,7 @@ pauseMenu = new PauseMenu({
     flowMedia.setMuted(muted);
   },
 });
+pauseMenu.populateTrackOptions(flowMedia.getJukeboxGroups());
 
 // Combat System
 const combat = new CombatSystem({
@@ -964,7 +993,7 @@ const combat = new CombatSystem({
   onWeaponChange: updateWeaponVisuals,
   onSwitchStrike: () => hud.flashSwitchStrike(),
   onPhase2: (b) => {
-    world.setPhase(2);
+    world.setPhase(b.bossId === 'heavenly-demon' ? 3 : 2);
     flowMedia.setPhase(2);
     hud.showPhase2Banner(b.bossConfig);
   },
@@ -1314,8 +1343,16 @@ function resetFight() {
 
   traversal.reset(player);
   player.reset();
+  player.position.set(
+    SPAWN_TERRACE_POS.x,
+    getTerrainHeight(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z),
+    SPAWN_TERRACE_POS.z
+  );
+  player.facingYaw = SPAWN_TERRACE_POS.yaw;
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
+  player.applyTalismanModifiers(inventory);
   inventory.refillGourd();
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
@@ -1337,7 +1374,7 @@ function resetFight() {
   bossTrail.clear();
   bossOffhandTrail.clear();
   lockOnCamera.setLockedOn(false);
-  lockOnCamera.initialized = false;
+  lockOnCamera.setFreeOrientation(SPAWN_TERRACE_POS.yaw, 0.24);
   appMode = 'playing';
   lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
   hud.showCallout('RETURNED TO SHRINE', 'neutral');
@@ -1366,6 +1403,8 @@ function returnToTitle() {
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
+  player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
+  player.applyTalismanModifiers(inventory);
   inventory.refillGourd();
   hud.updateGourd(inventory);
   respawnAllRoamingEnemies();
@@ -1518,6 +1557,11 @@ function getFootstepSurface(pos) {
     WORLD_LANDMARKS.sealAltar,
     WORLD_LANDMARKS.bossArena,
     WORLD_LANDMARKS.mountainSummit,
+    WORLD_LANDMARKS.skyPavilion,
+    WORLD_LANDMARKS.crimsonRavine,
+    WORLD_LANDMARKS.lotusPavilion,
+    WORLD_LANDMARKS.dragonCataract,
+    WORLD_LANDMARKS.demonAltar,
   ];
   for (let i = 0; i < stoneLandmarks.length; i++) {
     const lm = stoneLandmarks[i];
@@ -2037,10 +2081,27 @@ function fixedUpdate(dt) {
   }
   traversal.applyPoseOverride(player);
 
-  // Player Sword Trails + Flung Ink Droplets
+  // Player Sword & Kick Wind-Arc Trails + Flung Ink Droplets
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
   dropletTimer = Math.max(0, dropletTimer - simDt);
   if (playerEmitting) {
+    if (player.attack.isKick) {
+      playerTrail.material.uniforms.uEdgeColor.value.setHex(
+        player.attack.isHeavy ? 0xe84238 : 0xf2c248
+      );
+    } else {
+      const def = WEAPON_CATALOG[player.weaponType] || WEAPON_CATALOG.barehanded;
+      const upg = player.weaponUpgradeLevel || 0;
+      const wHex =
+        upg >= 5
+          ? 0xffc83d
+          : upg >= 3
+            ? 0xf05a28
+            : player.weaponType === 'twinBlades'
+              ? player.accentColorHex
+              : def.trailColor;
+      playerTrail.material.uniforms.uEdgeColor.value.setHex(wHex);
+    }
     player.getBladeBaseWorld(bladeBase);
     player.getBladeTipWorld(bladeTip);
     if (dropletTimer <= 0) {
@@ -2050,7 +2111,11 @@ function fixedUpdate(dt) {
         0.25,
         Math.cos(player.facingYaw) + (Math.random() - 0.5) * 0.9
       ).normalize();
-      impactVfx.spawnSwingDroplet(bladeTip, flingDir, 0x0b0c10);
+      impactVfx.spawnSwingDroplet(
+        bladeTip,
+        flingDir,
+        player.attack.isKick ? 0xf2c248 : 0x0b0c10
+      );
     }
   }
   playerTrail.update(simDt, {

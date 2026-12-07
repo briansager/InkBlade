@@ -129,7 +129,7 @@ export class SaveManager {
       const bossesSlain = Array.isArray(data.slainBossIds) ? data.slainBossIds.length : 0;
       const weaponsCount = Array.isArray(data.inventory?.unlockedWeapons)
         ? data.inventory.unlockedWeapons.length
-        : 2;
+        : 1;
 
       return {
         slot,

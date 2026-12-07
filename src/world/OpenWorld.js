@@ -12,6 +12,8 @@ export const RIVER_HALF_WIDTH = 9.2;
 export const WATER_LEVEL = -0.68;
 export const BLACKSMITH_POS = { x: 6.2, z: 29.0 };
 export const SEAL_ALTAR_POS = { x: 0, z: -42 };
+// M16: Sunlit open-world spawn terrace SE of Wayfarer Pagoda, facing NE toward Sanctuary, Bridge & Mountains
+export const SPAWN_TERRACE_POS = { x: 0, z: 44, yaw: Math.PI - 0.34 };
 
 export function getRiverCenterZ(x) {
   return -16 + Math.sin(x * 0.021) * 19.0 + Math.cos(x * 0.011) * 5.0;
@@ -24,6 +26,12 @@ export const WORLD_LANDMARKS = {
   bambooGrove: { name: 'Emerald Bamboo Sea', x: 152, z: 28, radius: 17 },
   mountainSummit: { name: 'Golden Ginkgo Summit', x: -156, z: -42, radius: 17 },
   shadowGorge: { name: 'Indigo Wisteria Gorge', x: -124, z: 92, radius: 22.5 },
+  // M17: 5 New Spacious Boss Arenas (flat radius >= 26m, obstacle-free interiors)
+  skyPavilion: { name: 'Orthodox Sky-Pavilion Terrace', x: 168, z: -164, radius: 26 },
+  crimsonRavine: { name: 'Unorthodox Crimson Ravine', x: 168, z: 162, radius: 26 },
+  lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 56, z: 138, radius: 26 },
+  dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -94, z: -192, radius: 27 },
+  demonAltar: { name: 'Obsidian Demon Altar', x: -188, z: -168, radius: 27 },
 };
 
 // 3 Scenic Swimmable Reflection Lakes across the 640x640 realm (depth > 2.8m)
@@ -303,15 +311,25 @@ export function getGroundOnlyHeight(x, z) {
   const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
   const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
+  const dSky = Math.hypot(x - WORLD_LANDMARKS.skyPavilion.x, z - WORLD_LANDMARKS.skyPavilion.z);
+  const dRavine = Math.hypot(x - WORLD_LANDMARKS.crimsonRavine.x, z - WORLD_LANDMARKS.crimsonRavine.z);
+  const dLotus = Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z);
+  const dDragon = Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z);
+  const dDemon = Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z);
 
-  // Guarantee ALL 5 boss arenas + Wayfarer Shrine stay completely flat and obstacle-free!
+  // Guarantee ALL 10 boss arenas + Wayfarer Shrine stay completely flat and obstacle-free!
   const flatMask =
     smoothstep(14, 26, dShrine) *
     smoothstep(11, 19, dAltar) *
     smoothstep(24, 38, dBoss) *
     smoothstep(23, 36, dBamboo) *
     smoothstep(22, 36, dSummit) *
-    smoothstep(27, 42, dGorge);
+    smoothstep(27, 42, dGorge) *
+    smoothstep(28, 44, dSky) *
+    smoothstep(28, 44, dRavine) *
+    smoothstep(28, 44, dLotus) *
+    smoothstep(29, 45, dDragon) *
+    smoothstep(29, 45, dDemon);
 
   // Rolling terraced hills & rugged valley undulation
   let h =
@@ -364,6 +382,23 @@ export function getGroundOnlyHeight(x, z) {
   if (dGorge < 39) {
     const gorgeFloorBlend = smoothstep(27.0, 39.0, dGorge);
     h = THREE.MathUtils.lerp(0.25, h, gorgeFloorBlend);
+  }
+
+  // M17: Carve 5 spacious flat scenic arenas (radius >= 27m flat floors, zero slope clipping!)
+  if (dSky < 44) {
+    h = THREE.MathUtils.lerp(5.4, h, smoothstep(28.0, 44.0, dSky));
+  }
+  if (dRavine < 44) {
+    h = THREE.MathUtils.lerp(1.4, h, smoothstep(28.0, 44.0, dRavine));
+  }
+  if (dLotus < 44) {
+    h = THREE.MathUtils.lerp(0.75, h, smoothstep(28.0, 44.0, dLotus));
+  }
+  if (dDragon < 45) {
+    h = THREE.MathUtils.lerp(2.2, h, smoothstep(29.0, 45.0, dDragon));
+  }
+  if (dDemon < 45) {
+    h = THREE.MathUtils.lerp(7.8, h, smoothstep(29.0, 45.0, dDemon));
   }
 
   // Perimeter Shan Shui rising mountain cliffs near 640x640 world edges
@@ -623,6 +658,7 @@ export class OpenWorld {
     this._buildBlacksmithNPC();
     this._buildTreasureChests();
     this._buildRegionalLandmarks();
+    this._buildM17BossArenas();
     this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
     this._buildEmeraldSunbeams();
@@ -997,6 +1033,12 @@ export class OpenWorld {
     plaza.receiveShadow = true;
     g.add(plaza);
 
+    // M16: Sunlit Southern Welcome Terrace extending cleanly out to (0, 44) for unobstructed camera sightline
+    const southTerrace = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.44, 7.6), plazaMat);
+    southTerrace.position.set(0, -0.02, 11.4);
+    southTerrace.receiveShadow = true;
+    g.add(southTerrace);
+
     const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc9262e, roughness: 0.5 });
     const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.72 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xefb948, roughness: 0.35, metalness: 0.6 });
@@ -1022,9 +1064,11 @@ export class OpenWorld {
     torii.add(lintel1, capBeam, subBeam);
     g.add(torii);
 
-    // Tiered Crimson & Obsidian Wayfarer Pagoda Shrine with solid box collider!
+    // M16: Tiered Crimson & Obsidian Wayfarer Pagoda framed beside the west side of the Sanctuary courtyard
+    // so the spawn terrace (0, 44) & third-person camera behind the player have 100% unobstructed sightlines!
     const pagoda = new THREE.Group();
-    pagoda.position.set(0, 0, 7.6);
+    pagoda.position.set(-7.6, 0, 2.2);
+    pagoda.rotation.y = 0.28;
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(5.2, 1.3, 4.4),
       new THREE.MeshStandardMaterial({ color: 0x62666e, roughness: 0.9 })
@@ -1033,7 +1077,7 @@ export class OpenWorld {
     base.castShadow = true;
     base.receiveShadow = true;
     pagoda.add(base);
-    this._registerBoxCollider(sx, sz + 7.6, 2.75, 2.35, 8.8, { baseY: sy, tag: 'pagoda' });
+    this._registerBoxCollider(sx - 7.6, sz + 2.2, 2.75, 2.55, 8.8, { baseY: sy, tag: 'pagoda' });
 
     const hall = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.8, 3.4), crimsonMat);
     hall.position.y = 2.5;
@@ -1400,6 +1444,125 @@ export class OpenWorld {
     });
   }
 
+  /**
+   * M17: Scenic perimeter monuments for the 5 new Boss Arenas (strictly outside 28.5–30.5m radius
+   * so all 5 combat floors remain 100% flat and obstacle-free!).
+   */
+  _buildM17BossArenas() {
+    const arenas = [
+      {
+        lm: WORLD_LANDMARKS.skyPavilion,
+        floorColor: 0xe8edf4,
+        ringColor: 0x62d8ff,
+        pillarColor: 0xf0f4fa,
+        accentColor: 0xe6c25a,
+        pillars: 8,
+        pillarDist: 28.8,
+        pillarH: 7.2,
+      },
+      {
+        lm: WORLD_LANDMARKS.crimsonRavine,
+        floorColor: 0x422424,
+        ringColor: 0xe62028,
+        pillarColor: 0x2a1818,
+        accentColor: 0xd9262e,
+        pillars: 8,
+        pillarDist: 28.8,
+        pillarH: 6.4,
+      },
+      {
+        lm: WORLD_LANDMARKS.lotusPavilion,
+        floorColor: 0xeae0e4,
+        ringColor: 0xff66a8,
+        pillarColor: 0x6e2040,
+        accentColor: 0xff9ec4,
+        pillars: 8,
+        pillarDist: 28.6,
+        pillarH: 5.8,
+      },
+      {
+        lm: WORLD_LANDMARKS.dragonCataract,
+        floorColor: 0x2a4442,
+        ringColor: 0x24e09e,
+        pillarColor: 0x1d3436,
+        accentColor: 0x4ef0b8,
+        pillars: 8,
+        pillarDist: 30.0,
+        pillarH: 8.2,
+      },
+      {
+        lm: WORLD_LANDMARKS.demonAltar,
+        floorColor: 0x1e1828,
+        ringColor: 0xc238ff,
+        pillarColor: 0x151020,
+        accentColor: 0xe8366a,
+        pillars: 8,
+        pillarDist: 30.2,
+        pillarH: 8.8,
+      },
+    ];
+
+    arenas.forEach((cfg) => {
+      const { x: cx, z: cz, radius } = cfg.lm;
+      const cy = getGroundOnlyHeight(cx, cz);
+      const grp = new THREE.Group();
+      grp.position.set(cx, cy, cz);
+
+      const floor = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius, radius + 1.4, 0.36, 40),
+        new THREE.MeshStandardMaterial({ color: cfg.floorColor, roughness: 0.82 })
+      );
+      floor.position.y = -0.14;
+      floor.receiveShadow = true;
+      grp.add(floor);
+
+      const runeRing = new THREE.Mesh(
+        new THREE.RingGeometry(radius - 1.1, radius - 0.35, 48),
+        new THREE.MeshBasicMaterial({
+          color: cfg.ringColor,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+        })
+      );
+      runeRing.rotation.x = -Math.PI / 2;
+      runeRing.position.y = 0.06;
+      runeRing.userData.skipInkOutline = true;
+      grp.add(runeRing);
+
+      const pilMat = new THREE.MeshStandardMaterial({ color: cfg.pillarColor, roughness: 0.72 });
+      const accMat = new THREE.MeshBasicMaterial({ color: cfg.accentColor });
+      for (let i = 0; i < cfg.pillars; i++) {
+        // Leave a wide open entrance gate on the south-facing side (i === 2)
+        if (i === 2) continue;
+        const ang = (i / cfg.pillars) * Math.PI * 2;
+        const px = Math.cos(ang) * cfg.pillarDist;
+        const pz = Math.sin(ang) * cfg.pillarDist;
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.62, 0.88, cfg.pillarH, 7),
+          pilMat
+        );
+        pillar.position.set(px, cfg.pillarH * 0.5 - 0.3, pz);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        grp.add(pillar);
+
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), accMat);
+        crystal.position.set(px, cfg.pillarH + 0.35, pz);
+        crystal.userData.skipInkOutline = true;
+        grp.add(crystal);
+
+        this._registerCylinderCollider(cx + px, cz + pz, 0.95, cfg.pillarH, {
+          baseY: cy,
+          tag: 'bossPillar',
+        });
+      }
+
+      applyInkOutline(grp, { thickness: 0.025 });
+      this.group.add(grp);
+    });
+  }
+
   _buildFiveBiomeForests() {
     const trunkData = [];
     const branchData = [];
@@ -1413,6 +1576,11 @@ export class OpenWorld {
       if (Math.hypot(x - 152, z - 28) < 25.5) return false;  // Lady Vermilion Arena
       if (Math.hypot(x + 156, z + 42) < 25.0) return false;  // Master Zenkō Arena
       if (Math.hypot(x + 124, z - 92) < 30.5) return false;  // Kageyama Arena
+      if (Math.hypot(x - 168, z + 164) < 32.5) return false; // Sword Saint Arena
+      if (Math.hypot(x - 168, z - 162) < 32.5) return false; // Blood Warlord Arena
+      if (Math.hypot(x - 56, z - 138) < 32.5) return false;  // Phantom Courtesan Arena
+      if (Math.hypot(x + 94, z + 192) < 34.0) return false;  // Jade Dragon Arena
+      if (Math.hypot(x + 188, z + 168) < 34.0) return false; // Heavenly Demon Arena
       // Keep roads clear
       if (Math.abs(x) < 5.5 && z > -165 && z < 48) return false;
       if (Math.abs(z - 28) < 5.0 && x > 0 && x < 155) return false;

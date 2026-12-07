@@ -65,6 +65,17 @@ export class Minimap {
     );
     if (dGorge < 36) return 'INDIGO WISTERIA GORGE';
 
+    if (Math.hypot(px - WORLD_LANDMARKS.skyPavilion.x, pz - WORLD_LANDMARKS.skyPavilion.z) < 34)
+      return 'ORTHODOX SKY-PAVILION';
+    if (Math.hypot(px - WORLD_LANDMARKS.crimsonRavine.x, pz - WORLD_LANDMARKS.crimsonRavine.z) < 34)
+      return 'UNORTHODOX CRIMSON RAVINE';
+    if (Math.hypot(px - WORLD_LANDMARKS.lotusPavilion.x, pz - WORLD_LANDMARKS.lotusPavilion.z) < 34)
+      return 'MOONLIT LOTUS PAVILION';
+    if (Math.hypot(px - WORLD_LANDMARKS.dragonCataract.x, pz - WORLD_LANDMARKS.dragonCataract.z) < 36)
+      return 'JADE DRAGON CATARACT';
+    if (Math.hypot(px - WORLD_LANDMARKS.demonAltar.x, pz - WORLD_LANDMARKS.demonAltar.z) < 36)
+      return 'OBSIDIAN DEMON ALTAR';
+
     for (let i = 0; i < BIOME_LAKES.length; i++) {
       const lk = BIOME_LAKES[i];
       if (Math.hypot(px - lk.x, pz - lk.z) < lk.radius + 3) {

@@ -3078,3 +3078,118 @@ body.victory-vignette::after {
   padding-top: 6px;
   border-top: 1px solid rgba(226, 214, 192, 0.14);
 }
+
+/* === Milestone 16: Murim 4-Piece Armor Forge & Equipment UI === */
+.armor-summary-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  background: rgba(18, 22, 32, 0.88);
+  border: 1px solid rgba(226, 214, 192, 0.2);
+  border-left: 3px solid #dba33b;
+}
+
+.armor-equipped-pills,
+.armor-bonus-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.armor-eq-pill {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: #efe5d2;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(226, 214, 192, 0.16);
+  padding: 3px 7px;
+}
+
+.armor-eq-pill b {
+  color: #e4bd68;
+}
+
+.armor-bonus-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #5ef0b2;
+  background: rgba(34, 148, 102, 0.22);
+  border: 1px solid rgba(94, 240, 178, 0.42);
+  padding: 2px 7px;
+}
+
+.armor-bonus-tag.muted {
+  color: rgba(226, 214, 192, 0.65);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(226, 214, 192, 0.14);
+}
+
+.armor-set-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.armor-set-card {
+  padding: 10px 12px;
+  background: rgba(16, 19, 27, 0.9);
+  border: 1px solid rgba(226, 214, 192, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.armor-set-card.equipped {
+  border-color: rgba(228, 189, 104, 0.65);
+  box-shadow: inset 3px 0 0 #dba33b;
+}
+
+.armor-set-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.armor-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  border: 2px solid #dba33b;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.armor-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.armor-slot-btn {
+  font-size: 9.5px;
+  padding: 6px 6px;
+  text-align: center;
+}
+
+@media (max-width: 780px) {
+  .armor-slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* === Milestone 17: Bestiary Category Filter Tabs === */
+.wm-bestiary-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wm-bestiary-filters .armory-btn {
+  font-size: 9.5px;
+  padding: 5px 10px;
+}

@@ -201,6 +201,33 @@ export class PauseMenu {
     }
   }
 
+  populateTrackOptions(groups = []) {
+    if (!this.trackSelect) return;
+    this.trackSelect.innerHTML = '';
+
+    const autoOpt = document.createElement('option');
+    autoOpt.value = 'auto';
+    autoOpt.textContent = 'Auto (Dynamic Context)';
+    this.trackSelect.appendChild(autoOpt);
+
+    groups.forEach((grp) => {
+      if (!grp.tracks || !grp.tracks.length) return;
+      const og = document.createElement('optgroup');
+      og.label = grp.label;
+      grp.tracks.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.title;
+        og.appendChild(opt);
+      });
+      this.trackSelect.appendChild(og);
+    });
+
+    const cur = this.settings.pinnedTrack || 'auto';
+    const hasVal = Array.from(this.trackSelect.options).some((o) => o.value === cur);
+    this.trackSelect.value = hasVal ? cur : 'auto';
+  }
+
   setDojoModeVisible(isDojo) {
     if (this.dojoBtn) {
       this.dojoBtn.classList.toggle('hidden', !isDojo);

@@ -7,10 +7,11 @@ import {
   SEAL_ALTAR_POS,
   getRiverCenterZ,
 } from '../world/OpenWorld.js';
-import { REGIONAL_BOSS_IDS } from '../combat/BossRoster.js';
+import { BOSS_ROSTER, REGIONAL_BOSS_IDS, ALL_BOSS_IDS } from '../combat/BossRoster.js';
+import { MOB_ARCHETYPES, MOB_ARCHETYPE_IDS } from '../entities/MobCatalog.js';
 
 const FAST_TRAVEL_NODES = [
-  { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 32, alwaysOpen: true },
+  { id: 'shrine', name: 'Sakura Sanctuary Shrine', x: 0, z: 44, alwaysOpen: true },
   {
     id: 'sealAltar',
     name: 'Ancient Ink Seal Altar',
@@ -22,116 +23,44 @@ const FAST_TRAVEL_NODES = [
   { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 124, z: 28, bossId: 'vermilion' },
   { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -128, z: -32, bossId: 'zenko' },
   { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -94, z: 74, bossId: 'kageyama' },
+  { id: 'skyPavilion', name: 'Orthodox Sky-Pavilion', x: 168, z: -132, bossId: 'sword-saint' },
+  { id: 'crimsonRavine', name: 'Unorthodox Crimson Ravine', x: 168, z: 128, bossId: 'blood-warlord' },
+  { id: 'lotusPavilion', name: 'Moonlit Lotus Pavilion', x: 56, z: 106, bossId: 'phantom-courtesan' },
+  { id: 'dragonCataract', name: 'Jade Dragon Cataract', x: -94, z: -158, bossId: 'jade-dragon' },
+  { id: 'demonAltar', name: 'Obsidian Demon Altar', x: -188, z: -134, bossId: 'heavenly-demon' },
 ];
 
+// Dynamically build the 60-entry Chronicle Bestiary (10 Bosses + 50 Unique Mob Variations)
 const BESTIARY_ENTRIES = [
-  {
-    id: 'kurogane',
-    category: 'BOSS',
-    seal: '黒鉄',
-    name: 'KUROGANE, THE RAIN-FORGED',
-    region: 'Crimson Maple Ruins (North)',
-    lore: 'Once guardian of the northern courtyard, his oversized odachi drinks endless rain and crimson ash.',
-    tactics:
-      'Blue Flash: Spinning Brutal Dash (Ghoststep with RMB tap). Red Flash: Overhead Killer Cleave (Perfect Dodge with Space).',
-  },
-  {
-    id: 'vermilion',
-    category: 'BOSS',
-    seal: '紅蓮',
-    name: 'LADY VERMILION, LOTUS SPEARMAN',
-    region: 'Emerald Bamboo Sea (East)',
-    lore: 'Mistress of the sunlit jade bamboo wind who dances out of reach before skewering foes from mid-range.',
-    tactics:
-      'Blue Flash: Piercing Lotus Thrust (Ghoststep behind her). Red Flash: Leaping Crimson Dive (Perfect Dodge to punish).',
-  },
-  {
-    id: 'zenko',
-    category: 'BOSS',
-    seal: '禅剛',
-    name: 'MASTER ZENKŌ, MOUNTAIN HERMIT',
-    region: 'Golden Ginkgo Summit (West Peak)',
-    lore: 'An unyielding ascetic whose iron bo-staff splits alpine stone beneath swirling golden ginkgo leaves.',
-    tactics:
-      'Blue Flash: Twin Staff Whirl (Ghoststep for heavy posture break). Red Flash: Seismic Ground Slam (Perfect Dodge the shockwave).',
-  },
-  {
-    id: 'kageyama',
-    category: 'BOSS',
-    seal: '影山',
-    name: 'KAGEYAMA, MIRAGE ASSASSIN',
-    region: 'Indigo Wisteria Gorge (South-West)',
-    lore: 'A phantom blade of the twilight gorge who blinks laterally in ink smoke with twin shadow sickles.',
-    tactics:
-      'Blue Flash: Cross-Sickle Ambush (Ghoststep immediately). Red Flash: Mirage Hook Rend (Perfect Dodge on the crimson glint).',
-  },
-  {
-    id: 'sovereign',
-    category: 'FINAL BOSS',
-    seal: '墨帝',
-    name: 'SOVEREIGN OF THE UNWRITTEN SCROLL',
-    region: 'Ancient Ink Seal Altar (Break all 4 Regional Seals)',
-    lore: 'The immortal ink-emperor sealed beyond the four corners of the realm, wielding a celestial Brush-Glaive across 3 phases.',
-    tactics:
-      'Phase 1-3: Ghoststep his Blue Flash Calligraphy Dash; Perfect Dodge his Red Flash Imperial Cleave & Phase 3 Cataclysm chains.',
-  },
-  {
-    id: 'ashigaru',
-    category: 'ROAMING',
-    seal: '足軽',
-    name: 'INK ASHIGARU SWORDSMAN',
-    region: 'Roads & Sakura Outskirts',
-    lore: 'Restless ink-forged patrolmen marching the pilgrimage roads between shrine and ruins.',
-    tactics: 'Deflect their 2-hit katana combos and Ghoststep their telegraphed Blue Flash lunge.',
-  },
-  {
-    id: 'wolf',
-    category: 'ROAMING',
-    seal: '影狼',
-    name: 'SHADOW INK WOLF',
-    region: 'Bamboo Sea & Gorge Trails',
-    lore: 'Fast quadruped beasts woven from spilled ink with crimson slit eyes that circle and flank in packs.',
-    tactics: 'Watch for their Blue Flash flanking pounce; fast Twin Blades or Sickles stagger them rapidly.',
-  },
-  {
-    id: 'ronin',
-    category: 'ROAMING',
-    seal: '浪人',
-    name: 'BAMBOO RONIN GUARDIAN',
-    region: 'Bridges & Emerald Bamboo Sea',
-    lore: 'Armored wide-hat elites stationed at key crossings with sweeping odachi cleaves.',
-    tactics: 'Evade their Red Flash heavy sweep with a Perfect Dodge, then counter-strike while staggered.',
-  },
-  {
-    id: 'naginata',
-    category: 'ROAMING',
-    seal: '薙刀',
-    name: 'CRIMSON NAGINATA SENTINEL',
-    region: 'Crimson Maple Ruins',
-    lore: 'Tall lacquered temple sentinels guarding the scarlet maple approaches with long crescent polearms.',
-    tactics:
-      'Ghoststep their long-reach Blue Flash thrust (RMB tap) and close inside their sweeping polearm arc.',
-  },
-  {
-    id: 'kunai',
-    category: 'ROAMING',
-    seal: '苦無',
-    name: 'WISTERIA KUNAI ASSASSIN',
-    region: 'Indigo Wisteria Gorge',
-    lore: 'Agile hooded shinobi who vault backward in violet smoke while hurling glowing ink-kunai daggers.',
-    tactics:
-      'Tap RMB right before impact to deflect glowing kunai back into them for massive posture damage, or Shadow-Blink (C) behind them.',
-  },
-  {
-    id: 'brute',
-    category: 'ROAMING',
-    seal: '金棒',
-    name: 'GINKGO STONE-FIST BRUTE',
-    region: 'Golden Ginkgo & Pine Summit',
-    lore: 'Hulking armored mountain guardians wielding heavy studded iron kanabo clubs that fracture stone.',
-    tactics:
-      'Respect their hyper-armor and Perfect Dodge (Space) their Red Flash ground-slam shockwave before punishing their recovery.',
-  },
+  ...BOSS_ROSTER.map((b) => ({
+    id: b.id,
+    family: 'boss',
+    category: b.isFinalBoss ? 'FINAL BOSS' : b.isMythicalBoss ? 'MYTHICAL BOSS' : 'BOSS',
+    seal: b.seal,
+    name: b.name,
+    region: b.landmarkName,
+    lore: b.lore || '',
+    tactics: b.tactics || '',
+  })),
+  ...MOB_ARCHETYPE_IDS.map((id) => {
+    const m = MOB_ARCHETYPES[id];
+    const cat =
+      m.family === 'mythical'
+        ? `MYTHICAL · TIER ${m.tier}`
+        : m.family === 'beast'
+          ? `BEAST · TIER ${m.tier}`
+          : `HUMAN · TIER ${m.tier}`;
+    return {
+      id: m.id,
+      family: m.family,
+      category: cat,
+      seal: m.seal,
+      name: m.name,
+      region: m.region,
+      lore: m.lore,
+      tactics: m.tactics,
+    };
+  }),
 ];
 
 const MIN_ZOOM = 1.0;
@@ -153,7 +82,9 @@ export class WorldMapUI {
     this.bestiaryPane = document.getElementById('wm-pane-bestiary');
     this.statsEl = document.getElementById('wm-stats-bar');
     this.fastTravelListEl = document.getElementById('wm-ft-list');
+    this.bestiaryFilterEl = document.getElementById('wm-bestiary-filters');
     this.bestiaryGridEl = document.getElementById('wm-bestiary-grid');
+    this.bestiaryFilter = 'all';
     this.dissolveEl = document.getElementById('ink-dissolve-overlay');
     this.centerBtn = document.getElementById('wm-center-btn');
     this.zoomOutBtn = document.getElementById('wm-zoom-out-btn');
@@ -190,6 +121,17 @@ export class WorldMapUI {
     }
     if (this.zoomInBtn) {
       this.zoomInBtn.addEventListener('click', () => this._adjustZoom(0.25));
+    }
+    if (this.bestiaryFilterEl) {
+      this.bestiaryFilterEl.querySelectorAll('[data-bestiary-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.bestiaryFilter = btn.getAttribute('data-bestiary-filter') || 'all';
+          this.bestiaryFilterEl.querySelectorAll('[data-bestiary-filter]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          if (this._lastState) this._renderBestiary(this._lastState);
+        });
+      });
     }
     if (this.canvas) {
       this._bindMapInteractions();
@@ -372,6 +314,9 @@ export class WorldMapUI {
   _renderHeaderStats(state) {
     if (!this.statsEl) return;
     const regionalSlain = REGIONAL_BOSS_IDS.filter((id) => state.slainBossIds.has(id)).length;
+    const totalSlain =
+      ALL_BOSS_IDS.filter((id) => state.slainBossIds.has(id)).length +
+      (state.sovereignDefeated && !state.slainBossIds.has('sovereign') ? 1 : 0);
     const sealStatus = state.sovereignDefeated
       ? 'SOVEREIGN VANQUISHED'
       : regionalSlain >= 4
@@ -381,7 +326,7 @@ export class WorldMapUI {
     const chestsOpened = state.inventory ? state.inventory.state.openedChests.length : 0;
 
     this.statsEl.innerHTML = `
-      <div class="res-pill">BOSSES SLAIN <span>${regionalSlain}/4</span></div>
+      <div class="res-pill">BOSSES SLAIN <span>${Math.min(10, totalSlain)}/10</span></div>
       <div class="res-pill gold">FINAL SEAL <span>${sealStatus}</span></div>
       <div class="res-pill">CHESTS <span>${chestsOpened}/7</span></div>
       <div class="res-pill crimson">CYCLE <span>${cycleLabel}</span></div>
@@ -661,10 +606,15 @@ export class WorldMapUI {
     const kills = state.killCounts || {};
     this.bestiaryGridEl.innerHTML = '';
 
-    BESTIARY_ENTRIES.forEach((entry) => {
+    const filtered = BESTIARY_ENTRIES.filter((entry) => {
+      if (this.bestiaryFilter === 'all') return true;
+      return entry.family === this.bestiaryFilter;
+    });
+
+    filtered.forEach((entry) => {
       const count = kills[entry.id] || 0;
       const card = document.createElement('div');
-      card.className = `bestiary-card${entry.category === 'FINAL BOSS' ? ' final' : ''}`;
+      card.className = `bestiary-card${entry.category === 'FINAL BOSS' || entry.category === 'MYTHICAL BOSS' ? ' final' : ''}`;
       card.innerHTML = `
         <div class="bestiary-head">
           <span class="talisman-seal">${entry.seal}</span>

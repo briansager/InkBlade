@@ -61,6 +61,7 @@
           <div class="controls-col">
             <div class="controls-col-title">KEYBOARD &amp; MOUSE (PBZ / ELDEN RING)</div>
             <div class="bind-row"><span>Basic Attack Combo</span><span>LMB Tap</span></div>
+            <div class="bind-row"><span>Martial Kick / Combo Chain</span><span>X (Standalone 4-Stage or Mid-Combo)</span></div>
             <div class="bind-row"><span>Heavy Attack</span><span>F / Shift+LMB / Hold LMB</span></div>
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
             <div class="bind-row"><span>Dodge Roll / Sprint / Slide</span><span>Space Tap / Hold / Sprint+Space</span></div>
@@ -77,7 +78,7 @@
             <div class="bind-row"><span>Basic Attack</span><span>RB or X</span></div>
             <div class="bind-row"><span>Heavy Attack</span><span>RT / Y / Hold RB</span></div>
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>LB</span></div>
-            <div class="bind-row"><span>Dodge / Sprint</span><span>B / A Tap &middot; Hold B</span></div>
+            <div class="bind-row"><span>Dodge / Sprint / Martial Kick</span><span>A Dodge &middot; B Tap Kick / Hold Sprint</span></div>
             <div class="bind-row"><span>Weapon Switch / Strike</span><span>D-Pad Left / Right</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>D-Pad Up</span></div>
             <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>Y / D-Pad Down (or L3)</span></div>
@@ -180,6 +181,10 @@
         <div id="armory-gourd-bar" class="armory-gourd-bar"></div>
 
         <div class="armory-scroll-body">
+          <div class="st-section-label">MURIM ARMOR FORGE &amp; EQUIPMENT (4 SLOTS)</div>
+          <div id="armory-armor-summary" class="armor-summary-bar"></div>
+          <div id="armory-armor-list" class="armor-set-grid"></div>
+
           <div class="st-section-label">WEAPONS &amp; FORGING</div>
           <div id="armory-weapon-list" class="armory-weapon-list"></div>
 
@@ -288,6 +293,13 @@
         </div>
 
         <div id="wm-pane-bestiary" class="wm-pane-bestiary hidden">
+          <div id="wm-bestiary-filters" class="wm-bestiary-filters">
+            <button type="button" class="armory-btn active" data-bestiary-filter="all">ALL (60)</button>
+            <button type="button" class="armory-btn" data-bestiary-filter="boss">BOSSES (10)</button>
+            <button type="button" class="armory-btn" data-bestiary-filter="human">HUMANS (24)</button>
+            <button type="button" class="armory-btn" data-bestiary-filter="beast">BEASTS (14)</button>
+            <button type="button" class="armory-btn" data-bestiary-filter="mythical">MYTHICAL (12)</button>
+          </div>
           <div id="wm-bestiary-grid" class="wm-bestiary-grid"></div>
         </div>
 
@@ -324,7 +336,7 @@
         </div>
 
         <div class="dojo-section">
-          <div class="st-section-label">2. OPPONENT (5 BOSSES &amp; 6 ROAMING ARCHETYPES)</div>
+          <div class="st-section-label">2. OPPONENT (10 BOSSES &amp; HUMAN / BEAST / MYTHICAL VARIANTS)</div>
           <div id="dojo-opponent-grid" class="dojo-chip-grid cols-3"></div>
         </div>
 
@@ -403,12 +415,18 @@
             </div>
             <select id="pause-track-select" class="soundtrack-select" aria-label="Select Soundtrack">
               <option value="auto">Auto (Dynamic Context)</option>
-              <option value="bamboo">1. Ink &amp; Bamboo Sanctuary</option>
-              <option value="mountain">2. Mountain Trail Ostinato</option>
-              <option value="battle">3. Bachi &amp; Steel</option>
-              <option value="bossKurogane">4. Blade of the Iron Peak (Kurogane)</option>
-              <option value="bossZenko">5. Iron Titan March (Zenkō)</option>
-              <option value="bossSovereign">6. Eclipse of the Sovereign (Final Boss)</option>
+              <optgroup label="SCENIC EXPLORATION (scenic/)">
+                <option value="scenic:bamboo-theme.mp3">Ink &amp; Bamboo Sanctuary</option>
+                <option value="scenic:mountain-theme.mp3">Mountain Trail Ostinato</option>
+              </optgroup>
+              <optgroup label="SKIRMISH BATTLE (battle/)">
+                <option value="battle:battle-theme-1.mp3">Bachi &amp; Steel</option>
+              </optgroup>
+              <optgroup label="BOSS THEMES (bosses/)">
+                <option value="boss:boss-theme.mp3">Blade of the Iron Peak (Kurogane)</option>
+                <option value="boss:boss-theme-2.mp3">Iron Titan March (Master Zenkō)</option>
+                <option value="boss:boss-theme-3.mp3">Eclipse of the Sovereign (Final Boss)</option>
+              </optgroup>
             </select>
           </div>
 
@@ -602,6 +620,7 @@
     <!-- Bottom-Left Dynamic Control Hint (Swaps between Keyboard/Mouse & Gamepad) -->
     <div id="controls-hint" class="controls-hint hud-hidden">
       <span>LMB</span> Attack &middot;
+      <span>X</span> Kick Chain &middot;
       <span>F / Hold LMB</span> Heavy &middot;
       <span>RMB</span> Deflect &middot;
       <span>Space</span> Roll / Sprint / Wall-Jump &middot;

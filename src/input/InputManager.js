@@ -30,6 +30,7 @@ export class InputManager {
     this.blinkBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
+    this.kickBuffer = 0;
     this.weaponSwitchBuffer = 0;
     this.barehandedBuffer = 0;
     this._wheelCooldown = 0;
@@ -200,6 +201,11 @@ export class InputManager {
     // Secondary keyboard Light Attack fallback
     if (code === 'KeyJ' && !event.repeat) {
       this.lightBuffer = 0.24;
+    }
+
+    // X Key: Integrated Martial Arts Kick / Weapon-to-Kick Combo Chain (M16)
+    if (code === 'KeyX' && !event.repeat) {
+      this.kickBuffer = 0.24;
     }
 
     // Q or 1: Weapon Switch / Mid-Combo Switch-Strike
@@ -471,7 +477,7 @@ export class InputManager {
       this.dodgeBuffer = 0.18;
     }
 
-    // B (1): Tap Dodge, Hold Sprint
+    // B (1): Tap Martial Kick, Hold Sprint (A handles Dodge)
     const bNow = btn(1);
     if (bNow && !this._gpBHeld) {
       this._setInputMode('gamepad');
@@ -481,7 +487,7 @@ export class InputManager {
       this._gpBHoldTime += dt;
     } else if (!bNow && this._gpBHeld) {
       if (this._gpBHoldTime < SPRINT_HOLD_THRESHOLD) {
-        this.dodgeBuffer = 0.18;
+        this.kickBuffer = 0.24;
       }
       this._gpBHeld = false;
       this._gpBHoldTime = 0;
@@ -608,6 +614,14 @@ export class InputManager {
     return false;
   }
 
+  consumeKick() {
+    if (this.kickBuffer > 0) {
+      this.kickBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+
   consumeWeaponSwitch() {
     if (this.weaponSwitchBuffer > 0) {
       this.weaponSwitchBuffer = 0;
@@ -630,6 +644,7 @@ export class InputManager {
     this.blinkBuffer = 0;
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
+    this.kickBuffer = 0;
     this.weaponSwitchBuffer = 0;
     this.barehandedBuffer = 0;
   }
@@ -655,6 +670,7 @@ export class InputManager {
     if (this.blinkBuffer > 0) this.blinkBuffer = Math.max(0, this.blinkBuffer - dt);
     if (this.lightBuffer > 0) this.lightBuffer = Math.max(0, this.lightBuffer - dt);
     if (this.heavyBuffer > 0) this.heavyBuffer = Math.max(0, this.heavyBuffer - dt);
+    if (this.kickBuffer > 0) this.kickBuffer = Math.max(0, this.kickBuffer - dt);
     if (this.weaponSwitchBuffer > 0) {
       this.weaponSwitchBuffer = Math.max(0, this.weaponSwitchBuffer - dt);
     }

@@ -1,62 +1,156 @@
 import * as THREE from 'three';
+import { getBiomeAt } from '../world/OpenWorld.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || './';
 const INTRO_VIDEO_URL = `${BASE}media/boss-intro.mp4`;
 
-export const SOUNDTRACK_CATALOG = {
-  bamboo: {
-    id: 'bamboo',
-    file: 'bamboo-theme.mp3',
-    url: `${BASE}media/bamboo-theme.mp3`,
-    title: 'Ink & Bamboo Sanctuary',
-    context: 'Title · Shrine · Bamboo Crossing',
-  },
-  mountain: {
-    id: 'mountain',
-    file: 'mountain-theme.mp3',
-    url: `${BASE}media/mountain-theme.mp3`,
-    title: 'Mountain Trail Ostinato',
-    context: 'Open-World Exploration',
-  },
-  battle: {
-    id: 'battle',
-    file: 'battle-theme-1.mp3',
-    url: `${BASE}media/battle-theme-1.mp3`,
-    title: 'Bachi & Steel',
-    context: 'Skirmishes · Lady Vermilion · Kageyama',
-  },
-  bossKurogane: {
-    id: 'bossKurogane',
-    file: 'boss-theme.mp3',
-    url: `${BASE}media/boss-theme.mp3`,
-    title: 'Blade of the Iron Peak',
-    context: 'Kurogane, The Rain-Forged',
-  },
-  bossZenko: {
-    id: 'bossZenko',
-    file: 'boss-theme-2.mp3',
-    url: `${BASE}media/boss-theme-2.mp3`,
-    title: 'Iron Titan March',
-    context: 'Master Zenkō, Mountain Hermit',
-  },
-  bossSovereign: {
-    id: 'bossSovereign',
-    file: 'boss-theme-3.mp3',
-    url: `${BASE}media/boss-theme-3.mp3`,
-    title: 'Eclipse of the Sovereign',
-    context: 'Sovereign of the Unwritten Scroll',
-  },
+// Compile-time directory snapshot from vite.config.js (zero 404 probes for missing optional files!)
+const DISCOVERED =
+  typeof __INKBLADE_MEDIA_FILES__ !== 'undefined' && __INKBLADE_MEDIA_FILES__
+    ? __INKBLADE_MEDIA_FILES__
+    : {
+        root: ['mountain-theme.mp3'],
+        scenic: ['bamboo-theme.mp3'],
+        battle: ['battle-theme-1.mp3'],
+        bosses: ['boss-theme.mp3', 'boss-theme-2.mp3', 'boss-theme-3.mp3'],
+      };
+
+const FRIENDLY_TITLES = {
+  'bamboo-theme.mp3': 'Ink & Bamboo Sanctuary',
+  'mountain-theme.mp3': 'Mountain Trail Ostinato',
+  'battle-theme-1.mp3': 'Bachi & Steel',
+  'boss-theme.mp3': 'Blade of the Iron Peak (Kurogane)',
+  'boss-theme-2.mp3': 'Iron Titan March (Master Zenkō)',
+  'boss-theme-3.mp3': 'Eclipse of the Sovereign (Final Boss)',
+  'kurogane.mp3': 'Kurogane — Rain-Forged Blade',
+  'vermilion.mp3': 'Lady Vermilion — Crimson Lotus',
+  'zenko.mp3': 'Master Zenkō — Stone Hermit Peak',
+  'kageyama.mp3': 'Kageyama — Phantom Shadow Gorge',
+  'sovereign.mp3': 'Sovereign of the Unwritten Scroll',
+  'sword-saint.mp3': 'Sword Saint Qingfeng — Sky Pavilion',
+  'blood-warlord.mp3': 'Scarlet Cleaver Baoshan — Crimson Ravine',
+  'phantom-courtesan.mp3': 'Lady Yuehua — Nine-Petal Mirage',
+  'jade-dragon.mp3': 'Tianlong — Azure Jade Dragon',
+  'heavenly-demon.mp3': 'Mo Tianxuan — Heavenly Demon Eclipse',
 };
 
+function formatTrackTitle(filename, groupLabel) {
+  if (FRIENDLY_TITLES[filename]) return FRIENDLY_TITLES[filename];
+  const stem = filename.replace(/\.mp3$/i, '').replace(/[-_]+/g, ' ');
+  const titled = stem.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return `${titled} (${groupLabel})`;
+}
+
+function buildSoundtrackRegistry() {
+  const catalog = {};
+  const scenicIds = [];
+  const battleIds = [];
+  const bossIds = [];
+
+  const register = (id, relPath, category, filename, context) => {
+    catalog[id] = {
+      id,
+      file: filename,
+      relPath,
+      url: `${BASE}media/${relPath}`,
+      category,
+      title: formatTrackTitle(filename, category),
+      context,
+    };
+  };
+
+  // 1. Scenic Pool: public/media/scenic/*.mp3 + graceful fallback to root mountain-theme.mp3 / bamboo-theme.mp3
+  const scenicFiles = Array.isArray(DISCOVERED.scenic) ? DISCOVERED.scenic : [];
+  const rootFiles = Array.isArray(DISCOVERED.root) ? DISCOVERED.root : [];
+  scenicFiles.forEach((f) => {
+    const id = `scenic:${f}`;
+    register(id, `scenic/${f}`, 'Scenic', f, 'Scenic Exploration');
+    scenicIds.push(id);
+  });
+  // Include root scenic fallbacks if not duplicated inside scenic/
+  ['bamboo-theme.mp3', 'mountain-theme.mp3'].forEach((rf) => {
+    if (rootFiles.includes(rf) && !scenicFiles.includes(rf)) {
+      const id = `scenic:${rf}`;
+      register(id, rf, 'Scenic', rf, 'Scenic Exploration');
+      scenicIds.push(id);
+    }
+  });
+  if (scenicIds.length === 0) {
+    register('scenic:bamboo-theme.mp3', 'scenic/bamboo-theme.mp3', 'Scenic', 'bamboo-theme.mp3', 'Scenic');
+    scenicIds.push('scenic:bamboo-theme.mp3');
+  }
+
+  // 2. Battle Pool: public/media/battle/*.mp3 + graceful fallback to root battle-theme-1.mp3
+  const battleFiles = Array.isArray(DISCOVERED.battle) ? DISCOVERED.battle : [];
+  battleFiles.forEach((f) => {
+    const id = `battle:${f}`;
+    register(id, `battle/${f}`, 'Battle', f, 'Roaming Skirmish');
+    battleIds.push(id);
+  });
+  if (battleIds.length === 0 && rootFiles.includes('battle-theme-1.mp3')) {
+    const id = 'battle:battle-theme-1.mp3';
+    register(id, 'battle-theme-1.mp3', 'Battle', 'battle-theme-1.mp3', 'Roaming Skirmish');
+    battleIds.push(id);
+  }
+  if (battleIds.length === 0) {
+    battleIds.push(scenicIds[0]);
+  }
+
+  // 3. Boss Pool: public/media/bosses/*.mp3 + graceful fallback to root boss-theme*.mp3
+  const bossFiles = Array.isArray(DISCOVERED.bosses) ? DISCOVERED.bosses : [];
+  bossFiles.forEach((f) => {
+    const id = `boss:${f}`;
+    register(id, `bosses/${f}`, 'Boss', f, 'Boss Encounter');
+    bossIds.push(id);
+  });
+  ['boss-theme.mp3', 'boss-theme-2.mp3', 'boss-theme-3.mp3'].forEach((bf) => {
+    if (rootFiles.includes(bf) && !bossFiles.includes(bf)) {
+      const id = `boss:${bf}`;
+      register(id, bf, 'Boss', bf, 'Boss Encounter');
+      bossIds.push(id);
+    }
+  });
+
+  // Resolve per-boss dedicated themes (bosses/<bossId>.mp3 -> graceful fallback to existing boss/battle tracks!)
+  const findBossTrack = (dedicatedFile, fallbackFiles) => {
+    if (catalog[`boss:${dedicatedFile}`]) return `boss:${dedicatedFile}`;
+    for (const fb of fallbackFiles) {
+      if (catalog[`boss:${fb}`]) return `boss:${fb}`;
+      if (catalog[`battle:${fb}`]) return `battle:${fb}`;
+    }
+    return bossIds[0] || battleIds[0] || scenicIds[0];
+  };
+
+  const bossTrackMap = {
+    kurogane: findBossTrack('kurogane.mp3', ['boss-theme.mp3']),
+    vermilion: findBossTrack('vermilion.mp3', ['battle-theme-1.mp3', 'boss-theme.mp3']),
+    zenko: findBossTrack('zenko.mp3', ['boss-theme-2.mp3', 'boss-theme.mp3']),
+    kageyama: findBossTrack('kageyama.mp3', ['battle-theme-1.mp3', 'boss-theme-2.mp3']),
+    sovereign: findBossTrack('sovereign.mp3', ['boss-theme-3.mp3', 'boss-theme.mp3']),
+    'sword-saint': findBossTrack('sword-saint.mp3', ['boss-theme.mp3', 'boss-theme-3.mp3']),
+    'blood-warlord': findBossTrack('blood-warlord.mp3', ['boss-theme-2.mp3', 'boss-theme.mp3']),
+    'phantom-courtesan': findBossTrack('phantom-courtesan.mp3', ['battle-theme-1.mp3', 'boss-theme-3.mp3']),
+    'jade-dragon': findBossTrack('jade-dragon.mp3', ['boss-theme-3.mp3', 'boss-theme-2.mp3']),
+    'heavenly-demon': findBossTrack('heavenly-demon.mp3', ['boss-theme-3.mp3', 'boss-theme.mp3']),
+  };
+
+  // Legacy short-key aliases so previously saved pinnedTrack values keep working seamlessly
+  const legacyAliases = {
+    bamboo: scenicIds.find((id) => id.includes('bamboo')) || scenicIds[0],
+    mountain: scenicIds.find((id) => id.includes('mountain')) || scenicIds[scenicIds.length - 1],
+    battle: battleIds[0],
+    bossKurogane: bossTrackMap.kurogane,
+    bossZenko: bossTrackMap.zenko,
+    bossSovereign: bossTrackMap.sovereign,
+  };
+
+  return { catalog, scenicIds, battleIds, bossIds, bossTrackMap, legacyAliases };
+}
+
+const REGISTRY = buildSoundtrackRegistry();
+
+export const SOUNDTRACK_CATALOG = REGISTRY.catalog;
 export const SOUNDTRACK_IDS = Object.keys(SOUNDTRACK_CATALOG);
-
-const BOSS_TRACK_MAP = {
-  kurogane: 'bossKurogane',
-  zenko: 'bossZenko',
-  sovereign: 'bossSovereign',
-  vermilion: 'battle',
-  kageyama: 'battle',
-};
 
 export class FlowMediaManager {
   constructor({ audioEngine, onTrackChange = null }) {
@@ -69,16 +163,23 @@ export class FlowMediaManager {
     this.musicMix = 0.55;
 
     // Dual-deck crossfade state (~1.2s smooth ramp)
-    this._decks = [this._createDeck(), this._createDeck()];
+    this._decks = [this._createDeck(0), this._createDeck(1)];
     this._activeDeckIdx = 0;
     this._crossfadeDuration = 1.2;
     this._crossfadeTimer = 0;
     this._fadeFromStartVol = 0;
+
     this.currentTrackId = null;
-    this.pinnedTrackId = 'auto'; // 'auto' or any SOUNDTRACK_IDS key
+    this.pinnedTrackId = 'auto'; // 'auto' or any SOUNDTRACK_CATALOG key
     this._skirmishHoldTimer = 0;
     this._audioUnlocked = false;
-    this._pendingTrackId = 'bamboo';
+    this._pendingTrackId = REGISTRY.scenicIds[0];
+
+    // Non-repeating rotation indices & biome tracker
+    this._activeScenicId = REGISTRY.scenicIds[0];
+    this._activeBattleId = REGISTRY.battleIds[0];
+    this._lastBiome = 'sakura';
+    this._inSkirmish = false;
 
     // Intro state
     this.isIntroActive = false;
@@ -109,12 +210,60 @@ export class FlowMediaManager {
     }
   }
 
-  _createDeck() {
+  _createDeck(deckIdx) {
     const el = new Audio();
     el.loop = true;
     el.preload = 'auto';
     el.volume = 0;
+    // Non-repeating Scenic / Battle auto-advance when a track finishes!
+    el.addEventListener('ended', () => {
+      if (this._activeDeckIdx !== deckIdx || this.pinnedTrackId !== 'auto') return;
+      const meta = SOUNDTRACK_CATALOG[this.currentTrackId];
+      if (!meta) return;
+      if (meta.category === 'Scenic' && REGISTRY.scenicIds.length >= 2) {
+        this._advanceScenicTrack();
+        this.requestTrack(this._activeScenicId, { force: true });
+      } else if (meta.category === 'Battle' && REGISTRY.battleIds.length >= 2) {
+        this._advanceBattleTrack();
+        this.requestTrack(this._activeBattleId, { force: true });
+      }
+    });
     return el;
+  }
+
+  _pickNonRepeating(pool, currentId) {
+    if (!pool || pool.length === 0) return currentId;
+    if (pool.length === 1) return pool[0];
+    const candidates = pool.filter((id) => id !== currentId);
+    const idx = Math.floor(Math.random() * candidates.length);
+    return candidates[idx] || pool[0];
+  }
+
+  _advanceScenicTrack() {
+    this._activeScenicId = this._pickNonRepeating(REGISTRY.scenicIds, this._activeScenicId);
+    return this._activeScenicId;
+  }
+
+  _advanceBattleTrack() {
+    this._activeBattleId = this._pickNonRepeating(REGISTRY.battleIds, this._activeBattleId);
+    return this._activeBattleId;
+  }
+
+  getJukeboxGroups() {
+    return [
+      {
+        label: 'SCENIC EXPLORATION (scenic/)',
+        tracks: REGISTRY.scenicIds.map((id) => SOUNDTRACK_CATALOG[id]).filter(Boolean),
+      },
+      {
+        label: 'SKIRMISH BATTLE (battle/)',
+        tracks: REGISTRY.battleIds.map((id) => SOUNDTRACK_CATALOG[id]).filter(Boolean),
+      },
+      {
+        label: 'BOSS THEMES (bosses/)',
+        tracks: REGISTRY.bossIds.map((id) => SOUNDTRACK_CATALOG[id]).filter(Boolean),
+      },
+    ];
   }
 
   _onFirstGesture() {
@@ -128,25 +277,10 @@ export class FlowMediaManager {
     }
   }
 
-  async _probeAsset(url, expectedPrefix) {
-    try {
-      const res = await fetch(url, { method: 'HEAD' });
-      if (!res.ok) return false;
-      const ct = (res.headers.get('content-type') || '').toLowerCase();
-      return ct.startsWith(expectedPrefix) || ct === 'application/octet-stream';
-    } catch {
-      return false;
-    }
-  }
-
   async init() {
-    try {
-      this.hasIntroVideo = await this._probeAsset(INTRO_VIDEO_URL, 'video/');
-      // Queue Title Screen sanctuary track immediately (begins cleanly on first gesture if autoplay blocked)
-      this.requestTrack('bamboo');
-    } catch {
-      this.hasIntroVideo = false;
-    }
+    // Queue initial Scenic sanctuary theme immediately (zero unnecessary 404 probes)
+    this.hasIntroVideo = false;
+    this.requestTrack(this._activeScenicId);
   }
 
   _getTargetVolume() {
@@ -157,8 +291,9 @@ export class FlowMediaManager {
 
   _emitTrackChange() {
     if (!this.onTrackChange) return;
-    const id = this.currentTrackId || this._pendingTrackId || 'bamboo';
-    const meta = SOUNDTRACK_CATALOG[id] || SOUNDTRACK_CATALOG.bamboo;
+    const id = this.currentTrackId || this._pendingTrackId || REGISTRY.scenicIds[0];
+    const meta = SOUNDTRACK_CATALOG[id] || SOUNDTRACK_CATALOG[REGISTRY.scenicIds[0]];
+    if (!meta) return;
     this.onTrackChange({
       trackId: meta.id,
       title: meta.title,
@@ -169,11 +304,11 @@ export class FlowMediaManager {
   }
 
   setPinnedTrack(trackIdOrAuto) {
-    if (trackIdOrAuto !== 'auto' && !SOUNDTRACK_CATALOG[trackIdOrAuto]) {
-      this.pinnedTrackId = 'auto';
-    } else {
-      this.pinnedTrackId = trackIdOrAuto;
+    let resolved = trackIdOrAuto;
+    if (resolved !== 'auto' && !SOUNDTRACK_CATALOG[resolved]) {
+      resolved = REGISTRY.legacyAliases[resolved] || 'auto';
     }
+    this.pinnedTrackId = resolved;
     if (this.pinnedTrackId !== 'auto') {
       this.requestTrack(this.pinnedTrackId);
     }
@@ -181,16 +316,18 @@ export class FlowMediaManager {
   }
 
   requestTrack(trackId, { force = false } = {}) {
-    const meta = SOUNDTRACK_CATALOG[trackId];
+    const resolvedId = SOUNDTRACK_CATALOG[trackId]
+      ? trackId
+      : REGISTRY.legacyAliases[trackId] || REGISTRY.scenicIds[0];
+    const meta = SOUNDTRACK_CATALOG[resolvedId];
     if (!meta) return;
-    this._pendingTrackId = trackId;
+    this._pendingTrackId = resolvedId;
 
     const currentDeck = this._decks[this._activeDeckIdx];
-    if (!force && this.currentTrackId === trackId && !currentDeck.paused) {
+    if (!force && this.currentTrackId === resolvedId && !currentDeck.paused) {
       return;
     }
 
-    // Stop procedural fallback music once real MP3 soundtrack takes over
     if (this.audioEngine && this.audioEngine.stopProceduralMusic) {
       this.audioEngine.stopProceduralMusic();
     }
@@ -199,25 +336,32 @@ export class FlowMediaManager {
     const nextIdx = this._activeDeckIdx === 0 ? 1 : 0;
     const nextDeck = this._decks[nextIdx];
 
+    // Non-looping on Auto Scenic/Battle pools with >= 2 tracks so tracks rotate naturally on completion!
+    const shouldLoop =
+      this.pinnedTrackId !== 'auto' ||
+      meta.category === 'Boss' ||
+      (meta.category === 'Scenic' && REGISTRY.scenicIds.length < 2) ||
+      (meta.category === 'Battle' && REGISTRY.battleIds.length < 2);
+
     try {
       nextDeck.pause();
       nextDeck.src = meta.url;
-      nextDeck.loop = true;
+      nextDeck.loop = shouldLoop;
       nextDeck.muted = this.muted;
-      nextDeck.playbackRate = this.phase >= 2 && trackId.startsWith('boss') ? 1.03 : 1.0;
+      nextDeck.playbackRate = this.phase >= 2 && meta.category === 'Boss' ? 1.03 : 1.0;
       nextDeck.volume = prevDeck.paused ? this._getTargetVolume() : 0.001;
 
       const p = nextDeck.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
-          // Will resume automatically on first user gesture
+          // Will resume cleanly on first user gesture
         });
       }
 
       this._fadeFromStartVol = prevDeck.paused ? 0 : prevDeck.volume;
       this._activeDeckIdx = nextIdx;
       this._crossfadeTimer = prevDeck.paused ? 0 : this._crossfadeDuration;
-      this.currentTrackId = trackId;
+      this.currentTrackId = resolvedId;
       this._emitTrackChange();
     } catch {
       // Never allow audio buffering errors to interrupt gameplay
@@ -225,7 +369,7 @@ export class FlowMediaManager {
   }
 
   /**
-   * Context-aware dynamic track selection + smooth 1.2s dual-deck crossfade tick.
+   * Context-aware dynamic track selection + non-repeating biome/skirmish rotation + 1.2s crossfade.
    */
   update(dt, { appMode = 'title', engagedBoss = null, isRoamingAggro = false, playerPos = null } = {}) {
     // 1. Tick dual-deck crossfade ramp
@@ -258,27 +402,41 @@ export class FlowMediaManager {
       return;
     }
 
-    // 3. Roaming skirmish 2.5s cooldown so brief combat pauses don't flutter tracks
+    // 3. Roaming skirmish 2.5s hold timer + fresh Battle track rotation on each new skirmish
     if (isRoamingAggro) {
+      if (!this._inSkirmish && this._skirmishHoldTimer <= 0) {
+        this._advanceBattleTrack();
+      }
+      this._inSkirmish = true;
       this._skirmishHoldTimer = 2.5;
     } else if (this._skirmishHoldTimer > 0) {
       this._skirmishHoldTimer = Math.max(0, this._skirmishHoldTimer - dt);
+      if (this._skirmishHoldTimer <= 0) {
+        this._inSkirmish = false;
+      }
     }
 
-    // 4. Priority-based dynamic track selection
-    let desiredTrack = 'bamboo';
+    // 4. Biome change -> advance to a non-repeating Scenic track!
+    if (playerPos && appMode === 'playing') {
+      const biome = getBiomeAt(playerPos.x, playerPos.z);
+      if (biome !== this._lastBiome) {
+        this._lastBiome = biome;
+        if (REGISTRY.scenicIds.length >= 2) {
+          this._advanceScenicTrack();
+        }
+      }
+    }
+
+    // 5. Priority-based dynamic track routing (Boss > Battle Skirmish > Scenic Rotation)
+    let desiredTrack = this._activeScenicId;
     if (appMode === 'title' || appMode === 'creator' || appMode === 'intro') {
-      desiredTrack = 'bamboo';
+      desiredTrack = REGISTRY.scenicIds[0];
     } else if (engagedBoss && !engagedBoss.isDead) {
-      desiredTrack = BOSS_TRACK_MAP[engagedBoss.bossId] || 'bossKurogane';
+      desiredTrack = REGISTRY.bossTrackMap[engagedBoss.bossId] || REGISTRY.bossTrackMap.kurogane;
     } else if (this._skirmishHoldTimer > 0) {
-      desiredTrack = 'battle';
-    } else if (playerPos) {
-      const distShrine = Math.hypot(playerPos.x - 0, playerPos.z - 32);
-      const inBambooZone = playerPos.x > 40;
-      desiredTrack = distShrine < 24 || inBambooZone ? 'bamboo' : 'mountain';
+      desiredTrack = this._activeBattleId;
     } else {
-      desiredTrack = 'mountain';
+      desiredTrack = this._activeScenicId;
     }
 
     if (desiredTrack !== this.currentTrackId) {
@@ -372,13 +530,13 @@ export class FlowMediaManager {
     const height = THREE.MathUtils.lerp(4.4, 3.1, eased);
 
     camera.position.set(
-      Math.sin(angle) * radius,
-      height,
-      Math.cos(angle) * radius
+      playerPos.x + Math.sin(angle) * radius,
+      playerPos.y + height,
+      playerPos.z + Math.cos(angle) * radius
     );
 
-    const lookTarget = new THREE.Vector3().lerpVectors(bossPos, playerPos, eased * 0.45);
-    lookTarget.y = THREE.MathUtils.lerp(1.65, 1.38, eased);
+    const lookTarget = new THREE.Vector3().lerpVectors(bossPos, playerPos, 0.65 + eased * 0.25);
+    lookTarget.y = playerPos.y + THREE.MathUtils.lerp(1.65, 1.38, eased);
     camera.lookAt(lookTarget);
 
     if (this.introTimer >= this.introDuration) {
@@ -387,21 +545,22 @@ export class FlowMediaManager {
   }
 
   startTheme() {
-    const id = this.pinnedTrackId !== 'auto' ? this.pinnedTrackId : this._pendingTrackId || 'bamboo';
+    const id =
+      this.pinnedTrackId !== 'auto'
+        ? this.pinnedTrackId
+        : this._pendingTrackId || REGISTRY.scenicIds[0];
     this.requestTrack(id, { force: true });
   }
 
   setPhase(phase) {
     this.phase = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
     const activeDeck = this._decks[this._activeDeckIdx];
+    const meta = SOUNDTRACK_CATALOG[this.currentTrackId];
     if (activeDeck && !activeDeck.paused) {
       if (this._crossfadeTimer <= 0) {
         activeDeck.volume = this._getTargetVolume();
       }
-      activeDeck.playbackRate =
-        this.phase >= 2 && this.currentTrackId && this.currentTrackId.startsWith('boss')
-          ? 1.03
-          : 1.0;
+      activeDeck.playbackRate = this.phase >= 2 && meta && meta.category === 'Boss' ? 1.03 : 1.0;
     }
   }
 

@@ -7,20 +7,40 @@ export const DOJO_ARENAS = [
   { id: 'bossArena', name: 'Crimson Maple Ruins', x: WORLD_LANDMARKS.bossArena.x, z: WORLD_LANDMARKS.bossArena.z },
   { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: WORLD_LANDMARKS.mountainSummit.x, z: WORLD_LANDMARKS.mountainSummit.z },
   { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: WORLD_LANDMARKS.shadowGorge.x, z: WORLD_LANDMARKS.shadowGorge.z },
+  { id: 'skyPavilion', name: 'Sky-Pavilion Terrace', x: WORLD_LANDMARKS.skyPavilion.x, z: WORLD_LANDMARKS.skyPavilion.z },
+  { id: 'crimsonRavine', name: 'Crimson Ravine', x: WORLD_LANDMARKS.crimsonRavine.x, z: WORLD_LANDMARKS.crimsonRavine.z },
+  { id: 'lotusPavilion', name: 'Moonlit Lotus Pavilion', x: WORLD_LANDMARKS.lotusPavilion.x, z: WORLD_LANDMARKS.lotusPavilion.z },
+  { id: 'dragonCataract', name: 'Jade Dragon Cataract', x: WORLD_LANDMARKS.dragonCataract.x, z: WORLD_LANDMARKS.dragonCataract.z },
+  { id: 'demonAltar', name: 'Obsidian Demon Altar', x: WORLD_LANDMARKS.demonAltar.x, z: WORLD_LANDMARKS.demonAltar.z },
 ];
 
 export const DOJO_OPPONENTS = [
+  // All 10 Unique Bosses
   { id: 'kurogane', kind: 'boss', name: 'Kurogane', tag: 'BOSS' },
   { id: 'vermilion', kind: 'boss', name: 'Lady Vermilion', tag: 'BOSS' },
   { id: 'zenko', kind: 'boss', name: 'Master Zenkō', tag: 'BOSS' },
   { id: 'kageyama', kind: 'boss', name: 'Kageyama', tag: 'BOSS' },
   { id: 'sovereign', kind: 'boss', name: 'Ink Sovereign', tag: 'FINAL' },
-  { id: 'ashigaru', kind: 'roaming', name: 'Ink Ashigaru', tag: 'ROAM' },
-  { id: 'naginata', kind: 'roaming', name: 'Naginata Sentinel', tag: 'ROAM' },
-  { id: 'kunai', kind: 'roaming', name: 'Kunai Assassin', tag: 'ROAM' },
-  { id: 'brute', kind: 'roaming', name: 'Stone-Fist Brute', tag: 'ROAM' },
-  { id: 'ronin', kind: 'roaming', name: 'Bamboo Ronin', tag: 'ROAM' },
-  { id: 'wolf', kind: 'roaming', name: 'Shadow Ink Wolf', tag: 'ROAM' },
+  { id: 'sword-saint', kind: 'boss', name: 'Sword Saint Qingfeng', tag: 'BOSS' },
+  { id: 'blood-warlord', kind: 'boss', name: 'Cleaver Baoshan', tag: 'BOSS' },
+  { id: 'phantom-courtesan', kind: 'boss', name: 'Lady Yuehua', tag: 'BOSS' },
+  { id: 'jade-dragon', kind: 'boss', name: 'Jade Dragon Tianlong', tag: 'MYTHIC' },
+  { id: 'heavenly-demon', kind: 'boss', name: 'Lord Mo Tianxuan', tag: 'BOSS' },
+  // Representative Human Martial Artists
+  { id: 'orthodoxSwordsman', kind: 'roaming', name: 'Orthodox Swordsman', tag: 'HUMAN' },
+  { id: 'demonSabreDisciple', kind: 'roaming', name: 'Demon Sabre Disciple', tag: 'HUMAN' },
+  { id: 'parasolDuelist', kind: 'roaming', name: 'Parasol Duelist', tag: 'HUMAN' },
+  { id: 'barehandedKickboxer', kind: 'roaming', name: 'Murim Kickboxer', tag: 'HUMAN' },
+  // Representative Wild Beasts
+  { id: 'bambooTiger', kind: 'roaming', name: 'Bamboo Striped Tiger', tag: 'BEAST' },
+  { id: 'ginkgoGrizzly', kind: 'roaming', name: 'Ginkgo Grizzly', tag: 'BEAST' },
+  { id: 'wisteriaViper', kind: 'roaming', name: 'Wisteria Venom Viper', tag: 'BEAST' },
+  { id: 'cliffStormHawk', kind: 'roaming', name: 'Storm Hawk', tag: 'BEAST' },
+  // Representative Mythical Spirit Creatures
+  { id: 'fireKitsune', kind: 'roaming', name: 'Vermilion Kitsune', tag: 'MYTHIC' },
+  { id: 'emeraldQilin', kind: 'roaming', name: 'Emerald Qilin Stag', tag: 'MYTHIC' },
+  { id: 'crimsonOni', kind: 'roaming', name: 'Crimson Oni', tag: 'MYTHIC' },
+  { id: 'tenguWarrior', kind: 'roaming', name: 'Tengu Crow Warrior', tag: 'MYTHIC' },
 ];
 
 const TUTORIAL_STEPS = [

@@ -11,10 +11,10 @@ export class LockOnCamera {
 
     this.isLockedOn = false;
 
-    // Damped target & current Free Exploration angles (weighty Ghost of Tsushima / Elden Ring feel)
-    this.targetFreeYaw = Math.PI;
+    // Damped target & current Free Exploration angles (facing NE across Sakura Sanctuary, Shrine framed beside)
+    this.targetFreeYaw = Math.PI - 0.34;
     this.targetFreePitch = 0.24;
-    this.freeYaw = Math.PI;
+    this.freeYaw = Math.PI - 0.34;
     this.freePitch = 0.24;
     this.currentBoomDist = 6.8;
     this._orbitIdleTimer = 0;
@@ -53,6 +53,14 @@ export class LockOnCamera {
   resize(aspect) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+  }
+
+  setFreeOrientation(yaw, pitch = 0.24) {
+    this.targetFreeYaw = yaw;
+    this.freeYaw = yaw;
+    this.targetFreePitch = pitch;
+    this.freePitch = pitch;
+    this.initialized = false;
   }
 
   setLockedOn(locked) {

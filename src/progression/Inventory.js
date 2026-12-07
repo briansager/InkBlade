@@ -3,6 +3,12 @@ import {
   BOSS_TO_TALISMAN,
   MAX_EQUIPPED_TALISMANS,
 } from './Talismans.js';
+import {
+  ARMOR_SLOTS,
+  ARMOR_SETS,
+  getArmorPieceId,
+  computeArmorModifiers,
+} from './ArmorCatalog.js';
 
 const STORAGE_KEY = 'inkblade_inventory_v1';
 
@@ -142,15 +148,23 @@ export const WEAPON_CATALOG = {
 };
 
 export const WEAPON_IDS = Object.keys(WEAPON_CATALOG);
-export const STARTER_WEAPON_IDS = ['barehanded', 'twinBlades', 'odachi', 'ironFan', 'greatsword', 'steelUmbrella'];
+export const STARTER_WEAPON_IDS = ['barehanded'];
+
+export const WEAPON_UNLOCK_COSTS = {
+  twinBlades: { stones: 0, ink: 120 },
+  odachi: { stones: 1, ink: 160 },
+  ironFan: { stones: 1, ink: 150 },
+  steelUmbrella: { stones: 1, ink: 180 },
+  greatsword: { stones: 2, ink: 220 },
+};
 
 export const TREASURE_CHESTS = [
   {
     id: 'chest_shrine_grove',
-    name: 'Sakura Sanctuary Cache',
+    name: 'Sakura Sanctuary Weapon Cache',
     x: 15.0,
     z: 39.0,
-    reward: { stones: 2, ink: 180, dew: 1 },
+    reward: { weaponId: 'twinBlades', stones: 2, ink: 180, dew: 1 },
   },
   {
     id: 'chest_bridge_arch',
@@ -204,9 +218,9 @@ export class Inventory {
   _defaultState() {
     return {
       unlockedWeapons: [...STARTER_WEAPON_IDS],
-      primarySlot: 'twinBlades',
-      secondarySlot: 'odachi',
-      activeSlotIndex: 0, // 0 = primary, 1 = secondary, 2 = barehanded quick mode
+      primarySlot: 'barehanded',
+      secondarySlot: 'barehanded',
+      activeSlotIndex: 2, // M16: Start Barehanded by default (+22% Qinggong speed!)
       lastWeaponSlotIndex: 0,
       upgradeLevels: {
         barehanded: 0,
@@ -219,6 +233,13 @@ export class Inventory {
         ironStaff: 0,
         shadowSickles: 0,
       },
+      unlockedArmor: ARMOR_SLOTS.map((slot) => getArmorPieceId('initiate', slot)),
+      equippedArmor: {
+        head: 'initiate',
+        chest: 'initiate',
+        bracers: 'initiate',
+        greaves: 'initiate',
+      },
       forgingStones: 2,
       spiritInk: 180,
       openedChests: [],
@@ -228,6 +249,23 @@ export class Inventory {
       unlockedTalismans: [],
       equippedTalismans: [],
     };
+  }
+
+  _sanitizeArmorUnlocked(list) {
+    const set = new Set(Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
+    ARMOR_SLOTS.forEach((slot) => set.add(getArmorPieceId('initiate', slot)));
+    return [...set];
+  }
+
+  _sanitizeEquippedArmor(raw, unlockedArmor) {
+    const out = {};
+    const unlockedSet = new Set(unlockedArmor);
+    for (const slot of ARMOR_SLOTS) {
+      const candidate = raw && typeof raw[slot] === 'string' ? raw[slot] : 'initiate';
+      const pieceId = getArmorPieceId(candidate, slot);
+      out[slot] = ARMOR_SETS[candidate] && unlockedSet.has(pieceId) ? candidate : 'initiate';
+    }
+    return out;
   }
 
   _ensureStarterWeapons(list) {
@@ -247,13 +285,23 @@ export class Inventory {
         Math.min(MAX_GOURD_CHARGES, Number(p.gourdMaxCharges) || BASE_GOURD_CHARGES)
       );
       const slotIdx = p.activeSlotIndex === 2 ? 2 : p.activeSlotIndex === 1 ? 1 : 0;
+      const unlockedWeapons = this._ensureStarterWeapons(p.unlockedWeapons);
+      const unlockedArmor = this._sanitizeArmorUnlocked(p.unlockedArmor);
       return {
-        unlockedWeapons: this._ensureStarterWeapons(p.unlockedWeapons),
-        primarySlot: WEAPON_CATALOG[p.primarySlot] ? p.primarySlot : def.primarySlot,
-        secondarySlot: WEAPON_CATALOG[p.secondarySlot] ? p.secondarySlot : def.secondarySlot,
+        unlockedWeapons,
+        primarySlot:
+          WEAPON_CATALOG[p.primarySlot] && unlockedWeapons.includes(p.primarySlot)
+            ? p.primarySlot
+            : unlockedWeapons[0] || def.primarySlot,
+        secondarySlot:
+          WEAPON_CATALOG[p.secondarySlot] && unlockedWeapons.includes(p.secondarySlot)
+            ? p.secondarySlot
+            : unlockedWeapons[1] || unlockedWeapons[0] || def.secondarySlot,
         activeSlotIndex: slotIdx,
         lastWeaponSlotIndex: p.lastWeaponSlotIndex === 1 ? 1 : 0,
         upgradeLevels: { ...def.upgradeLevels, ...(p.upgradeLevels || {}) },
+        unlockedArmor,
+        equippedArmor: this._sanitizeEquippedArmor(p.equippedArmor, unlockedArmor),
         forgingStones: typeof p.forgingStones === 'number' ? p.forgingStones : def.forgingStones,
         spiritInk: typeof p.spiritInk === 'number' ? p.spiritInk : def.spiritInk,
         openedChests: Array.isArray(p.openedChests) ? p.openedChests : [],
@@ -280,6 +328,8 @@ export class Inventory {
       ...this.state,
       unlockedWeapons: [...this.state.unlockedWeapons],
       upgradeLevels: { ...this.state.upgradeLevels },
+      unlockedArmor: [...(this.state.unlockedArmor || [])],
+      equippedArmor: { ...(this.state.equippedArmor || {}) },
       openedChests: [...this.state.openedChests],
       unlockedTalismans: [...this.state.unlockedTalismans],
       equippedTalismans: [...this.state.equippedTalismans],
@@ -296,13 +346,23 @@ export class Inventory {
         Math.min(MAX_GOURD_CHARGES, Number(raw.gourdMaxCharges) || BASE_GOURD_CHARGES)
       );
       const slotIdx = raw.activeSlotIndex === 2 ? 2 : raw.activeSlotIndex === 1 ? 1 : 0;
+      const unlockedWeapons = this._ensureStarterWeapons(raw.unlockedWeapons);
+      const unlockedArmor = this._sanitizeArmorUnlocked(raw.unlockedArmor);
       this.state = {
-        unlockedWeapons: this._ensureStarterWeapons(raw.unlockedWeapons),
-        primarySlot: WEAPON_CATALOG[raw.primarySlot] ? raw.primarySlot : def.primarySlot,
-        secondarySlot: WEAPON_CATALOG[raw.secondarySlot] ? raw.secondarySlot : def.secondarySlot,
+        unlockedWeapons,
+        primarySlot:
+          WEAPON_CATALOG[raw.primarySlot] && unlockedWeapons.includes(raw.primarySlot)
+            ? raw.primarySlot
+            : unlockedWeapons[0] || def.primarySlot,
+        secondarySlot:
+          WEAPON_CATALOG[raw.secondarySlot] && unlockedWeapons.includes(raw.secondarySlot)
+            ? raw.secondarySlot
+            : unlockedWeapons[1] || unlockedWeapons[0] || def.secondarySlot,
         activeSlotIndex: slotIdx,
         lastWeaponSlotIndex: raw.lastWeaponSlotIndex === 1 ? 1 : 0,
         upgradeLevels: { ...def.upgradeLevels, ...(raw.upgradeLevels || {}) },
+        unlockedArmor,
+        equippedArmor: this._sanitizeEquippedArmor(raw.equippedArmor, unlockedArmor),
         forgingStones: typeof raw.forgingStones === 'number' ? raw.forgingStones : def.forgingStones,
         spiritInk: typeof raw.spiritInk === 'number' ? raw.spiritInk : def.spiritInk,
         openedChests: Array.isArray(raw.openedChests) ? [...raw.openedChests] : [],
@@ -394,6 +454,78 @@ export class Inventory {
     return this.state.unlockedWeapons.includes(weaponId);
   }
 
+  getWeaponUnlockCost(weaponId) {
+    if (this.isUnlocked(weaponId)) return null;
+    return WEAPON_UNLOCK_COSTS[weaponId] || null;
+  }
+
+  canUnlockWeapon(weaponId) {
+    const cost = this.getWeaponUnlockCost(weaponId);
+    if (!cost) return false;
+    return this.state.forgingStones >= cost.stones && this.state.spiritInk >= cost.ink;
+  }
+
+  unlockWeaponWithInk(weaponId) {
+    if (!this.canUnlockWeapon(weaponId)) return false;
+    const cost = this.getWeaponUnlockCost(weaponId);
+    this.state.forgingStones -= cost.stones;
+    this.state.spiritInk -= cost.ink;
+    this.state.unlockedWeapons.push(weaponId);
+    if (this.state.primarySlot === 'barehanded') {
+      this.state.primarySlot = weaponId;
+      this.state.activeSlotIndex = 0;
+    } else if (this.state.secondarySlot === 'barehanded') {
+      this.state.secondarySlot = weaponId;
+    }
+    this.save();
+    return true;
+  }
+
+  // --- M16: 4-Piece Murim Armor Forge & Equipment ---
+  isArmorUnlocked(setId, slot) {
+    const id = getArmorPieceId(setId, slot);
+    return Array.isArray(this.state.unlockedArmor) && this.state.unlockedArmor.includes(id);
+  }
+
+  getArmorCraftCost(setId, slot) {
+    const set = ARMOR_SETS[setId];
+    if (!set || !set.costs || !set.costs[slot]) return null;
+    return set.costs[slot];
+  }
+
+  canCraftArmor(setId, slot) {
+    if (this.isArmorUnlocked(setId, slot)) return false;
+    const cost = this.getArmorCraftCost(setId, slot);
+    if (!cost) return false;
+    return this.state.forgingStones >= cost.stones && this.state.spiritInk >= cost.ink;
+  }
+
+  craftArmor(setId, slot) {
+    if (!this.canCraftArmor(setId, slot)) return false;
+    const cost = this.getArmorCraftCost(setId, slot);
+    this.state.forgingStones -= cost.stones;
+    this.state.spiritInk -= cost.ink;
+    const id = getArmorPieceId(setId, slot);
+    if (!Array.isArray(this.state.unlockedArmor)) {
+      this.state.unlockedArmor = ARMOR_SLOTS.map((s) => getArmorPieceId('initiate', s));
+    }
+    this.state.unlockedArmor.push(id);
+    this.state.equippedArmor[slot] = setId;
+    this.save();
+    return true;
+  }
+
+  equipArmor(slot, setId) {
+    if (!ARMOR_SLOTS.includes(slot) || !this.isArmorUnlocked(setId, slot)) return false;
+    this.state.equippedArmor[slot] = setId;
+    this.save();
+    return true;
+  }
+
+  getArmorModifiers() {
+    return computeArmorModifiers(this.state.equippedArmor);
+  }
+
   getUpgradeLevel(weaponId) {
     return this.state.upgradeLevels[weaponId] || 0;
   }
@@ -465,6 +597,12 @@ export class Inventory {
     if (reward.weaponId && !this.isUnlocked(reward.weaponId)) {
       this.state.unlockedWeapons.push(reward.weaponId);
       unlockedWeaponName = WEAPON_CATALOG[reward.weaponId].name;
+      // Auto-slot the first discovered weapon into Slot I so player can draw it right away with Q!
+      if (this.state.primarySlot === 'barehanded') {
+        this.state.primarySlot = reward.weaponId;
+      } else if (this.state.secondarySlot === 'barehanded') {
+        this.state.secondarySlot = reward.weaponId;
+      }
     }
     if (reward.stones) this.state.forgingStones += reward.stones;
     if (reward.ink) this.state.spiritInk += reward.ink;

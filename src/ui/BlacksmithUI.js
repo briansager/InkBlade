@@ -5,6 +5,12 @@ import {
   MAX_GOURD_CHARGES,
 } from '../progression/Inventory.js';
 import {
+  ARMOR_SLOTS,
+  ARMOR_SLOT_LABELS,
+  ARMOR_SETS,
+  ARMOR_SET_IDS,
+} from '../progression/ArmorCatalog.js';
+import {
   TALISMAN_CATALOG,
   TALISMAN_IDS,
   MAX_EQUIPPED_TALISMANS,
@@ -15,6 +21,7 @@ export class BlacksmithUI {
     inventory,
     onLoadoutChange,
     onUpgrade,
+    onArmorChange = null,
     onGourdUpgrade = null,
     onTalismanChange = null,
     onResetBosses,
@@ -23,6 +30,7 @@ export class BlacksmithUI {
     this.inventory = inventory;
     this.onLoadoutChange = onLoadoutChange;
     this.onUpgrade = onUpgrade;
+    this.onArmorChange = onArmorChange;
     this.onGourdUpgrade = onGourdUpgrade;
     this.onTalismanChange = onTalismanChange;
     this.onResetBosses = onResetBosses;
@@ -33,6 +41,8 @@ export class BlacksmithUI {
     this.stonesEl = document.getElementById('armory-stones');
     this.dewEl = document.getElementById('armory-dew');
     this.gourdBarEl = document.getElementById('armory-gourd-bar');
+    this.armorSummaryEl = document.getElementById('armory-armor-summary');
+    this.armorListEl = document.getElementById('armory-armor-list');
     this.listEl = document.getElementById('armory-weapon-list');
     this.talismanListEl = document.getElementById('armory-talisman-list');
     this.talismanCountEl = document.getElementById('armory-talisman-count');
@@ -152,6 +162,9 @@ export class BlacksmithUI {
       }
     }
 
+    // M16: 4-Piece Murim Armor Forge & Equipment Section
+    this._renderArmorSection(st);
+
     this.listEl.innerHTML = '';
 
     for (const id of WEAPON_IDS) {
@@ -242,9 +255,120 @@ export class BlacksmithUI {
 
         actions.append(btn1, btn2, upgBtn);
         card.appendChild(actions);
+      } else {
+        const unlockCost = this.inventory.getWeaponUnlockCost(id);
+        if (unlockCost) {
+          const canUnlock = this.inventory.canUnlockWeapon(id);
+          const actions = document.createElement('div');
+          actions.className = 'armory-actions';
+          const craftBtn = document.createElement('button');
+          craftBtn.type = 'button';
+          craftBtn.className = `armory-btn forge-btn${canUnlock ? '' : ' disabled'}`;
+          craftBtn.disabled = !canUnlock;
+          const stonePart = unlockCost.stones > 0 ? `${unlockCost.stones} Stone · ` : '';
+          craftBtn.textContent = `FORGE WEAPON (${stonePart}${unlockCost.ink} Ink)`;
+          craftBtn.addEventListener('click', () => {
+            if (this.inventory.unlockWeaponWithInk(id)) {
+              this.render();
+              if (this.onLoadoutChange) this.onLoadoutChange();
+            }
+          });
+          actions.appendChild(craftBtn);
+          card.appendChild(actions);
+        }
       }
 
       this.listEl.appendChild(card);
+    }
+  }
+
+  _renderArmorSection(st) {
+    if (!this.armorListEl) return;
+    const eq = st.equippedArmor || {
+      head: 'initiate',
+      chest: 'initiate',
+      bracers: 'initiate',
+      greaves: 'initiate',
+    };
+    const mods = this.inventory.getArmorModifiers();
+
+    if (this.armorSummaryEl) {
+      const bonusTags = [];
+      if (mods.hpMult > 1.001) bonusTags.push(`+${Math.round((mods.hpMult - 1) * 100)}% HP`);
+      if (mods.speedMult > 1.01) bonusTags.push(`+${Math.round((mods.speedMult - 1) * 100)}% SPD`);
+      if (mods.postureDefMult > 1.001)
+        bonusTags.push(`+${Math.round((mods.postureDefMult - 1) * 100)}% POSTURE DEF`);
+      if (mods.qiCritMult > 1.001)
+        bonusTags.push(`+${Math.round((mods.qiCritMult - 1) * 100)}% QI/CRIT`);
+
+      this.armorSummaryEl.innerHTML = `
+        <div class="armor-equipped-pills">
+          ${ARMOR_SLOTS.map(
+            (slot) =>
+              `<span class="armor-eq-pill"><b>${ARMOR_SLOT_LABELS[slot]}:</b> ${(ARMOR_SETS[eq[slot]] || ARMOR_SETS.initiate).shortName}</span>`
+          ).join('')}
+        </div>
+        <div class="armor-bonus-pills">
+          ${bonusTags.length ? bonusTags.map((b) => `<span class="armor-bonus-tag">${b}</span>`).join('') : '<span class="armor-bonus-tag muted">BASE ROBES</span>'}
+        </div>
+      `;
+    }
+
+    this.armorListEl.innerHTML = '';
+    for (const setId of ARMOR_SET_IDS) {
+      const set = ARMOR_SETS[setId];
+      const equippedCount = ARMOR_SLOTS.filter((slot) => eq[slot] === setId).length;
+      const card = document.createElement('div');
+      card.className = `armor-set-card${equippedCount > 0 ? ' equipped' : ''}`;
+      card.innerHTML = `
+        <div class="armor-set-head">
+          <div class="armor-set-title-wrap">
+            <span class="armor-swatch" style="background:${set.swatch}; border-color:${set.trimSwatch}"></span>
+            <div>
+              <div class="armory-wname">${set.name}</div>
+              <div class="armory-tier">${set.tier} SET${equippedCount > 0 ? ` · ${equippedCount}/4 EQUIPPED` : ''}</div>
+            </div>
+          </div>
+        </div>
+        <div class="armory-desc">${set.bonusSummary}</div>
+        <div class="armor-slot-grid"></div>
+      `;
+
+      const slotGrid = card.querySelector('.armor-slot-grid');
+      for (const slot of ARMOR_SLOTS) {
+        const unlocked = this.inventory.isArmorUnlocked(setId, slot);
+        const isEq = eq[slot] === setId;
+        const cost = this.inventory.getArmorCraftCost(setId, slot);
+        const canCraft = this.inventory.canCraftArmor(setId, slot);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        if (unlocked) {
+          btn.className = `armory-btn armor-slot-btn${isEq ? ' active' : ''}`;
+          btn.textContent = isEq
+            ? `${ARMOR_SLOT_LABELS[slot]} ✓`
+            : `EQUIP ${ARMOR_SLOT_LABELS[slot]}`;
+          btn.addEventListener('click', () => {
+            if (this.inventory.equipArmor(slot, setId)) {
+              this.render();
+              if (this.onArmorChange) this.onArmorChange(set, slot, false);
+            }
+          });
+        } else {
+          btn.className = `armory-btn forge-btn armor-slot-btn${canCraft ? '' : ' disabled'}`;
+          btn.disabled = !canCraft;
+          btn.textContent = `CRAFT ${ARMOR_SLOT_LABELS[slot]} (${cost.stones}S · ${cost.ink}I)`;
+          btn.addEventListener('click', () => {
+            if (this.inventory.craftArmor(setId, slot)) {
+              this.render();
+              if (this.onArmorChange) this.onArmorChange(set, slot, true);
+            }
+          });
+        }
+        slotGrid.appendChild(btn);
+      }
+
+      this.armorListEl.appendChild(card);
     }
   }
 }

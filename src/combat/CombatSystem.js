@@ -474,16 +474,16 @@ const ATTACKS = {
   },
   bare3: {
     name: 'bare3',
-    style: 'bareRoundhouse',
-    windup: 0.12,
-    activeEnd: 0.24,
-    duration: 0.42,
-    hpDamage: 20,
-    postureDamage: 30,
+    style: 'bareShoulderCheck',
+    windup: 0.11,
+    activeEnd: 0.23,
+    duration: 0.4,
+    hpDamage: 21,
+    postureDamage: 36,
     range: 2.85,
-    lungeSpeed: 7.4,
-    hitstop: 0.048,
-    trauma: 0.28,
+    lungeSpeed: 9.2,
+    hitstop: 0.055,
+    trauma: 0.32,
     isHeavy: false,
     isExecution: false,
     flashType: null,
@@ -501,6 +501,7 @@ const ATTACKS = {
     hitstop: 0.065,
     trauma: 0.38,
     isHeavy: false,
+    isKick: true,
     isExecution: false,
     flashType: null,
   },
@@ -534,7 +535,96 @@ const ATTACKS = {
     hitstop: 0.055,
     trauma: 0.34,
     isHeavy: false,
+    isKick: true,
     isExecution: false,
+    flashType: null,
+  },
+  bareFlyingKick: {
+    name: 'bareFlyingKick',
+    style: 'bareFlyingKick',
+    windup: 0.1,
+    activeEnd: 0.28,
+    duration: 0.48,
+    hpDamage: 24,
+    postureDamage: 36,
+    range: 3.25,
+    lungeSpeed: 11.6,
+    hitstop: 0.058,
+    trauma: 0.36,
+    isHeavy: false,
+    isKick: true,
+    isExecution: false,
+    flashType: null,
+  },
+
+  // === M16: INTEGRATED 4-STAGE MARTIAL ARTS KICK CHAIN (Usable Barehanded OR Woven Mid-Weapon Combo!) ===
+  kick1: {
+    name: 'kick1',
+    style: 'kickLowSweep',
+    windup: 0.09,
+    activeEnd: 0.22,
+    duration: 0.38,
+    hpDamage: 14,
+    postureDamage: 34, // High posture-break Low Shin Sweep!
+    range: 2.75,
+    lungeSpeed: 6.4,
+    hitstop: 0.042,
+    trauma: 0.24,
+    isHeavy: false,
+    isKick: true,
+    isExecution: false,
+    flashType: null,
+  },
+  kick2: {
+    name: 'kick2',
+    style: 'kickSnap',
+    windup: 0.08,
+    activeEnd: 0.19,
+    duration: 0.34,
+    hpDamage: 18,
+    postureDamage: 26,
+    range: 2.95,
+    lungeSpeed: 7.4,
+    hitstop: 0.045,
+    trauma: 0.26,
+    isHeavy: false,
+    isKick: true,
+    isExecution: false,
+    flashType: null,
+  },
+  kick3: {
+    name: 'kick3',
+    style: 'kickRoundhouse',
+    windup: 0.11,
+    activeEnd: 0.23,
+    duration: 0.42,
+    hpDamage: 23,
+    postureDamage: 34,
+    range: 3.05,
+    lungeSpeed: 8.2,
+    hitstop: 0.055,
+    trauma: 0.34,
+    isHeavy: false,
+    isKick: true,
+    isExecution: false,
+    flashType: null,
+  },
+  kick4: {
+    name: 'kick4',
+    style: 'kickAxeDrop',
+    windup: 0.16,
+    activeEnd: 0.32,
+    duration: 0.56,
+    hpDamage: 30,
+    postureDamage: 48,
+    range: 3.3,
+    lungeSpeed: 8.8,
+    hitstop: 0.075,
+    trauma: 0.46,
+    isHeavy: true,
+    isKick: true,
+    isExecution: false,
+    shockwaveOnActive: true,
     flashType: null,
   },
 
@@ -2265,6 +2355,7 @@ export class CombatSystem {
       this.comboResetTimer = Math.max(0, this.comboResetTimer - dt);
       if (this.comboResetTimer === 0) {
         this.playerComboStep = 0;
+        this.kickComboStep = 0;
       }
     }
 
@@ -2376,10 +2467,11 @@ export class CombatSystem {
 
     if (!canStartNew && !canChainCombo) return;
 
-    const wantsLight = input.consumeLightAttack();
-    const wantsHeavy = !wantsLight && input.consumeHeavyAttack();
+    const wantsKick = input.consumeKick();
+    const wantsLight = !wantsKick && input.consumeLightAttack();
+    const wantsHeavy = !wantsKick && !wantsLight && input.consumeHeavyAttack();
 
-    if (!wantsLight && !wantsHeavy) return;
+    if (!wantsKick && !wantsLight && !wantsHeavy) return;
 
     const distToBoss = b && !b.isDead ? p.position.distanceTo(b.position) : Infinity;
     if (b && b.isStaggered && !b.isDead && !b.isTransitioning && distToBoss <= 4.0) {
@@ -2419,7 +2511,38 @@ export class CombatSystem {
       return;
     }
 
+    if (wantsKick) {
+      this._emitEvent('attack');
+      // M16: Weapon-to-Kick Chain Finisher when woven directly after a Light weapon or punch strike!
+      if (this.playerComboStep >= 1 && (!this.kickComboStep || this.kickComboStep === 0)) {
+        const finisherKey = this.playerComboStep >= 2 ? 'kick4' : 'kick3';
+        this.kickComboStep = finisherKey === 'kick4' ? 4 : 3;
+        this.playerComboStep = 0;
+        this.comboResetTimer = 1.0;
+        this._startAttack(p, finisherKey);
+        p.triggerQiPulse(0.55, 0xf2c95c);
+        this._emitCallout(
+          finisherKey === 'kick4' ? 'AXE HEEL FINISHER' : 'ROUNDHOUSE CHAIN',
+          'gold'
+        );
+        return;
+      }
+      // Standalone 4-Stage Martial Arts Kick Chain: Low Sweep -> Snap -> Roundhouse -> Leaping Axe Drop!
+      const nextKick = ((this.kickComboStep || 0) % 4) + 1;
+      this.kickComboStep = nextKick;
+      this.playerComboStep = 0;
+      this.comboResetTimer = 1.0;
+      this._startAttack(p, `kick${nextKick}`);
+      if (nextKick === 1) this._emitCallout('LOW SHIN SWEEP', 'gold');
+      else if (nextKick === 4) {
+        p.triggerQiPulse(0.6, 0xe84838);
+        this._emitCallout('LEAPING AXE DROP', 'crimson');
+      }
+      return;
+    }
+
     if (wantsLight) {
+      this.kickComboStep = 0;
       this._emitEvent('attack');
       // 2. Instant Dodge-Counter (LMB right after Dodge / Slide / Shadow-Blink / Ghoststep)
       if (p.dodgeCounterTimer > 0 && this.playerComboStep === 0 && p.weaponType !== 'barehanded') {
@@ -2536,6 +2659,9 @@ export class CombatSystem {
     if (this._hasTalisman('crimsonLotusCrest')) {
       bonus += 0.045;
     }
+    if (this._hasTalisman('ninePetalMirror')) {
+      bonus += 0.07;
+    }
     return bonus;
   }
 
@@ -2552,7 +2678,14 @@ export class CombatSystem {
     if (dot < 0.55) return;
 
     const mightAtk = this.progression ? this.progression.getComputedModifiers().atkMult : 1;
-    const dmg = Math.round(bonusDmg * mightAtk);
+    let waveMult = 1.0;
+    if (attacker.role === 'player' && this._hasTalisman('azureDragonScale')) {
+      waveMult *= 1.2;
+    }
+    if (attacker.role === 'player' && colorHex === 0xf2c95c && this._hasTalisman('heavenlyDemonSeal')) {
+      waveMult *= 1.25;
+    }
+    const dmg = Math.round(bonusDmg * mightAtk * waveMult);
     defender.hp = Math.max(0, defender.hp - dmg);
     defender.posture = Math.max(0, defender.posture - bonusPosture);
     defender.hitFlashTimer = 0.12;
@@ -2571,7 +2704,7 @@ export class CombatSystem {
     const atk = attacker.attack;
     if (!atk) return;
 
-    // Branch I - Keen Edge (+12%) & Crimson Lotus Crest (+15% counter-attack speed)
+    // Branch I - Keen Edge (+12%), Crimson Lotus Crest (+15% counter speed), & Sky-Sword Jade Pendant (+18% tempo)
     let speedMult = 1.0;
     if (attacker.role === 'player') {
       if (!atk.isHeavy && !atk.isExecution && this._hasSkill('blade_keen')) {
@@ -2579,6 +2712,9 @@ export class CombatSystem {
       }
       if (attacker.counterSpeedTimer > 0 && this._hasTalisman('crimsonLotusCrest')) {
         speedMult *= 1.15;
+      }
+      if (this._hasTalisman('skySwordPendant')) {
+        speedMult *= 1.18;
       }
     }
     atk.timer += dt * speedMult;
@@ -2863,9 +2999,15 @@ export class CombatSystem {
 
       const stoneMit =
         defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+      const armorPosDef =
+        defender.role === 'player' && defender.armorModifiers
+          ? 1 / Math.max(1, defender.armorModifiers.postureDefMult || 1)
+          : 1.0;
       const chipHp = Math.max(1, Math.round(atk.hpDamage * 0.15 * stoneMit));
       const guardPostureMult =
-        (defender.role === 'player' && this._hasSkill('iron_stance') ? 0.75 : 1.0) * stoneMit;
+        (defender.role === 'player' && this._hasSkill('iron_stance') ? 0.75 : 1.0) *
+        stoneMit *
+        armorPosDef;
       defender.hp = Math.max(0, defender.hp - chipHp);
       if (defender.role === 'player') this.stats.damageTaken += chipHp;
       defender.posture = Math.max(
@@ -2937,11 +3079,46 @@ export class CombatSystem {
         skillDmgMult *= this._hasTalisman('mirageVeilFang') ? 1.92 : 1.6;
         isPhantomCrit = true;
       }
+      // M16: Heavenly Demon Armor Qi & Crit Damage Multiplier
+      const qiCritMult = attacker.armorModifiers ? attacker.armorModifiers.qiCritMult || 1 : 1;
+      if (
+        qiCritMult > 1 &&
+        (isPhantomCrit || atk.isExecution || atk.isKick || atk.qiPalmWave || attacker.weaponType === 'barehanded')
+      ) {
+        skillDmgMult *= qiCritMult;
+      }
+      // M17: 5 New Boss Talismans
+      if (this._hasTalisman('skySwordPendant') && (atk.name === 'switchStrike' || (!atk.isHeavy && !atk.isExecution))) {
+        skillDmgMult *= 1.18;
+      }
+      if (this._hasTalisman('bloodCleaverFang') && attacker.hp <= attacker.maxHp * 0.5) {
+        skillDmgMult *= 1.2;
+      }
+      if (this._hasTalisman('ninePetalMirror') && atk.isKick) {
+        skillDmgMult *= 1.25;
+      }
+      if (
+        this._hasTalisman('azureDragonScale') &&
+        (atk.qiPalmWave || atk.windWaveOnActive || atk.petalWhirlwind || atk.boomerangFan)
+      ) {
+        skillDmgMult *= 1.2;
+      }
+      if (
+        this._hasTalisman('heavenlyDemonSeal') &&
+        (isPhantomCrit || atk.isExecution || atk.qiPalmWave)
+      ) {
+        skillDmgMult *= 1.25;
+      }
     }
 
     const bossNgDmgMult = attacker.role === 'boss' ? attacker.ngDamageMult || 1.0 : 1.0;
+    const armorPoiseMit =
+      defender.role === 'player' && defender.armorModifiers && defender.armorModifiers.poiseBonus
+        ? Math.max(0.75, 1 - defender.armorModifiers.poiseBonus * 0.5)
+        : 1.0;
     const defenderMit =
-      defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
+      (defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0) *
+      armorPoiseMit;
     const rawDmg = atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * bossNgDmgMult * defenderMit;
     const finalHpDmg = Number.isFinite(rawDmg) ? Math.max(1, Math.round(rawDmg)) : Math.max(1, Math.round(atk.hpDamage || 10));
     if (!Number.isFinite(defender.hp)) defender.hp = defender.maxHp;
@@ -2969,6 +3146,12 @@ export class CombatSystem {
       this.stats.executions += 1;
       if (attacker.role === 'player' && attacker.triggerQiPulse) {
         attacker.triggerQiPulse(1.1, 0xffd25a);
+      }
+      if (attacker.role === 'player' && this._hasTalisman('bloodCleaverFang')) {
+        const drainHp = Math.round(attacker.maxHp * 0.2);
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + drainHp);
+        this.impactVfx.spawnHealSwirl(attacker.position);
+        this._emitCallout(`BLOOD-CLEAVER · +${drainHp} HP`, 'crimson');
       }
       defender.isStaggered = false;
       defender.staggerTimer = 0;
@@ -3146,11 +3329,32 @@ export class CombatSystem {
             pAtk._roamingHitSet.add(e.id);
             const safeDmgMult = Number.isFinite(pDmgMult) ? pDmgMult : 1.0;
             const safePosMult = Number.isFinite(pPosMult) ? pPosMult : 1.0;
-            let dmg = Math.max(1, Math.round((pAtk.hpDamage || 14) * safeDmgMult));
+            let talismanMult = 1.0;
+            if (this._hasTalisman('skySwordPendant') && (pAtk.name === 'switchStrike' || !pAtk.isHeavy)) {
+              talismanMult *= 1.18;
+            }
+            if (this._hasTalisman('bloodCleaverFang') && p.hp <= p.maxHp * 0.5) {
+              talismanMult *= 1.2;
+            }
+            if (this._hasTalisman('ninePetalMirror') && pAtk.isKick) {
+              talismanMult *= 1.25;
+            }
+            if (
+              this._hasTalisman('azureDragonScale') &&
+              (pAtk.qiPalmWave || pAtk.windWaveOnActive || pAtk.petalWhirlwind || pAtk.boomerangFan)
+            ) {
+              talismanMult *= 1.2;
+            }
+            let dmg = Math.max(1, Math.round((pAtk.hpDamage || 14) * safeDmgMult * talismanMult));
+            let didPhantomCrit = false;
             if (p.phantomCritTimer > 0) {
               p.phantomCritTimer = 0;
+              didPhantomCrit = true;
               dmg = Math.round(dmg * (this._hasTalisman('mirageVeilFang') ? 1.92 : 1.6));
               this._emitCallout('PHANTOM CRIT', 'blue');
+            }
+            if (this._hasTalisman('heavenlyDemonSeal') && (didPhantomCrit || pAtk.qiPalmWave)) {
+              dmg = Math.round(dmg * 1.25);
             }
             const posDmg = Math.max(
               1,

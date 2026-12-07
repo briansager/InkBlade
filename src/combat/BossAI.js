@@ -32,6 +32,37 @@ const BOSS_DECKS = {
     gapCloser: 'sovBlueDash',
     engageRange: 4.35,
   },
+  // === M17: 5 New Boss AI Decks ===
+  'sword-saint': {
+    p1: ['vermilionThrust1', 'sovBlueDash', 'bossNormal3_1', 'sovP2WaveSlam'],
+    p2: ['sovP2WaveSlam', 'vermilionThrust1', 'sovBlueDash', 'bossP2Feint'],
+    gapCloser: 'sovBlueDash',
+    engageRange: 4.6,
+  },
+  'blood-warlord': {
+    p1: ['bossNormal2_1', 'bossRedKiller', 'zenkoRedSlam', 'bossBlueBrutal1'],
+    p2: ['bossP2Relentless1', 'zenkoP2Slam1', 'bossRedKiller', 'bossBlueBrutal1'],
+    gapCloser: 'bossDashSlash',
+    engageRange: 4.0,
+  },
+  'phantom-courtesan': {
+    p1: ['kageSlash1', 'vermilionBlue1', 'sovP2WaveSlam', 'vermilionRedDive'],
+    p2: ['kageP2Flank1', 'sovP2WaveSlam', 'vermilionRedDive', 'kageBlueCross'],
+    gapCloser: 'vermilionRedDive',
+    engageRange: 4.2,
+  },
+  'jade-dragon': {
+    p1: ['zenkoSweep1', 'sovP2WaveSlam', 'zenkoBlue1', 'zenkoRedSlam'],
+    p2: ['zenkoP2Slam1', 'sovP2WaveSlam', 'sovP3Cataclysm1', 'zenkoRedSlam'],
+    gapCloser: 'sovBlueDash',
+    engageRange: 5.0,
+  },
+  'heavenly-demon': {
+    p1: ['sovGlaive1', 'sovP2WaveSlam', 'sovBlueDash', 'sovRedCleave'],
+    p2: ['sovP3Cataclysm1', 'sovP2WaveSlam', 'zenkoP2Slam1', 'sovP3ChainRed'],
+    gapCloser: 'sovBlueDash',
+    engageRange: 4.6,
+  },
 };
 
 export class BossAI {
@@ -103,8 +134,13 @@ export class BossAI {
       this.strafeDir *= -1;
       this.strafeSwitchTimer = (isP2 ? 1.0 : 1.5) + Math.random() * 1.0;
 
-      // Kageyama lateral mirage blink-dash with ink decoys
-      if (b.bossId === 'kageyama' && dist < 5.5 && dist > 1.8 && this.onMirageDash) {
+      // Kageyama & Lady Yuehua lateral mirage blink-dash with ink/petal decoys
+      if (
+        (b.bossId === 'kageyama' || b.bossId === 'phantom-courtesan' || b.bossId === 'sword-saint') &&
+        dist < 5.8 &&
+        dist > 1.8 &&
+        this.onMirageDash
+      ) {
         this.onMirageDash(b, this.strafeDir);
       }
     }

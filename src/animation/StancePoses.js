@@ -220,6 +220,11 @@ export const READY_POSES = {
 READY_POSES.spear = READY_POSES.lotusSpear;
 READY_POSES.staff = READY_POSES.ironStaff;
 READY_POSES.sickles = READY_POSES.shadowSickles;
+READY_POSES.swordSaint = READY_POSES.odachi;
+READY_POSES.cleavers = READY_POSES.twinBlades;
+READY_POSES.parasolFan = READY_POSES.steelUmbrella;
+READY_POSES.dragon = READY_POSES.barehanded;
+READY_POSES.demonSabre = READY_POSES.greatsword;
 
 // ===========================================================================
 // Weapon-Specific Guard Postures
@@ -290,6 +295,11 @@ export const GUARD_POSES = {
 };
 GUARD_POSES.spear = GUARD_POSES.lotusSpear;
 GUARD_POSES.staff = GUARD_POSES.ironStaff;
+GUARD_POSES.swordSaint = GUARD_POSES.default;
+GUARD_POSES.cleavers = GUARD_POSES.default;
+GUARD_POSES.parasolFan = GUARD_POSES.steelUmbrella;
+GUARD_POSES.dragon = GUARD_POSES.barehanded;
+GUARD_POSES.demonSabre = GUARD_POSES.greatsword;
 
 // ===========================================================================
 // Shinobi / Samurai Sprint Arm Poses
@@ -341,6 +351,8 @@ export const HEAVY_STYLES = new Set([
   'heavySpin',
   'blueBrutal',
   'bareQiPalm',
+  'bareShoulderCheck',
+  'kickAxeDrop',
   'umbrellaWhirlwind',
   'execution',
 ]);
@@ -350,6 +362,7 @@ export const SPIN_STYLES = new Set([
   'heavySpin',
   'blueBrutal',
   'bareTornado',
+  'kickLowSweep',
   'umbrellaWhirlwind',
 ]);
 
@@ -357,6 +370,8 @@ export const THRUST_STYLES = new Set([
   'umbrellaThrust',
   'bareJab',
   'barePalm',
+  'bareShoulderCheck',
+  'kickSnap',
   'execution',
 ]);
 
@@ -367,16 +382,22 @@ export const WIDE_STANCE_STYLES = new Set([
   'blueBrutal',
   'twinCross',
   'bareQiPalm',
+  'bareShoulderCheck',
 ]);
 
 export const KNOWN_STYLES = new Set([
   'aerialPlunge',
   'bareJab',
   'barePalm',
+  'bareShoulderCheck',
   'bareRoundhouse',
   'bareTornado',
   'bareQiPalm',
   'bareFlyingKick',
+  'kickLowSweep',
+  'kickSnap',
+  'kickRoundhouse',
+  'kickAxeDrop',
   'umbrellaThrust',
   'umbrellaWhirlwind',
   'slashRightToLeft',
