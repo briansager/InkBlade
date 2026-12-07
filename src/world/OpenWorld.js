@@ -6,51 +6,177 @@ import waterFrag from '../shaders/water.frag.glsl?raw';
 import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
 import { TREASURE_CHESTS } from '../progression/Inventory.js';
 
-export const WORLD_SIZE = 420;
-export const WORLD_BOUND = 186;
-export const RIVER_HALF_WIDTH = 8.2;
+export const WORLD_SIZE = 640;
+export const WORLD_BOUND = 294;
+export const RIVER_HALF_WIDTH = 9.2;
+export const WATER_LEVEL = -0.68;
 export const BLACKSMITH_POS = { x: 6.2, z: 29.0 };
-export const SEAL_ALTAR_POS = { x: 0, z: -34 };
+export const SEAL_ALTAR_POS = { x: 0, z: -42 };
 
 export function getRiverCenterZ(x) {
-  return -16 + Math.sin(x * 0.028) * 14.0;
+  return -16 + Math.sin(x * 0.021) * 19.0 + Math.cos(x * 0.011) * 5.0;
 }
 
 export const WORLD_LANDMARKS = {
   shrine: { name: 'Wayfarer Sakura Sanctuary', x: 0, z: 32, radius: 13 },
-  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -34, radius: 10 },
-  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -96, radius: 16.5 },
-  bambooGrove: { name: 'Emerald Bamboo Sea', x: 92, z: 22, radius: 16 },
-  mountainSummit: { name: 'Golden Ginkgo Summit', x: -96, z: -24, radius: 15 },
-  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -78, z: 56, radius: 22.5 },
+  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -42, radius: 10 },
+  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -162, radius: 18 },
+  bambooGrove: { name: 'Emerald Bamboo Sea', x: 152, z: 28, radius: 17 },
+  mountainSummit: { name: 'Golden Ginkgo Summit', x: -156, z: -42, radius: 17 },
+  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -124, z: 92, radius: 22.5 },
 };
+
+// 3 Scenic Swimmable Reflection Lakes across the 640x640 realm (depth > 2.8m)
+export const BIOME_LAKES = [
+  {
+    id: 'sakuraLake',
+    name: 'Sakura Mirror Lake',
+    x: 42,
+    z: 72,
+    radius: 22,
+    waterLevel: WATER_LEVEL,
+  },
+  {
+    id: 'bambooLake',
+    name: 'Jade Lotus Lake',
+    x: 162,
+    z: -64,
+    radius: 26,
+    waterLevel: WATER_LEVEL,
+  },
+  {
+    id: 'wisteriaLake',
+    name: 'Wisteria Reflection Lake',
+    x: -166,
+    z: 122,
+    radius: 24,
+    waterLevel: WATER_LEVEL,
+  },
+];
+
+// Stepped rugged climbable cliff plateaus & terraced overlook bluffs
+export const CLIMBABLE_PLATEAUS = [
+  {
+    id: 'overlookCliff',
+    name: 'Wayfarer Overlook Cliff',
+    x: -34,
+    z: 62,
+    radius: 13.5,
+    rimWidth: 4.2,
+    height: 6.4,
+  },
+  {
+    id: 'bambooCrag',
+    name: 'Emerald Canyon Bluff',
+    x: 112,
+    z: 86,
+    radius: 16.0,
+    rimWidth: 4.8,
+    height: 7.8,
+  },
+  {
+    id: 'mapleCrag',
+    name: 'Scarlet Watchtower Crag',
+    x: 66,
+    z: -124,
+    radius: 15.5,
+    rimWidth: 4.8,
+    height: 8.6,
+  },
+  {
+    id: 'ginkgoTerrace',
+    name: 'Ginkgo Switchback Step',
+    x: -108,
+    z: -18,
+    radius: 17.0,
+    rimWidth: 5.2,
+    height: 6.4,
+  },
+];
 
 export const BRIDGES = [
   {
     name: 'Ink-Span Bridge',
     x: 0,
     zCenter: getRiverCenterZ(0),
-    halfWidth: 3.4,
-    halfLength: 11.2,
-    archHeight: 2.35,
+    halfWidth: 3.5,
+    halfLength: 13.0,
+    archHeight: 2.55,
   },
   {
     name: 'Emerald Crossing Bridge',
-    x: 74,
-    zCenter: getRiverCenterZ(74),
-    halfWidth: 3.1,
-    halfLength: 11.2,
-    archHeight: 2.15,
+    x: 108,
+    zCenter: getRiverCenterZ(108),
+    halfWidth: 3.2,
+    halfLength: 13.0,
+    archHeight: 2.4,
   },
   {
     name: 'Wisteria Span Bridge',
-    x: -68,
-    zCenter: getRiverCenterZ(-68),
-    halfWidth: 3.1,
-    halfLength: 11.2,
-    archHeight: 2.15,
+    x: -102,
+    zCenter: getRiverCenterZ(-102),
+    halfWidth: 3.2,
+    halfLength: 13.0,
+    archHeight: 2.4,
   },
 ];
+
+// === Spatial-Grid Accelerated Solid World Collider Registry (Anti-Clipping Pass) ===
+const COLLIDER_CELL_SIZE = 16;
+let _globalColliders = [];
+let _colliderGrid = new Map();
+
+function _resetGlobalColliders() {
+  _globalColliders = [];
+  _colliderGrid = new Map();
+}
+
+function _addGlobalCollider(c) {
+  _globalColliders.push(c);
+  const pad = c.type === 'box' ? Math.max(c.halfW, c.halfD) : c.radius;
+  const minCX = Math.floor((c.x - pad) / COLLIDER_CELL_SIZE);
+  const maxCX = Math.floor((c.x + pad) / COLLIDER_CELL_SIZE);
+  const minCZ = Math.floor((c.z - pad) / COLLIDER_CELL_SIZE);
+  const maxCZ = Math.floor((c.z + pad) / COLLIDER_CELL_SIZE);
+  for (let cx = minCX; cx <= maxCX; cx++) {
+    for (let cz = minCZ; cz <= maxCZ; cz++) {
+      const key = `${cx},${cz}`;
+      let bucket = _colliderGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        _colliderGrid.set(key, bucket);
+      }
+      bucket.push(c);
+    }
+  }
+}
+
+export function getWorldColliders() {
+  return _globalColliders;
+}
+
+export function queryNearbyColliders(x, z, searchRadius = 2.0) {
+  const minCX = Math.floor((x - searchRadius) / COLLIDER_CELL_SIZE);
+  const maxCX = Math.floor((x + searchRadius) / COLLIDER_CELL_SIZE);
+  const minCZ = Math.floor((z - searchRadius) / COLLIDER_CELL_SIZE);
+  const maxCZ = Math.floor((z + searchRadius) / COLLIDER_CELL_SIZE);
+  const seen = new Set();
+  const out = [];
+  for (let cx = minCX; cx <= maxCX; cx++) {
+    for (let cz = minCZ; cz <= maxCZ; cz++) {
+      const bucket = _colliderGrid.get(`${cx},${cz}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const c = bucket[i];
+        if (!seen.has(c)) {
+          seen.add(c);
+          out.push(c);
+        }
+      }
+    }
+  }
+  return out;
+}
 
 // Vibrant Ghost of Tsushima / Okami-inspired Biome Atmospheric Palettes
 const BIOME_PALETTES = {
@@ -112,15 +238,15 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Returns normalized blend weights across the 5 colorful biomes at (x, z).
+ * Returns normalized blend weights across the 5 colorful biomes on the 640x640 realm.
  */
 export function getBiomeWeights(x, z) {
   const centers = {
-    sakura: { x: 0, z: 32, r: 58 },
-    bamboo: { x: 96, z: 22, r: 72 },
-    maple: { x: 0, z: -96, r: 76 },
-    ginkgo: { x: -96, z: -26, r: 72 },
-    wisteria: { x: -80, z: 62, r: 68 },
+    sakura: { x: 0, z: 32, r: 86 },
+    bamboo: { x: 156, z: 24, r: 112 },
+    maple: { x: 0, z: -162, r: 116 },
+    ginkgo: { x: -156, z: -42, r: 112 },
+    wisteria: { x: -128, z: 96, r: 106 },
   };
   const weights = {};
   let sum = 0;
@@ -168,7 +294,7 @@ export function sampleBridgeHeight(x, z) {
 }
 
 /**
- * Pure ground height (excluding bridge decks) for the expanded 420x420 multi-biome terrain.
+ * Pure ground height (excluding bridge decks) for the rugged 640x640 multi-elevation terrain.
  */
 export function getGroundOnlyHeight(x, z) {
   const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
@@ -178,64 +304,90 @@ export function getGroundOnlyHeight(x, z) {
   const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
 
+  // Guarantee ALL 5 boss arenas + Wayfarer Shrine stay completely flat and obstacle-free!
   const flatMask =
-    smoothstep(13, 25, dShrine) *
-    smoothstep(9.5, 17, dAltar) *
-    smoothstep(21, 34, dBoss) *
-    smoothstep(21, 34, dBamboo) *
-    smoothstep(20, 34, dSummit) *
-    smoothstep(26.5, 42, dGorge);
+    smoothstep(14, 26, dShrine) *
+    smoothstep(11, 19, dAltar) *
+    smoothstep(24, 38, dBoss) *
+    smoothstep(23, 36, dBamboo) *
+    smoothstep(22, 36, dSummit) *
+    smoothstep(27, 42, dGorge);
 
-  // Rolling terraced hills & valley undulation
+  // Rolling terraced hills & rugged valley undulation
   let h =
-    (Math.sin(x * 0.032) * Math.cos(z * 0.034) * 2.1 +
-      Math.sin((x + z) * 0.02) * 1.35 +
-      Math.cos(x * 0.065 - z * 0.045) * 0.55) *
+    (Math.sin(x * 0.024) * Math.cos(z * 0.026) * 2.8 +
+      Math.sin((x + z) * 0.015) * 1.85 +
+      Math.cos(x * 0.052 - z * 0.038) * 0.72) *
     flatMask;
 
-  // Golden Ginkgo & Pine Summit terraced alpine elevation (-96, -24) — flat 20m plateau
-  const summitLift = (1 - smoothstep(20, 50, dSummit)) * 8.6;
-  // Gentle stepped eastern approach ramp toward the summit
-  const dRamp = Math.hypot(x - (-60), z - (-4));
-  const rampLift = (1 - smoothstep(8, 30, dRamp)) * 3.8;
-  h += Math.max(summitLift, rampLift);
+  // Golden Ginkgo & Pine Summit — multi-tier terraced alpine peak (-156, -42)
+  const summitLift = (1 - smoothstep(22, 62, dSummit)) * 12.4;
+  // Winding mountain switchback ramp approaching Golden Ginkgo Summit
+  const dRamp1 = Math.hypot(x - (-82), z - (-12));
+  const ramp1Lift = (1 - smoothstep(10, 34, dRamp1)) * 4.2;
+  const dRamp2 = Math.hypot(x - (-120), z - (-28));
+  const ramp2Lift = (1 - smoothstep(10, 34, dRamp2)) * 8.2;
+  h += Math.max(summitLift, ramp1Lift, ramp2Lift);
 
-  // Elevated terraced northern approach to Crimson Maple Ruins — flat 21m plateau
-  const dMapleTerrace = Math.hypot(x - 0, z - (-96));
-  h += (1 - smoothstep(21, 48, dMapleTerrace)) * 2.2;
+  // Elevated terraced northern fortress approach to Crimson Maple Ruins (0, -162)
+  const mapleLift = (1 - smoothstep(24, 58, dBoss)) * 4.2;
+  const dMapleStep = Math.hypot(x - 0, z - (-112));
+  const mapleStepLift = (1 - smoothstep(12, 34, dMapleStep)) * 2.2;
+  h += Math.max(mapleLift, mapleStepLift);
 
-  // Indigo Wisteria Gorge sculpted perimeter rim strictly outside 29.5m (with open NE entry path)
-  if (dGorge > 29.5 && dGorge < 64) {
+  // Stepped Climbable Cliff Plateaus (sharp rock walls + flat scenic overlook tops!)
+  for (let i = 0; i < CLIMBABLE_PLATEAUS.length; i++) {
+    const p = CLIMBABLE_PLATEAUS[i];
+    const dp = Math.hypot(x - p.x, z - p.z);
+    if (dp < p.radius + p.rimWidth + 2) {
+      const plateauMask = 1 - smoothstep(p.radius, p.radius + p.rimWidth, dp);
+      // Blend toward a clean stepped cliff elevation so the rim is genuinely steep & climbable!
+      h = Math.max(h, p.height * plateauMask + h * (1 - plateauMask));
+    }
+  }
+
+  // Indigo Wisteria Gorge sculpted climbable perimeter rim strictly outside 30m (open NE entry)
+  if (dGorge > 30 && dGorge < 68) {
     const ang = Math.atan2(
       z - WORLD_LANDMARKS.shadowGorge.z,
       x - WORLD_LANDMARKS.shadowGorge.x
     );
-    let dAng = ang - (-0.35);
+    let dAng = ang - (-0.42);
     while (dAng > Math.PI) dAng -= Math.PI * 2;
     while (dAng < -Math.PI) dAng += Math.PI * 2;
     const entryOpen = smoothstep(0.42, 0.95, Math.abs(dAng));
-    const rimRing = smoothstep(29.5, 40, dGorge) * (1 - smoothstep(48, 64, dGorge));
-    h += rimRing * entryOpen * 5.6;
+    const rimRing = smoothstep(30, 37, dGorge) * (1 - smoothstep(50, 68, dGorge));
+    h += rimRing * entryOpen * 7.4;
   }
 
-  // Enforce a 100% flat, spacious dry combat basin (radius 26.5m) centered on Kageyama's arena
-  if (dGorge < 38) {
-    const gorgeFloorBlend = smoothstep(26.5, 38.0, dGorge);
+  // Enforce 100% flat dry combat basin (radius 27m) centered on Kageyama's arena
+  if (dGorge < 39) {
+    const gorgeFloorBlend = smoothstep(27.0, 39.0, dGorge);
     h = THREE.MathUtils.lerp(0.25, h, gorgeFloorBlend);
   }
 
-  // Perimeter Shan Shui rising cliffs near world edges
+  // Perimeter Shan Shui rising mountain cliffs near 640x640 world edges
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-  if (edgeDist > 165) {
-    h += smoothstep(165, 208, edgeDist) * 22.0;
+  if (edgeDist > 266) {
+    h += smoothstep(266, 318, edgeDist) * 28.0;
   }
 
-  // Carve winding river channel
+  // Carve deep swimmable winding Jade River Gorge (bed at -3.6m -> depth 2.92m below WATER_LEVEL)
   const riverZ = getRiverCenterZ(x);
   const dRiver = Math.abs(z - riverZ);
-  if (dRiver < RIVER_HALF_WIDTH + 5.5) {
-    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.5, RIVER_HALF_WIDTH + 5.5, dRiver);
-    h = THREE.MathUtils.lerp(h, -2.4, carve);
+  if (dRiver < RIVER_HALF_WIDTH + 6.5) {
+    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.2, RIVER_HALF_WIDTH + 6.5, dRiver);
+    h = THREE.MathUtils.lerp(h, -3.6, carve);
+  }
+
+  // Carve 3 deep scenic Biome Reflection Lakes (bed at -3.7m -> depth 3.02m below WATER_LEVEL)
+  for (let i = 0; i < BIOME_LAKES.length; i++) {
+    const lk = BIOME_LAKES[i];
+    const dl = Math.hypot(x - lk.x, z - lk.z);
+    if (dl < lk.radius + 7.5) {
+      const lakeCarve = 1 - smoothstep(lk.radius - 3.5, lk.radius + 7.5, dl);
+      h = THREE.MathUtils.lerp(h, -3.7, lakeCarve);
+    }
   }
 
   return h;
@@ -247,33 +399,137 @@ export function getTerrainHeight(x, z) {
   return getGroundOnlyHeight(x, z);
 }
 
-export function resolveWorldCollision(pos, radius = 0.55) {
+/**
+ * Queries water surface level and water depth at (x, z) across the winding river & all 3 biome lakes.
+ */
+export function getWaterSurfaceAt(x, z) {
+  const bridgeY = sampleBridgeHeight(x, z);
+  if (bridgeY !== null) {
+    return { inWater: false, waterLevel: WATER_LEVEL, depth: 0 };
+  }
+
+  const groundY = getGroundOnlyHeight(x, z);
+  const depth = Math.max(0, WATER_LEVEL - groundY);
+  if (depth <= 0.02) {
+    return { inWater: false, waterLevel: WATER_LEVEL, depth: 0 };
+  }
+
+  // Confirm inside either the river corridor or one of the 3 biome lakes
+  const dRiver = Math.abs(z - getRiverCenterZ(x));
+  if (dRiver <= RIVER_HALF_WIDTH + 6.5) {
+    return { inWater: true, waterLevel: WATER_LEVEL, depth };
+  }
+  for (let i = 0; i < BIOME_LAKES.length; i++) {
+    const lk = BIOME_LAKES[i];
+    if (Math.hypot(x - lk.x, z - lk.z) <= lk.radius + 7.5) {
+      return { inWater: true, waterLevel: lk.waterLevel, depth };
+    }
+  }
+  return { inWater: false, waterLevel: WATER_LEVEL, depth: 0 };
+}
+
+/**
+ * Resolves world bounds, bridge rails, solid cylinder/box prop colliders, and optional water bank walls.
+ * Pass { allowWater: true } for the player so Swimming Mode activates smoothly; enemies keep allowWater: false.
+ */
+export function resolveWorldCollision(
+  pos,
+  radius = 0.55,
+  { allowWater = false, skipGroundSnap = false } = {}
+) {
   pos.x = THREE.MathUtils.clamp(pos.x, -WORLD_BOUND + radius, WORLD_BOUND - radius);
   pos.z = THREE.MathUtils.clamp(pos.z, -WORLD_BOUND + radius, WORLD_BOUND - radius);
 
-  // Walkable arched bridges
+  // 1. Walkable arched bridges (clamp cleanly within railings when on deck)
+  let onBridge = false;
   for (let i = 0; i < BRIDGES.length; i++) {
     const b = BRIDGES[i];
+    const deckY = sampleBridgeHeight(pos.x, pos.z);
     if (
+      deckY !== null &&
       Math.abs(pos.z - b.zCenter) <= b.halfLength - 0.25 &&
-      Math.abs(pos.x - b.x) <= b.halfWidth + 1.5
+      Math.abs(pos.x - b.x) <= b.halfWidth + 1.2 &&
+      (!skipGroundSnap || pos.y >= WATER_LEVEL + 0.2)
     ) {
-      const innerHalf = b.halfWidth - radius - 0.12;
+      const innerHalf = b.halfWidth - radius - 0.14;
       pos.x = THREE.MathUtils.clamp(pos.x, b.x - innerHalf, b.x + innerHalf);
-      pos.y = getTerrainHeight(pos.x, pos.z);
-      return;
+      if (!skipGroundSnap) pos.y = getTerrainHeight(pos.x, pos.z);
+      onBridge = true;
+      break;
     }
   }
 
-  // Keep player out of deep river water when not on a bridge
-  const riverZ = getRiverCenterZ(pos.x);
-  const dz = pos.z - riverZ;
-  const minBankDist = RIVER_HALF_WIDTH - 0.35 + radius;
-  if (Math.abs(dz) < minBankDist) {
-    pos.z = riverZ + (dz >= 0 ? minBankDist : -minBankDist);
+  // 2. Keep non-swimming entities (roaming enemies / bosses) out of deep water channels & lakes
+  if (!onBridge && !allowWater) {
+    const riverZ = getRiverCenterZ(pos.x);
+    const dz = pos.z - riverZ;
+    const minBankDist = RIVER_HALF_WIDTH + 0.4 + radius;
+    if (Math.abs(dz) < minBankDist) {
+      pos.z = riverZ + (dz >= 0 ? minBankDist : -minBankDist);
+    }
+    for (let i = 0; i < BIOME_LAKES.length; i++) {
+      const lk = BIOME_LAKES[i];
+      const dx = pos.x - lk.x;
+      const dlz = pos.z - lk.z;
+      const d = Math.hypot(dx, dlz);
+      const minLakeDist = lk.radius + 1.2 + radius;
+      if (d < minLakeDist && d > 0.001) {
+        pos.x = lk.x + (dx / d) * minLakeDist;
+        pos.z = lk.z + (dlz / d) * minLakeDist;
+      }
+    }
   }
 
-  pos.y = getTerrainHeight(pos.x, pos.z);
+  // 3. Spatial-Grid Solid World Colliders (boulders, pillars, pagoda, torii, trunks, chests, arches)
+  const nearby = queryNearbyColliders(pos.x, pos.z, radius + 3.2);
+  for (let i = 0; i < nearby.length; i++) {
+    const c = nearby[i];
+    // Allow passing cleanly over low obstacles when jumping/climbing above their top
+    if (pos.y > c.maxY + 0.25 || pos.y + 1.8 < c.minY) continue;
+
+    if (c.type === 'cylinder') {
+      const dx = pos.x - c.x;
+      const dz = pos.z - c.z;
+      const minD = c.radius + radius;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minD * minD) {
+        if (distSq > 0.00001) {
+          const dist = Math.sqrt(distSq);
+          pos.x = c.x + (dx / dist) * minD;
+          pos.z = c.z + (dz / dist) * minD;
+        } else {
+          pos.x += minD;
+        }
+      }
+    } else if (c.type === 'box') {
+      const closestX = THREE.MathUtils.clamp(pos.x, c.x - c.halfW, c.x + c.halfW);
+      const closestZ = THREE.MathUtils.clamp(pos.z, c.z - c.halfD, c.z + c.halfD);
+      const dx = pos.x - closestX;
+      const dz = pos.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < radius * radius) {
+        if (distSq > 0.00001) {
+          const dist = Math.sqrt(distSq);
+          const push = radius - dist;
+          pos.x += (dx / dist) * push;
+          pos.z += (dz / dist) * push;
+        } else {
+          // Inside box: push along shallowest axis
+          const penX = c.halfW + radius - Math.abs(pos.x - c.x);
+          const penZ = c.halfD + radius - Math.abs(pos.z - c.z);
+          if (penX < penZ) {
+            pos.x = c.x + (pos.x >= c.x ? c.halfW + radius : -(c.halfW + radius));
+          } else {
+            pos.z = c.z + (pos.z >= c.z ? c.halfD + radius : -(c.halfD + radius));
+          }
+        }
+      }
+    }
+  }
+
+  if (!skipGroundSnap && !onBridge) {
+    pos.y = getTerrainHeight(pos.x, pos.z);
+  }
 }
 
 function createBossRingTexture(accentHex = '#c9262e') {
@@ -286,7 +542,6 @@ function createBossRingTexture(accentHex = '#c9262e') {
 
   ctx.clearRect(0, 0, size, size);
 
-  // Stone courtyard wash disc
   const grad = ctx.createRadialGradient(half, half, 40, half, half, half - 14);
   grad.addColorStop(0, 'rgba(240, 234, 222, 0.72)');
   grad.addColorStop(0.74, 'rgba(205, 198, 185, 0.62)');
@@ -296,7 +551,6 @@ function createBossRingTexture(accentHex = '#c9262e') {
   ctx.arc(half, half, half - 10, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hand-brushed Ensō ink battle ring
   ctx.strokeStyle = 'rgba(20, 22, 28, 0.84)';
   ctx.lineCap = 'round';
   for (let i = 0; i < 4; i++) {
@@ -330,6 +584,10 @@ export class OpenWorld {
     this.sunbeams = [];
     this.wisteriaWisps = null;
 
+    // Reset and populate solid anti-clipping collider registry
+    _resetGlobalColliders();
+    this.colliders = _globalColliders;
+
     this.rainMaterial = null;
     this.rainGeometry = null;
     this.rainPoints = null;
@@ -341,7 +599,6 @@ export class OpenWorld {
     this.targetPhase3 = 0;
     this.phase3Blend = 0;
 
-    // Live blended biome atmosphere state
     this._curFog = BIOME_PALETTES.sakura.fog.clone();
     this._curSkyTop = BIOME_PALETTES.sakura.skyTop.clone();
     this._curSkyHorizon = BIOME_PALETTES.sakura.skyHorizon.clone();
@@ -359,13 +616,14 @@ export class OpenWorld {
 
     this._setupAtmosphereAndSky();
     this._buildTerrainMesh();
-    this._buildRiverWater();
+    this._buildRiverAndLakeWater();
     this._buildArchedBridges();
     this._buildWayfarerSanctuary();
     this._buildSealAltar();
     this._buildBlacksmithNPC();
     this._buildTreasureChests();
     this._buildRegionalLandmarks();
+    this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
     this._buildEmeraldSunbeams();
     this._buildWisteriaArchesAndWisps();
@@ -377,6 +635,39 @@ export class OpenWorld {
 
     syncInkOutlineFog(this.scene);
     this.scene.add(this.group);
+  }
+
+  getColliders() {
+    return this.colliders;
+  }
+
+  _registerCylinderCollider(x, z, radius, height = 5.0, { baseY = null, climbable = false, tag = 'prop' } = {}) {
+    const y0 = baseY !== null ? baseY : getGroundOnlyHeight(x, z);
+    _addGlobalCollider({
+      type: 'cylinder',
+      x,
+      z,
+      radius,
+      minY: y0 - 0.5,
+      maxY: y0 + height,
+      climbable,
+      tag,
+    });
+  }
+
+  _registerBoxCollider(x, z, halfW, halfD, height = 5.0, { baseY = null, climbable = false, tag = 'prop' } = {}) {
+    const y0 = baseY !== null ? baseY : getGroundOnlyHeight(x, z);
+    _addGlobalCollider({
+      type: 'box',
+      x,
+      z,
+      halfW,
+      halfD,
+      minY: y0 - 0.5,
+      maxY: y0 + height,
+      climbable,
+      tag,
+    });
   }
 
   setPhase(phase) {
@@ -411,9 +702,8 @@ export class OpenWorld {
 
   _setupAtmosphereAndSky() {
     this.scene.background = this._curFog.clone();
-    this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.0046);
+    this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.0038);
 
-    // Rich Unity/UE4-style daylight Hemisphere + Directional Sun + Shadow Frustum
     this.hemiLight = new THREE.HemisphereLight(0xfff4ea, 0x88a47c, 1.35);
     this.group.add(this.hemiLight);
 
@@ -422,8 +712,8 @@ export class OpenWorld {
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 180;
-    const d = 44;
+    this.keyLight.shadow.camera.far = 200;
+    const d = 48;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
@@ -433,7 +723,6 @@ export class OpenWorld {
     this.group.add(this.keyLight);
     this.group.add(this.keyLight.target);
 
-    // Stylized Painted Sky Dome Gradient
     this.skyUniforms = {
       uTopColor: { value: this._curSkyTop.clone() },
       uHorizonColor: { value: this._curSkyHorizon.clone() },
@@ -469,27 +758,28 @@ export class OpenWorld {
         }
       `,
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(390, 28, 18), skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(560, 28, 18), skyMat);
     this.group.add(this.skyDome);
   }
 
   _buildTerrainMesh() {
-    const segs = 168;
+    const segs = 216;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    const colSakura = new THREE.Color(0xdbd2be);    // Sunlit cream gravel & moss
-    const colBamboo = new THREE.Color(0x527d58);    // Deep mossy jade earth
-    const colMaple = new THREE.Color(0x9c5646);     // Autumn crimson-leaf forest floor
-    const colGinkgo = new THREE.Color(0x8c8770);    // Alpine golden-slate meadow
-    const colWisteria = new THREE.Color(0x565470);  // Twilight wet indigo gorge stone
+    const colSakura = new THREE.Color(0xdbd2be);
+    const colBamboo = new THREE.Color(0x527d58);
+    const colMaple = new THREE.Color(0x9c5646);
+    const colGinkgo = new THREE.Color(0x8c8770);
+    const colWisteria = new THREE.Color(0x565470);
 
-    const colRoad = new THREE.Color(0x88847c);      // Flagstone / stone path
-    const colMossBank = new THREE.Color(0x4b6e56);  // Riverbank moss
-    const colCliffRock = new THREE.Color(0x4a4d58); // Steep cliff stone
+    const colRoad = new THREE.Color(0x88847c);
+    const colMossBank = new THREE.Color(0x4b6e56);
+    const colCliffRock = new THREE.Color(0x444854);
+    const colLakeBed = new THREE.Color(0x284a56);
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
@@ -498,11 +788,10 @@ export class OpenWorld {
       const y = getGroundOnlyHeight(x, z);
       pos.setY(i, y);
 
-      const hx = getGroundOnlyHeight(x + 1.8, z) - y;
-      const hz = getGroundOnlyHeight(x, z + 1.8) - y;
-      const slope = Math.hypot(hx, hz) / 1.8;
+      const hx = getGroundOnlyHeight(x + 2.0, z) - y;
+      const hz = getGroundOnlyHeight(x, z + 2.0) - y;
+      const slope = Math.hypot(hx, hz) / 2.0;
 
-      // Smooth 5-biome terrain ground color blending
       const w = getBiomeWeights(x, z);
       tmp.setRGB(
         colSakura.r * w.sakura +
@@ -522,31 +811,33 @@ export class OpenWorld {
           colWisteria.b * w.wisteria
       );
 
-      // Subtle grass/moss patches near Wayfarer Shrine courtyard edge
       const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
-      if (dShrine > 13 && dShrine < 36) {
-        tmp.lerp(colBamboo, 0.25);
+      if (dShrine > 13 && dShrine < 38) {
+        tmp.lerp(colBamboo, 0.22);
       }
 
-      // Main stone pilgrimage roads connecting Sanctuary -> Bridges -> All 4 Biomes
-      const onNSRoad = Math.abs(x) < 3.4 && z > -98 && z < 40;
-      const onEastRoad = Math.abs(z - 26) < 3.0 && x > -2 && x < 94;
-      const onWestRoad = Math.abs(z - 42) < 3.0 && x > -80 && x < 2;
-      const onSummitRoad = Math.abs(z + 24) < 3.2 && x > -96 && x < -4;
+      // Expanded pilgrimage roads across 640x640
+      const onNSRoad = Math.abs(x) < 3.6 && z > -162 && z < 44;
+      const onEastRoad = Math.abs(z - 28) < 3.2 && x > -2 && x < 152;
+      const onWestRoad = Math.abs(z - 52) < 3.2 && x > -124 && x < 2;
+      const onSummitRoad = Math.abs(z + 40) < 3.4 && x > -156 && x < -4;
       if (onNSRoad || onEastRoad || onWestRoad || onSummitRoad) {
         tmp.lerp(colRoad, 0.52);
       }
 
-      // Riverbanks
+      // Riverbanks & Lake Shorelines
       const dRiver = Math.abs(z - getRiverCenterZ(x));
-      if (dRiver < RIVER_HALF_WIDTH + 6.5) {
-        const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.5, RIVER_HALF_WIDTH + 6.5, dRiver);
+      if (dRiver < RIVER_HALF_WIDTH + 7.0) {
+        const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.5, RIVER_HALF_WIDTH + 7.0, dRiver);
         tmp.lerp(colMossBank, bankMask * 0.58);
       }
+      if (y < WATER_LEVEL - 0.25) {
+        tmp.lerp(colLakeBed, smoothstep(WATER_LEVEL - 0.25, WATER_LEVEL - 2.4, y) * 0.8);
+      }
 
-      // Steep slopes become dark painterly cliff stone
-      if (slope > 0.25) {
-        tmp.lerp(colCliffRock, smoothstep(0.25, 0.85, slope) * 0.72);
+      // Steep climbable cliff faces painted crisp painterly dark slate
+      if (slope > 0.26) {
+        tmp.lerp(colCliffRock, smoothstep(0.26, 0.78, slope) * 0.8);
       }
 
       colors[i * 3] = tmp.r;
@@ -557,7 +848,6 @@ export class OpenWorld {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // Subtle procedural rice-paper & stone grain map
     const grainCanvas = document.createElement('canvas');
     grainCanvas.width = 256;
     grainCanvas.height = 256;
@@ -578,7 +868,7 @@ export class OpenWorld {
     const grainTex = new THREE.CanvasTexture(grainCanvas);
     grainTex.wrapS = THREE.RepeatWrapping;
     grainTex.wrapT = THREE.RepeatWrapping;
-    grainTex.repeat.set(42, 42);
+    grainTex.repeat.set(64, 64);
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -592,10 +882,25 @@ export class OpenWorld {
     this.group.add(terrain);
   }
 
-  _buildRiverWater() {
-    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 42, 120, 18);
-    geo.rotateX(-Math.PI / 2);
+  _buildRiverAndLakeWater() {
+    this.waterMaterial = new THREE.ShaderMaterial({
+      vertexShader: waterVert,
+      fragmentShader: waterFrag,
+      uniforms: {
+        uTime: { value: 0 },
+        uDeepColor: { value: new THREE.Color(0x1b5268) },
+        uShallowColor: { value: new THREE.Color(0x46a4a8) },
+        uFoamColor: { value: new THREE.Color(0xf4f7f5) },
+        uFogColor: { value: this._curFog.clone() },
+        uFogDensity: { value: 0.0038 },
+      },
+      transparent: true,
+      depthWrite: false,
+    });
 
+    // 1. Deep Winding Jade River Gorge surface spanning full 640m width
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 48, 160, 20);
+    geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -604,35 +909,31 @@ export class OpenWorld {
     }
     geo.computeVertexNormals();
 
-    this.waterMaterial = new THREE.ShaderMaterial({
-      vertexShader: waterVert,
-      fragmentShader: waterFrag,
-      uniforms: {
-        uTime: { value: 0 },
-        uDeepColor: { value: new THREE.Color(0x1f566e) },
-        uShallowColor: { value: new THREE.Color(0x4ca6a8) },
-        uFoamColor: { value: new THREE.Color(0xf4f7f5) },
-        uFogColor: { value: this._curFog.clone() },
-        uFogDensity: { value: 0.0046 },
-      },
-      transparent: true,
-      depthWrite: false,
-    });
+    const riverMesh = new THREE.Mesh(geo, this.waterMaterial);
+    riverMesh.position.y = WATER_LEVEL;
+    riverMesh.renderOrder = 1;
+    this.group.add(riverMesh);
 
-    const water = new THREE.Mesh(geo, this.waterMaterial);
-    water.position.y = -0.68;
-    water.renderOrder = 1;
-    this.group.add(water);
+    // 2. 3 Serene Reflection Lake surfaces (Sakura Mirror Lake, Jade Lotus Lake, Wisteria Lake)
+    BIOME_LAKES.forEach((lk) => {
+      const lakeGeo = new THREE.CircleGeometry(lk.radius + 7.5, 44);
+      lakeGeo.rotateX(-Math.PI / 2);
+      const lakeMesh = new THREE.Mesh(lakeGeo, this.waterMaterial);
+      lakeMesh.position.set(lk.x, lk.waterLevel, lk.z);
+      lakeMesh.renderOrder = 1;
+      this.group.add(lakeMesh);
+    });
   }
 
   _buildArchedBridges() {
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.8 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xc22a2e, roughness: 0.55 });
     const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.4, metalness: 0.55 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4e525c, roughness: 0.9 });
 
     BRIDGES.forEach((b) => {
       const grp = new THREE.Group();
-      const planks = 22;
+      const planks = 26;
       const len = b.halfLength * 2;
       const stepZ = len / planks;
 
@@ -644,10 +945,10 @@ export class OpenWorld {
         const pitch = Math.atan2(nextY - y, stepZ);
 
         const plank = new THREE.Mesh(
-          new THREE.BoxGeometry(b.halfWidth * 2, 0.22, stepZ + 0.14),
+          new THREE.BoxGeometry(b.halfWidth * 2, 0.24, stepZ + 0.16),
           woodMat
         );
-        plank.position.set(b.x, y - 0.05, z);
+        plank.position.set(b.x, y - 0.06, z);
         plank.rotation.x = -pitch;
         plank.castShadow = true;
         plank.receiveShadow = true;
@@ -667,6 +968,16 @@ export class OpenWorld {
         }
       }
 
+      // Grounded stone bridge abutment piers sunk solidly into banks so ends never float!
+      [-b.halfLength, b.halfLength].forEach((endZ) => {
+        const az = b.zCenter + endZ;
+        const gy = getGroundOnlyHeight(b.x, az);
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(b.halfWidth * 2 + 0.8, 3.6, 2.2), stoneMat);
+        pier.position.set(b.x, gy - 1.1, az);
+        pier.receiveShadow = true;
+        grp.add(pier);
+      });
+
       applyInkOutline(grp, { thickness: 0.024 });
       this.group.add(grp);
     });
@@ -680,25 +991,25 @@ export class OpenWorld {
     const g = new THREE.Group();
     g.position.set(sx, sy, sz);
 
-    // Cream-stone paved sanctuary plaza
     const plazaMat = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.85 });
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.26, 36), plazaMat);
-    plaza.position.y = 0.12;
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.48, 36), plazaMat);
+    plaza.position.y = 0.0;
     plaza.receiveShadow = true;
     g.add(plaza);
 
-    // Iconic Crimson Torii Gate facing north toward Ink-Span Bridge
     const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc9262e, roughness: 0.5 });
     const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.72 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xefb948, roughness: 0.35, metalness: 0.6 });
 
+    // Iconic Crimson Torii Gate with solid pillar colliders!
     const torii = new THREE.Group();
     torii.position.set(0, 0, -9.2);
     [-3.1, 3.1].forEach((px) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 6.2, 12), crimsonMat);
-      col.position.set(px, 3.1, 0);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 6.4, 12), crimsonMat);
+      col.position.set(px, 3.05, 0);
       col.castShadow = true;
       torii.add(col);
+      this._registerCylinderCollider(sx + px, sz - 9.2, 0.42, 6.4, { baseY: sy, tag: 'torii' });
     });
     const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.38, 0.56), crimsonMat);
     lintel1.position.y = 5.6;
@@ -711,14 +1022,18 @@ export class OpenWorld {
     torii.add(lintel1, capBeam, subBeam);
     g.add(torii);
 
-    // Tiered Crimson & Obsidian Wayfarer Pagoda Shrine behind the player
+    // Tiered Crimson & Obsidian Wayfarer Pagoda Shrine with solid box collider!
     const pagoda = new THREE.Group();
     pagoda.position.set(0, 0, 7.6);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.1, 4.4), new THREE.MeshStandardMaterial({ color: 0x62666e, roughness: 0.9 }));
-    base.position.y = 0.55;
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(5.2, 1.3, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x62666e, roughness: 0.9 })
+    );
+    base.position.y = 0.45;
     base.castShadow = true;
     base.receiveShadow = true;
     pagoda.add(base);
+    this._registerBoxCollider(sx, sz + 7.6, 2.75, 2.35, 8.8, { baseY: sy, tag: 'pagoda' });
 
     const hall = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.8, 3.4), crimsonMat);
     hall.position.y = 2.5;
@@ -726,10 +1041,7 @@ export class OpenWorld {
     pagoda.add(hall);
 
     [0, 1, 2].forEach((tier) => {
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(4.2 - tier * 0.95, 1.25, 4),
-        darkRoofMat
-      );
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2 - tier * 0.95, 1.25, 4), darkRoofMat);
       roof.rotation.y = Math.PI / 4;
       roof.position.y = 4.35 + tier * 1.55;
       roof.castShadow = true;
@@ -740,7 +1052,7 @@ export class OpenWorld {
     pagoda.add(spire);
     g.add(pagoda);
 
-    // Flickering Amber Stone Lanterns casting warm light pools
+    // Flickering Amber Stone Lanterns with solid colliders
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5c6066, roughness: 0.9 });
     const lanternCoords = [
       [-5.2, -4.5],
@@ -751,8 +1063,8 @@ export class OpenWorld {
     lanternCoords.forEach(([lx, lz], idx) => {
       const l = new THREE.Group();
       l.position.set(lx, 0, lz);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.75, 6), stoneMat);
-      shaft.position.y = 0.88;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.9, 6), stoneMat);
+      shaft.position.y = 0.85;
       shaft.castShadow = true;
       const coreMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), coreMat);
@@ -763,6 +1075,7 @@ export class OpenWorld {
       l.add(shaft, core, roof);
       g.add(l);
       this.lanternCores.push({ material: coreMat, phase: idx * 1.4 });
+      this._registerCylinderCollider(sx + lx, sz + lz, 0.45, 2.7, { baseY: sy, tag: 'lantern' });
 
       if (idx < 2) {
         const pt = new THREE.PointLight(0xffaa44, 5.2, 18, 1.6);
@@ -772,20 +1085,24 @@ export class OpenWorld {
       }
     });
 
-    // Emerald mossy boulders around the sanctuary rim
+    // Emerald mossy boulders around sanctuary rim — ground-snapped & solid colliders!
     const mossRockMat = new THREE.MeshStandardMaterial({ color: 0x4b7054, roughness: 0.92 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.35;
-      const r = 12.2 + (i % 2) * 1.8;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (i % 3) * 0.35, 0), mossRockMat);
-      rock.scale.set(1.3, 0.65, 1.1);
-      rock.position.set(Math.cos(a) * r, 0.35, Math.sin(a) * r);
+      const r = 12.6 + (i % 2) * 1.8;
+      const rx = sx + Math.cos(a) * r;
+      const rz = sz + Math.sin(a) * r;
+      const ry = getGroundOnlyHeight(rx, rz);
+      const rad = 0.95 + (i % 3) * 0.35;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), mossRockMat);
+      rock.scale.set(1.3, 0.72, 1.1);
+      rock.position.set(rx - sx, ry - sy + 0.22, rz - sz);
       rock.castShadow = true;
       rock.receiveShadow = true;
       g.add(rock);
+      this._registerCylinderCollider(rx, rz, rad * 1.05, rad * 1.1, { baseY: ry, tag: 'boulder' });
     }
 
-    // Wind-animated crimson silk banners flanking north gate
     [-4.6, 4.6].forEach((bx, idx) => {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.8, 6), darkRoofMat);
       pole.position.set(bx, 1.9, -7.8);
@@ -811,8 +1128,8 @@ export class OpenWorld {
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x262a34, roughness: 0.72, metalness: 0.15 });
     const runeMat = new THREE.MeshBasicMaterial({ color: 0x6c7484 });
 
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.6, 0.38, 8), stoneMat);
-    dais.position.y = 0.19;
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.6, 0.6, 8), stoneMat);
+    dais.position.y = 0.08;
     dais.receiveShadow = true;
     g.add(dais);
 
@@ -825,6 +1142,7 @@ export class OpenWorld {
     ped.position.y = 0.96;
     ped.castShadow = true;
     g.add(ped);
+    this._registerCylinderCollider(SEAL_ALTAR_POS.x, SEAL_ALTAR_POS.z, 0.75, 2.5, { baseY: y, tag: 'altar' });
 
     const scrollGroup = new THREE.Group();
     scrollGroup.position.set(0, 2.15, 0);
@@ -859,18 +1177,19 @@ export class OpenWorld {
     const goldMat = new THREE.MeshBasicMaterial({ color: 0xffc445 });
     const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6228 });
 
-    // Anvil + glowing forge brazier
-    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.56, 0.44), inkMat);
-    anvil.position.set(0.85, 0.28, 0.3);
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.62, 0.44), inkMat);
+    anvil.position.set(0.85, 0.25, 0.3);
     anvil.castShadow = true;
-    const forge = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.62, 8), inkMat);
-    forge.position.set(-0.95, 0.31, 0.2);
+    const forge = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.7, 8), inkMat);
+    forge.position.set(-0.95, 0.28, 0.2);
     const coal = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), emberMat);
     coal.scale.set(1, 0.45, 1);
     coal.position.set(-0.95, 0.64, 0.2);
     g.add(anvil, forge, coal);
 
-    // Blacksmith stickman silhouette
+    this._registerCylinderCollider(BLACKSMITH_POS.x, BLACKSMITH_POS.z, 0.6, 2.0, { baseY: y, tag: 'npc' });
+    this._registerCylinderCollider(BLACKSMITH_POS.x - 0.95, BLACKSMITH_POS.z + 0.2, 0.55, 1.1, { baseY: y, tag: 'forge' });
+
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.78, 8), inkMat);
     torso.position.y = 1.15;
     torso.castShadow = true;
@@ -894,10 +1213,10 @@ export class OpenWorld {
     TREASURE_CHESTS.forEach((def) => {
       const root = new THREE.Group();
       const y = getGroundOnlyHeight(def.x, def.z);
-      root.position.set(def.x, y, def.z);
+      root.position.set(def.x, y - 0.06, def.z); // Foundation-snapped cleanly onto slopes!
 
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.58, 0.72), chestMat);
-      base.position.y = 0.29;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.64, 0.72), chestMat);
+      base.position.y = 0.28;
       base.castShadow = true;
       base.receiveShadow = true;
       root.add(base);
@@ -924,6 +1243,8 @@ export class OpenWorld {
       const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.42, 7.5, 10, 1, true), beaconMat);
       beacon.position.y = 4.0;
       root.add(beacon);
+
+      this._registerBoxCollider(def.x, def.z, 0.6, 0.42, 0.95, { baseY: y, tag: 'chest' });
 
       applyInkOutline(root, { thickness: 0.022 });
       this.group.add(root);
@@ -968,7 +1289,7 @@ export class OpenWorld {
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x454952, roughness: 0.88 });
     const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e28 });
 
-    // 1. Boss Arena Engraved Calligraphy Rings for all 4 Regional Bosses
+    // 1. Boss Arena Engraved Calligraphy Rings for all 4 Regional Bosses (100% flat basins)
     const rings = [
       { lm: WORLD_LANDMARKS.bossArena, color: '#d92a24' },
       { lm: WORLD_LANDMARKS.bambooGrove, color: '#2ea65a' },
@@ -978,7 +1299,7 @@ export class OpenWorld {
     rings.forEach(({ lm, color }) => {
       const tex = createBossRingTexture(color);
       const disc = new THREE.Mesh(
-        new THREE.PlaneGeometry(lm.radius * 2.1, lm.radius * 2.1),
+        new THREE.PlaneGeometry(lm.radius * 2.04, lm.radius * 2.04),
         new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
       );
       disc.rotation.x = -Math.PI / 2;
@@ -986,75 +1307,146 @@ export class OpenWorld {
       this.group.add(disc);
     });
 
-    // 2. Crimson Maple Ruins weathered stone pillars & warm glowing braziers (North, strictly outside 16.5m arena)
+    // 2. Crimson Maple Ruins weathered stone pillars & braziers (strictly outside 18m arena + solid colliders!)
     const mr = WORLD_LANDMARKS.bossArena;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.25;
-      const px = mr.x + Math.cos(a) * 20.2;
-      const pz = mr.z + Math.sin(a) * 20.2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.25;
+      const px = mr.x + Math.cos(a) * 23.0;
+      const pz = mr.z + Math.sin(a) * 23.0;
       const py = getGroundOnlyHeight(px, pz);
-      const h = i % 2 === 0 ? 5.2 : 3.4;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, h, 8), stoneMat);
-      pillar.position.set(px, py + h * 0.5 - 0.12, pz);
+      const h = i % 2 === 0 ? 5.6 : 3.8;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, h + 0.6, 8), stoneMat);
+      pillar.position.set(px, py + h * 0.5 - 0.3, pz);
       pillar.castShadow = true;
       pillar.receiveShadow = true;
       this.group.add(pillar);
+      this._registerCylinderCollider(px, pz, 0.62, h, { baseY: py, tag: 'pillar' });
 
       if (i % 2 === 0) {
-        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), emberMat);
-        bowl.position.set(px, py + h + 0.1, pz);
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), emberMat);
+        bowl.position.set(px, py + h + 0.12, pz);
         this.group.add(bowl);
       }
     }
 
-    // 3. Stone Stairways climbing cleanly up to the rim of Golden Ginkgo Summit (-56, -3 -> -77, -15)
-    for (let s = 0; s < 13; s++) {
-      const t = s / 12;
-      const sx = THREE.MathUtils.lerp(-56, -77, t);
-      const sz = THREE.MathUtils.lerp(-3, -15, t);
+    // 3. Stone Stairways climbing Golden Ginkgo Switchback (-78, -10 -> -132, -32) & Maple Terrace (0, -96 -> 0, -134)
+    for (let s = 0; s < 22; s++) {
+      const t = s / 21;
+      const sx = THREE.MathUtils.lerp(-78, -132, t);
+      const sz = THREE.MathUtils.lerp(-10, -32, t);
       const sy = getGroundOnlyHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.34, 1.3), stoneMat);
-      step.position.set(sx, sy + 0.04, sz);
-      step.rotation.y = Math.atan2(-21, -12);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 1.5), stoneMat);
+      step.position.set(sx, sy - 0.06, sz);
+      step.rotation.y = Math.atan2(-54, -22);
+      step.receiveShadow = true;
+      this.group.add(step);
+    }
+
+    for (let s = 0; s < 16; s++) {
+      const t = s / 15;
+      const sx = 0;
+      const sz = THREE.MathUtils.lerp(-98, -136, t);
+      const sy = getGroundOnlyHeight(sx, sz);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 1.6), stoneMat);
+      step.position.set(sx, sy - 0.06, sz);
       step.receiveShadow = true;
       this.group.add(step);
     }
   }
 
   /**
-   * Sculpted Multi-Branch Instanced Trees across all 5 vibrant biomes:
-   * Sakura (Pink), Crimson Maple (Scarlet/Orange), Golden Ginkgo (Yellow),
-   * Evergreen Pine (Deep Pine), Emerald Bamboo (Jade multi-segment stalks + leafy canopies),
-   * and Indigo Wisteria (Lavender hanging blossoms).
+   * M15: Adds scenic lookout stone lanterns & climbable rock crags atop the 4 stepped cliff plateaus.
    */
+  _buildClimbablePlateauAccents() {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4b4f5c, roughness: 0.9 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.72 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+
+    CLIMBABLE_PLATEAUS.forEach((p, idx) => {
+      const topY = getGroundOnlyHeight(p.x, p.z);
+      // Scenic stone beacon lantern crowning each climbable plateau so players spot climbable cliffs!
+      const l = new THREE.Group();
+      l.position.set(p.x, topY - 0.15, p.z);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 2.2, 6), stoneMat);
+      shaft.position.y = 1.1;
+      shaft.castShadow = true;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.46), coreMat);
+      core.position.y = 2.38;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.84, 0.52, 6), darkRoofMat);
+      roof.position.y = 2.86;
+      l.add(shaft, core, roof);
+      this.group.add(l);
+      this._registerCylinderCollider(p.x, p.z, 0.48, 3.0, { baseY: topY, tag: 'lantern' });
+
+      // Decorative stepped rock crag ribs hugging the outer cliff wall (climbable!)
+      for (let r = 0; r < 6; r++) {
+        const ang = (r / 6) * Math.PI * 2 + idx * 0.5;
+        const rx = p.x + Math.cos(ang) * (p.radius + 1.2);
+        const rz = p.z + Math.sin(ang) * (p.radius + 1.2);
+        const ry = getGroundOnlyHeight(rx, rz);
+        const crag = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 0), stoneMat);
+        crag.scale.set(1.25, 1.5, 1.1);
+        crag.position.set(rx, ry - 0.4, rz);
+        crag.rotation.set(0.2, ang, 0.15);
+        crag.castShadow = true;
+        crag.receiveShadow = true;
+        this.group.add(crag);
+        this._registerCylinderCollider(rx, rz, 1.65, 2.8, {
+          baseY: ry - 1.2,
+          climbable: true,
+          tag: 'cliffRock',
+        });
+      }
+    });
+  }
+
   _buildFiveBiomeForests() {
     const trunkData = [];
     const branchData = [];
-    const canopyClusters = []; // { x, y, z, sx, sy, sz, colorHex }
-    const pineTiers = [];      // { x, y, z, r, h, colorHex }
+    const canopyClusters = [];
+    const pineTiers = [];
 
     const isClearForTree = (x, z) => {
-      if (Math.hypot(x, z - 32) < 16.0) return false;       // Shrine
-      if (Math.hypot(x, z + 34) < 17.5) return false;       // Seal Altar (Sovereign Arena)
-      if (Math.hypot(x, z + 96) < 23.0) return false;       // Maple Ruins (Kurogane Arena)
-      if (Math.hypot(x - 92, z - 22) < 23.0) return false;  // Bamboo Arena (Lady Vermilion)
-      if (Math.hypot(x + 96, z + 24) < 22.0) return false;  // Summit Arena (Master Zenkō)
-      if (Math.hypot(x + 78, z - 56) < 29.5) return false;  // Gorge Arena (Kageyama — wide 28m+ perimeter)
-      if (Math.abs(x) < 5.0 && z > -100 && z < 44) return false; // Main road
-      if (Math.abs(z - 26) < 4.5 && x > 0 && x < 94) return false;
-      if (Math.abs(z - 42) < 4.8 && x > -80 && x < 0) return false;
-      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH + 3.2) return false;
+      if (Math.hypot(x, z - 32) < 16.5) return false;        // Shrine
+      if (Math.hypot(x, z + 42) < 18.0) return false;        // Seal Altar
+      if (Math.hypot(x, z + 162) < 26.5) return false;       // Kurogane Arena
+      if (Math.hypot(x - 152, z - 28) < 25.5) return false;  // Lady Vermilion Arena
+      if (Math.hypot(x + 156, z + 42) < 25.0) return false;  // Master Zenkō Arena
+      if (Math.hypot(x + 124, z - 92) < 30.5) return false;  // Kageyama Arena
+      // Keep roads clear
+      if (Math.abs(x) < 5.5 && z > -165 && z < 48) return false;
+      if (Math.abs(z - 28) < 5.0 && x > 0 && x < 155) return false;
+      if (Math.abs(z - 52) < 5.0 && x > -126 && x < 0) return false;
+      if (Math.abs(z + 40) < 5.0 && x > -158 && x < 0) return false;
+      // Keep river & all 3 reflection lakes clear
+      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH + 6.5) return false;
+      for (let i = 0; i < BIOME_LAKES.length; i++) {
+        const lk = BIOME_LAKES[i];
+        if (Math.hypot(x - lk.x, z - lk.z) < lk.radius + 7.5) return false;
+      }
+      // Keep climbable plateau cliff edges clean so players can climb freely!
+      for (let i = 0; i < CLIMBABLE_PLATEAUS.length; i++) {
+        const p = CLIMBABLE_PLATEAUS[i];
+        const dp = Math.hypot(x - p.x, z - p.z);
+        if (dp < p.radius + p.rimWidth + 2.5) return false;
+      }
+      // Keep treasure chests clear
+      for (let i = 0; i < TREASURE_CHESTS.length; i++) {
+        const ch = TREASURE_CHESTS[i];
+        if (Math.hypot(x - ch.x, z - ch.z) < 4.5) return false;
+      }
       return true;
     };
 
     const addBroadleafTree = (x, z, palette, scale = 1.0) => {
       const y = getGroundOnlyHeight(x, z);
-      const h = (4.2 + Math.random() * 2.2) * scale;
-      const leanX = (Math.random() - 0.5) * 0.16;
-      const leanZ = (Math.random() - 0.5) * 0.16;
-      trunkData.push({ x, y, z, h, leanX, leanZ, r: 0.28 * scale });
+      const h = (4.4 + Math.random() * 2.4) * scale;
+      const leanX = (Math.random() - 0.5) * 0.14;
+      const leanZ = (Math.random() - 0.5) * 0.14;
+      const trunkR = 0.3 * scale;
+      trunkData.push({ x, y, z, h, leanX, leanZ, r: trunkR });
+      this._registerCylinderCollider(x, z, trunkR + 0.16, h * 0.85, { baseY: y, tag: 'tree' });
 
-      // 3 sculpted upper limbs branching outward
       for (let b = 0; b < 3; b++) {
         const ba = (b / 3) * Math.PI * 2 + Math.random() * 0.7;
         const bx = x + Math.cos(ba) * 0.9 * scale;
@@ -1062,9 +1454,7 @@ export class OpenWorld {
         const by = y + h * 0.76;
         branchData.push({ x: bx, y: by, z: bz, len: 2.1 * scale, yaw: ba, tilt: 0.65 });
 
-        // Layered organic leaf puffs crowning each branch
-        const puffCount = 2;
-        for (let p = 0; p < puffCount; p++) {
+        for (let p = 0; p < 2; p++) {
           const rad = (1.6 + Math.random() * 1.15) * scale;
           canopyClusters.push({
             x: bx + Math.cos(ba + p * 0.5) * (0.95 * scale),
@@ -1077,7 +1467,6 @@ export class OpenWorld {
           });
         }
       }
-      // Central crown canopy puff
       const topR = (2.15 + Math.random() * 0.75) * scale;
       canopyClusters.push({
         x,
@@ -1092,8 +1481,10 @@ export class OpenWorld {
 
     const addPineTree = (x, z, scale = 1.0) => {
       const y = getGroundOnlyHeight(x, z);
-      const h = (5.4 + Math.random() * 2.5) * scale;
-      trunkData.push({ x, y, z, h: h * 0.72, leanX: 0, leanZ: 0, r: 0.24 * scale });
+      const h = (5.6 + Math.random() * 2.8) * scale;
+      const trunkR = 0.26 * scale;
+      trunkData.push({ x, y, z, h: h * 0.72, leanX: 0, leanZ: 0, r: trunkR });
+      this._registerCylinderCollider(x, z, trunkR + 0.16, h * 0.72, { baseY: y, tag: 'tree' });
       const pinePalette = [0x1c4a32, 0x225c3c, 0x163b28];
       for (let t = 0; t < 3; t++) {
         pineTiers.push({
@@ -1107,51 +1498,51 @@ export class OpenWorld {
       }
     };
 
-    // 1. Sakura Sanctuary Trees (Center — vibrant pink cherry blossoms)
+    // 1. Sakura Sanctuary Trees (Center)
     const sakuraColors = [0xff9ec4, 0xffb8d4, 0xff7eb3, 0xffe0ec];
-    for (let i = 0; i < 28; i++) {
-      const ang = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
-      const rad = 16.5 + Math.random() * 38;
+    for (let i = 0; i < 40; i++) {
+      const ang = (i / 40) * Math.PI * 2 + Math.random() * 0.3;
+      const rad = 18 + Math.random() * 68;
       const x = Math.cos(ang) * rad;
       const z = 32 + Math.sin(ang) * rad;
       if (isClearForTree(x, z)) addBroadleafTree(x, z, sakuraColors, 0.95 + Math.random() * 0.45);
     }
 
-    // 2. Crimson Maple Ruins Forest (North — fiery scarlet, vermilion & burnt-orange maples)
+    // 2. Crimson Maple Ruins Forest (North across 640x640)
     const mapleColors = [0xd92a24, 0xe84824, 0xf26b26, 0xb81c20, 0xff9436];
-    for (let i = 0; i < 42; i++) {
-      const x = (Math.random() - 0.5) * 145;
-      const z = -42 - Math.random() * 115;
-      if (isClearForTree(x, z)) addBroadleafTree(x, z, mapleColors, 1.0 + Math.random() * 0.5);
+    for (let i = 0; i < 66; i++) {
+      const x = (Math.random() - 0.5) * 240;
+      const z = -58 - Math.random() * 195;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, mapleColors, 1.0 + Math.random() * 0.55);
     }
 
-    // 3. Golden Ginkgo & Evergreen Pine Summit (South-West & West Cliffs)
+    // 3. Golden Ginkgo & Evergreen Pine Summit (West & North-West)
     const ginkgoColors = [0xf5be28, 0xffd645, 0xe59c1c, 0xffe678];
-    for (let i = 0; i < 46; i++) {
-      const x = -42 - Math.random() * 118;
-      const z = -88 + Math.random() * 100;
+    for (let i = 0; i < 72; i++) {
+      const x = -54 - Math.random() * 205;
+      const z = -155 + Math.random() * 175;
       if (!isClearForTree(x, z)) continue;
-      if (i % 2 === 0) addBroadleafTree(x, z, ginkgoColors, 0.95 + Math.random() * 0.45);
-      else addPineTree(x, z, 1.0 + Math.random() * 0.5);
+      if (i % 2 === 0) addBroadleafTree(x, z, ginkgoColors, 0.95 + Math.random() * 0.5);
+      else addPineTree(x, z, 1.0 + Math.random() * 0.55);
     }
 
-    // 4. Indigo Wisteria Gorge Trees (West/South-West — deep twilight purple/lavender blossoms)
+    // 4. Indigo Wisteria Gorge Trees (South-West)
     const wisteriaColors = [0x9262f5, 0xb28aff, 0x7344d8, 0xd4baff];
-    for (let i = 0; i < 34; i++) {
-      const x = -34 - Math.random() * 116;
-      const z = 22 + Math.random() * 108;
-      if (isClearForTree(x, z)) addBroadleafTree(x, z, wisteriaColors, 0.95 + Math.random() * 0.45);
+    for (let i = 0; i < 56; i++) {
+      const x = -48 - Math.random() * 205;
+      const z = 26 + Math.random() * 205;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, wisteriaColors, 0.95 + Math.random() * 0.5);
     }
 
-    // 5. Emerald Bamboo Sea (East — towering multi-segment emerald/jade bamboo stalks + leafy canopies)
+    // 5. Emerald Bamboo Sea & Canyons (East)
     const bambooStalkMat = new THREE.MeshStandardMaterial({ color: 0x267542, roughness: 0.52 });
     const bambooLeafColors = [0x2ea652, 0x3dc462, 0x1e803e, 0x56d474];
     const bambooPositions = [];
-    for (let i = 0; i < 110; i++) {
-      const x = 36 + Math.random() * 124;
-      const z = -54 + Math.random() * 144;
+    for (let i = 0; i < 165; i++) {
+      const x = 52 + Math.random() * 205;
+      const z = -115 + Math.random() * 255;
       if (isClearForTree(x, z)) {
-        bambooPositions.push({ x, z, h: 9.0 + Math.random() * 6.5 });
+        bambooPositions.push({ x, z, h: 9.5 + Math.random() * 7.0 });
       }
     }
     const bambooGeo = new THREE.CylinderGeometry(0.11, 0.16, 1, 7);
@@ -1164,16 +1555,16 @@ export class OpenWorld {
 
     bambooPositions.forEach((bp, idx) => {
       const y = getGroundOnlyHeight(bp.x, bp.z);
-      dummy.position.set(bp.x, y - 0.1, bp.z);
-      dummy.rotation.set((Math.random() - 0.5) * 0.1, 0, (Math.random() - 0.5) * 0.1);
+      dummy.position.set(bp.x, y - 0.3, bp.z); // Foundation-snapped cleanly onto slopes!
+      dummy.rotation.set((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.08);
       dummy.scale.set(1, bp.h, 1);
       dummy.updateMatrix();
       bambooMesh.setMatrixAt(idx, dummy.matrix);
       colTmp.setHex(idx % 3 === 0 ? 0x1f6838 : idx % 3 === 1 ? 0x2f8c4c : 0x389c52);
       bambooMesh.setColorAt(idx, colTmp);
 
-      // Leafy emerald upper bamboo canopy cluster
       if (idx % 2 === 0) {
+        this._registerCylinderCollider(bp.x, bp.z, 0.24, bp.h * 0.8, { baseY: y, tag: 'bamboo' });
         canopyClusters.push({
           x: bp.x,
           y: y + bp.h * 0.88,
@@ -1189,7 +1580,7 @@ export class OpenWorld {
     if (bambooMesh.instanceColor) bambooMesh.instanceColor.needsUpdate = true;
     this.group.add(bambooMesh);
 
-    // Instanced Sculpted Bark Trunks
+    // Instanced Sculpted Bark Trunks (sunk -0.35m so nothing ever floats on slopes!)
     const barkMat = new THREE.MeshStandardMaterial({ color: 0x332824, roughness: 0.9 });
     const trunkGeo = new THREE.CylinderGeometry(0.55, 1.0, 1, 7);
     trunkGeo.translate(0, 0.5, 0);
@@ -1197,16 +1588,15 @@ export class OpenWorld {
     trunkMesh.castShadow = true;
     trunkMesh.receiveShadow = true;
     trunkData.forEach((t, i) => {
-      dummy.position.set(t.x, t.y - 0.15, t.z);
+      dummy.position.set(t.x, t.y - 0.35, t.z);
       dummy.rotation.set(t.leanX, i * 0.9, t.leanZ);
-      dummy.scale.set(t.r, t.h, t.r);
+      dummy.scale.set(t.r, t.h + 0.35, t.r);
       dummy.updateMatrix();
       trunkMesh.setMatrixAt(i, dummy.matrix);
     });
     trunkMesh.instanceMatrix.needsUpdate = true;
     this.group.add(trunkMesh);
 
-    // Instanced Sculpted Branches
     const branchMesh = new THREE.InstancedMesh(trunkGeo, barkMat, branchData.length);
     branchMesh.castShadow = true;
     branchData.forEach((b, i) => {
@@ -1219,7 +1609,6 @@ export class OpenWorld {
     branchMesh.instanceMatrix.needsUpdate = true;
     this.group.add(branchMesh);
 
-    // Instanced Vibrant Layered Foliage Canopies
     const leafGeo = new THREE.DodecahedronGeometry(1.0, 1);
     const leafMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1243,7 +1632,6 @@ export class OpenWorld {
     if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
     this.group.add(canopyMesh);
 
-    // Instanced Evergreen Pine Tiers
     const pineGeo = new THREE.ConeGeometry(1, 1, 7);
     const pineMesh = new THREE.InstancedMesh(pineGeo, leafMat, pineTiers.length);
     pineMesh.castShadow = true;
@@ -1263,7 +1651,6 @@ export class OpenWorld {
   }
 
   _buildEmeraldSunbeams() {
-    // Translucent golden sunbeam shafts filtering through the Emerald Bamboo Sea
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xfff0b2,
       transparent: true,
@@ -1273,11 +1660,11 @@ export class OpenWorld {
       blending: THREE.AdditiveBlending,
     });
     const spots = [
-      { x: 64, z: 18 },
-      { x: 82, z: 32 },
-      { x: 102, z: 8 },
-      { x: 78, z: -8 },
-      { x: 96, z: 38 },
+      { x: 96, z: 24 },
+      { x: 138, z: 42 },
+      { x: 162, z: 10 },
+      { x: 122, z: -20 },
+      { x: 158, z: 52 },
     ];
     spots.forEach((s, idx) => {
       const y = getGroundOnlyHeight(s.x, s.z);
@@ -1291,7 +1678,6 @@ export class OpenWorld {
   }
 
   _buildWisteriaArchesAndWisps() {
-    // Hanging lavender-purple wisteria garlands + perimeter gorge rocks & lanterns strictly outside 28m
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x343248, roughness: 0.9 });
     const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x2a283c, roughness: 0.88 });
     const deadwoodMat = new THREE.MeshStandardMaterial({ color: 0x25202e, roughness: 0.92 });
@@ -1300,10 +1686,10 @@ export class OpenWorld {
     const gx = WORLD_LANDMARKS.shadowGorge.x;
     const gz = WORLD_LANDMARKS.shadowGorge.z;
 
-    // Grand Wisteria Rock Arch framing the NE entry corridor strictly outside the 28m perimeter
-    const archX = gx + 28.5;
-    const archZ = gz - 11.0; // distance = 30.55m from (-78, 56)
-    const archYaw = Math.atan2(archX - gx, archZ - gz); // Local X tangent -> both pillars at 31.9m!
+    // Grand Wisteria Rock Arch framing the NE entry corridor strictly outside 28m perimeter
+    const archX = gx + 29.0;
+    const archZ = gz - 12.0;
+    const archYaw = Math.atan2(archX - gx, archZ - gz);
     const legOffX = Math.cos(archYaw) * 9.2;
     const legOffZ = -Math.sin(archYaw) * 9.2;
     const archBaseY = Math.min(
@@ -1321,16 +1707,17 @@ export class OpenWorld {
     arch.receiveShadow = true;
     archGroup.add(arch);
 
-    // Anchored vertical rock buttress footings so neither leg floats over undulating approach slopes
     [-9.2, 9.2].forEach((lx) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.0, 5.2, 7), rockMat);
-      leg.position.set(lx, -0.6, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.0, 5.4, 7), rockMat);
+      leg.position.set(lx, -0.7, 0);
       leg.castShadow = true;
       leg.receiveShadow = true;
       archGroup.add(leg);
     });
+    // Register solid colliders on both arch footings!
+    this._registerCylinderCollider(archX + legOffX, archZ + legOffZ, 1.75, 5.5, { baseY: archBaseY, climbable: true, tag: 'arch' });
+    this._registerCylinderCollider(archX - legOffX, archZ - legOffZ, 1.75, 5.5, { baseY: archBaseY, climbable: true, tag: 'arch' });
 
-    // Draped lavender wisteria blossom chains hanging cleanly beneath the arch span
     for (let i = 0; i < 12; i++) {
       const t = (i + 1) / 13;
       const a = t * Math.PI;
@@ -1343,41 +1730,43 @@ export class OpenWorld {
     }
     this.group.add(archGroup);
 
-    // Perimeter Gorge Boulders, Deadwood Trees & Violet Stone Lanterns strictly outside 29m..36m
+    // Perimeter Gorge Boulders & Deadwood strictly outside 30m..36m with solid colliders
     for (let i = 0; i < 14; i++) {
       const ang = (i / 14) * Math.PI * 2;
-      // Keep the NE entry corridor (-0.75..0.05 rad) wide open for clean arrival
-      let dAng = ang - (-0.35);
+      let dAng = ang - (-0.42);
       while (dAng > Math.PI) dAng -= Math.PI * 2;
       while (dAng < -Math.PI) dAng += Math.PI * 2;
-      if (Math.abs(dAng) < 0.42) continue;
+      if (Math.abs(dAng) < 0.44) continue;
 
-      const rad = 30.2 + (i % 3) * 2.4;
+      const rad = 30.8 + (i % 3) * 2.4;
       const rx = gx + Math.cos(ang) * rad;
       const rz = gz + Math.sin(ang) * rad;
       const ry = getGroundOnlyHeight(rx, rz);
+      const bRad = 1.7 + (i % 3) * 0.55;
 
-      const boulder = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.7 + (i % 3) * 0.55, 0),
-        rockMat
-      );
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(bRad, 0), rockMat);
       boulder.scale.set(1.25, 0.85 + (i % 2) * 0.35, 1.15);
-      boulder.position.set(rx, ry + 0.55, rz);
+      boulder.position.set(rx, ry + 0.35, rz);
       boulder.rotation.set(i * 0.3, i * 0.9, 0);
       boulder.castShadow = true;
       boulder.receiveShadow = true;
       this.group.add(boulder);
+      this._registerCylinderCollider(rx, rz, bRad * 1.05, bRad * 1.4, {
+        baseY: ry,
+        climbable: true,
+        tag: 'boulder',
+      });
 
       if (i % 3 === 0) {
-        // Twisted wisteria deadwood pillar with hanging blossoms snapped cleanly to terrain
-        const tx = gx + Math.cos(ang + 0.14) * (rad + 2.2);
-        const tz = gz + Math.sin(ang + 0.14) * (rad + 2.2);
+        const tx = gx + Math.cos(ang + 0.14) * (rad + 2.4);
+        const tz = gz + Math.sin(ang + 0.14) * (rad + 2.4);
         const ty = getGroundOnlyHeight(tx, tz);
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 5.4, 6), deadwoodMat);
-        trunk.position.set(tx, ty + 2.5, tz);
-        trunk.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.16;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 5.8, 6), deadwoodMat);
+        trunk.position.set(tx, ty + 2.3, tz);
+        trunk.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.14;
         trunk.castShadow = true;
         this.group.add(trunk);
+        this._registerCylinderCollider(tx, tz, 0.48, 5.2, { baseY: ty, tag: 'tree' });
 
         const drape = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 6), wisteriaMat);
         drape.rotation.x = Math.PI;
@@ -1386,15 +1775,15 @@ export class OpenWorld {
       }
     }
 
-    // 6 Gorge Stone Lanterns encircling Kageyama's basin at r = 28.8m, base snapped to terrain
+    // 6 Gorge Stone Lanterns encircling Kageyama's basin at r = 29.2m
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2 + 0.25;
-      const lx = gx + Math.cos(ang) * 28.8;
-      const lz = gz + Math.sin(ang) * 28.8;
+      const lx = gx + Math.cos(ang) * 29.2;
+      const lz = gz + Math.sin(ang) * 29.2;
       const ly = getGroundOnlyHeight(lx, lz);
       const l = new THREE.Group();
-      l.position.set(lx, ly, lz);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.9, 6), darkStoneMat);
+      l.position.set(lx, ly - 0.12, lz);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.0, 6), darkStoneMat);
       shaft.position.y = 0.9;
       shaft.castShadow = true;
       const core = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), lanternCoreMat);
@@ -1403,10 +1792,11 @@ export class OpenWorld {
       roof.position.y = 2.5;
       l.add(shaft, core, roof);
       this.group.add(l);
+      this._registerCylinderCollider(lx, lz, 0.44, 2.8, { baseY: ly, tag: 'lantern' });
     }
 
-    // Glowing cyan/gold shrine wisps & fireflies across Sakura Sanctuary & Wisteria Gorge
-    const wispCount = 64;
+    // Glowing cyan/gold shrine wisps & fireflies
+    const wispCount = 72;
     const pos = new Float32Array(wispCount * 3);
     const cols = new Float32Array(wispCount * 3);
     this._fireflySeeds = [];
@@ -1414,11 +1804,11 @@ export class OpenWorld {
     const cCyan = new THREE.Color(0x78f0ff);
 
     for (let i = 0; i < wispCount; i++) {
-      const inGorge = i >= 34;
+      const inGorge = i >= 38;
       const cx = inGorge ? gx : WORLD_LANDMARKS.shrine.x;
       const cz = inGorge ? gz : WORLD_LANDMARKS.shrine.z;
       const ang = Math.random() * Math.PI * 2;
-      const rad = 2.5 + Math.random() * 18;
+      const rad = 2.5 + Math.random() * 20;
       const bx = cx + Math.cos(ang) * rad;
       const bz = cz + Math.sin(ang) * rad;
       const by = getGroundOnlyHeight(bx, bz) + 1.0 + Math.random() * 3.0;
@@ -1448,7 +1838,7 @@ export class OpenWorld {
   }
 
   _buildWindFoliage() {
-    const count = 1350;
+    const count = 1750;
     const bladeGeo = new THREE.ConeGeometry(0.075, 1.1, 4);
     bladeGeo.translate(0, 0.55, 0);
 
@@ -1486,33 +1876,34 @@ export class OpenWorld {
 
     while (placed < count && tries < count * 5) {
       tries += 1;
-      const isReed = placed < 620;
-      const x = (Math.random() - 0.5) * 320;
+      const isReed = placed < 750;
+      const x = (Math.random() - 0.5) * 520;
       let z;
       if (isReed) {
         const side = Math.random() < 0.5 ? -1 : 1;
-        z = getRiverCenterZ(x) + side * (RIVER_HALF_WIDTH + 0.6 + Math.random() * 6.0);
+        z = getRiverCenterZ(x) + side * (RIVER_HALF_WIDTH + 1.2 + Math.random() * 6.5);
       } else {
-        z = (Math.random() - 0.5) * 300;
+        z = (Math.random() - 0.5) * 500;
       }
 
-      if (Math.hypot(x, z - 32) < 13.0) continue;
-      if (Math.hypot(x, z + 34) < 12.0) continue;
-      if (Math.hypot(x, z + 96) < 20.5) continue;
-      if (Math.hypot(x - 92, z - 22) < 20.5) continue;
-      if (Math.hypot(x + 96, z + 24) < 19.5) continue;
-      if (Math.hypot(x + 78, z - 56) < 26.0) continue;
-      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH - 0.2) continue;
+      if (Math.hypot(x, z - 32) < 13.5) continue;
+      if (Math.hypot(x, z + 42) < 13.0) continue;
+      if (Math.hypot(x, z + 162) < 23.0) continue;
+      if (Math.hypot(x - 152, z - 28) < 22.0) continue;
+      if (Math.hypot(x + 156, z + 42) < 21.5) continue;
+      if (Math.hypot(x + 124, z - 92) < 27.0) continue;
+      if (Math.abs(z - getRiverCenterZ(x)) < RIVER_HALF_WIDTH + 0.4) continue;
 
       const y = getGroundOnlyHeight(x, z);
-      dummy.position.set(x, y - 0.05, z);
+      if (y < WATER_LEVEL + 0.15) continue; // Keep dry reeds/grass strictly above water!
+
+      dummy.position.set(x, y - 0.08, z);
       dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
       const hScale = isReed ? 0.95 + Math.random() * 1.2 : 0.5 + Math.random() * 0.8;
       dummy.scale.set(0.85 + Math.random() * 0.5, hScale, 0.85 + Math.random() * 0.5);
       dummy.updateMatrix();
       mesh.setMatrixAt(placed, dummy.matrix);
 
-      // Biome-colored lush grass & reeds!
       const biome = getBiomeAt(x, z);
       const hex =
         biome === 'maple'
@@ -1566,8 +1957,9 @@ export class OpenWorld {
     });
 
     const falls = [
-      { x: -108, z: -42, w: 6.5, h: 18, rotY: 0.45 },
-      { x: -124, z: -8, w: 8.5, h: 22, rotY: 1.15 },
+      { x: -178, z: -64, w: 7.5, h: 22, rotY: 0.45 },
+      { x: -196, z: -18, w: 9.0, h: 24, rotY: 1.15 },
+      { x: 184, z: -84, w: 7.0, h: 18, rotY: -0.65 },
     ];
     falls.forEach((f) => {
       const y = getGroundOnlyHeight(f.x, f.z);
@@ -1576,7 +1968,6 @@ export class OpenWorld {
       sheet.rotation.y = f.rotY;
       this.group.add(sheet);
 
-      // Turquoise-jade plunge pool at waterfall base
       const pool = new THREE.Mesh(
         new THREE.CircleGeometry(f.w * 0.92, 24),
         new THREE.MeshBasicMaterial({
@@ -1587,30 +1978,28 @@ export class OpenWorld {
         })
       );
       pool.rotation.x = -Math.PI / 2;
-      pool.position.set(f.x, Math.max(-1.6, y + 0.16), f.z);
+      pool.position.set(f.x, Math.max(WATER_LEVEL + 0.08, y + 0.16), f.z);
       this.group.add(pool);
     });
   }
 
   _buildPerimeterMountainsAndClouds() {
-    // Distant painted mountain silhouettes encircling the 420x420 horizon
     const peakMat = new THREE.MeshStandardMaterial({
       color: 0x62738a,
       roughness: 0.95,
       flatShading: true,
     });
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const r = 205 + (i % 3) * 18;
-      const h = 42 + (i % 4) * 18;
-      const w = 36 + (i % 3) * 14;
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2;
+      const r = 320 + (i % 3) * 24;
+      const h = 58 + (i % 4) * 22;
+      const w = 48 + (i % 3) * 18;
       const cone = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5), peakMat);
       cone.position.set(Math.cos(a) * r, h * 0.38 - 4, Math.sin(a) * r);
       cone.rotation.y = i * 0.7;
       this.group.add(cone);
     }
 
-    // Stylized drifting painted clouds across the high sky
     this.clouds = [];
     const cloudMat = new THREE.MeshBasicMaterial({
       color: 0xfff8ee,
@@ -1618,23 +2007,20 @@ export class OpenWorld {
       opacity: 0.58,
       depthWrite: false,
     });
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 20; i++) {
       const cGroup = new THREE.Group();
       for (let p = 0; p < 3; p++) {
-        const puff = new THREE.Mesh(
-          new THREE.SphereGeometry(7 + p * 2.5, 10, 8),
-          cloudMat
-        );
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(8 + p * 2.5, 10, 8), cloudMat);
         puff.scale.set(2.4, 0.55, 1.3);
-        puff.position.set((p - 1) * 9.5, (p === 1 ? 1.8 : 0), (p - 1) * 2.5);
+        puff.position.set((p - 1) * 10.5, p === 1 ? 1.8 : 0, (p - 1) * 2.5);
         cGroup.add(puff);
       }
-      const bx = (Math.random() - 0.5) * 340;
-      const by = 68 + Math.random() * 28;
-      const bz = (Math.random() - 0.5) * 340;
+      const bx = (Math.random() - 0.5) * 560;
+      const by = 78 + Math.random() * 34;
+      const bz = (Math.random() - 0.5) * 560;
       cGroup.position.set(bx, by, bz);
       this.group.add(cGroup);
-      this.clouds.push({ group: cGroup, speed: 1.6 + Math.random() * 1.8 });
+      this.clouds.push({ group: cGroup, speed: 1.8 + Math.random() * 2.0 });
     }
   }
 
@@ -1734,11 +2120,9 @@ export class OpenWorld {
     const tHemiSky = blendPalette('hemiSky', new THREE.Color());
     const tHemiGnd = blendPalette('hemiGround', new THREE.Color());
 
-    // Blend dominant petal/leaf color for the current biome
     const dominant = getBiomeAt(fx, fz);
     const tPetal = new THREE.Color(BIOME_PALETTES[dominant].petalHex);
 
-    // Boss Phase 2 & Phase 3 dramatic sky shifts
     if (this.phase2Blend > 0.001) {
       tFog.lerp(this._fogP2, this.phase2Blend * 0.72);
       tSkyTop.lerp(this._skyTopP2, this.phase2Blend * 0.72);
@@ -1763,7 +2147,7 @@ export class OpenWorld {
 
     this.scene.background.copy(this._curFog);
     this.scene.fog.color.copy(this._curFog);
-    this.scene.fog.density = THREE.MathUtils.lerp(0.0046, 0.0095, Math.max(this.phase2Blend, this.phase3Blend));
+    this.scene.fog.density = THREE.MathUtils.lerp(0.0038, 0.0088, Math.max(this.phase2Blend, this.phase3Blend));
 
     this.keyLight.color.copy(this._curSun);
     this.hemiLight.color.copy(this._curHemiSky);
@@ -1802,8 +2186,7 @@ export class OpenWorld {
     }
     if (this.rainPoints) {
       this.rainPoints.position.set(fx, 0, fz);
-      // Rain intensifies in Maple Ruins / Wisteria Gorge / Boss Phase 2+
-      const inRainyZone = fz < -30 || fx < -40 || this.phase2Blend > 0.1;
+      const inRainyZone = fz < -50 || fx < -70 || this.phase2Blend > 0.1;
       this.rainPoints.visible = inRainyZone;
     }
     if (this.rainMaterial) {
@@ -1820,7 +2203,7 @@ export class OpenWorld {
       this.waterfallUniforms.uTime.value = elapsedTime;
     }
 
-    // Dynamically center directional sunlight shadow frustum around player everywhere on the 420x420 map
+    // Dynamically center directional sunlight shadow frustum around player across the 640x640 world
     this.keyLight.position.set(fx - 28, 52, fz - 32);
     this.keyLight.target.position.set(fx, 0, fz);
 
@@ -1853,7 +2236,7 @@ export class OpenWorld {
       for (let i = 0; i < this.clouds.length; i++) {
         const c = this.clouds[i];
         c.group.position.x += c.speed * dt;
-        if (c.group.position.x > 210) c.group.position.x = -210;
+        if (c.group.position.x > 320) c.group.position.x = -320;
       }
     }
 

@@ -20,6 +20,20 @@ export const UPGRADE_COSTS = [
 ];
 
 export const WEAPON_CATALOG = {
+  barehanded: {
+    id: 'barehanded',
+    name: 'BAREHANDED MARTIAL ARTS',
+    shortName: 'BAREHANDED',
+    isBarehanded: true,
+    starter: true,
+    comboSteps: 4,
+    baseAtk: 16,
+    basePosture: 26,
+    dualTrail: true,
+    trailColor: 0xf2c95c,
+    desc: 'Empty-handed Murim Qinggong: +22% run/sprint speed, higher leaps, lightning punches/kicks & Eight-Trigram Qi Palm Blast.',
+    source: 'Innate Murim Style [0]',
+  },
   twinBlades: {
     id: 'twinBlades',
     name: 'TWIN INK BLADES',
@@ -38,39 +52,79 @@ export const WEAPON_CATALOG = {
     name: 'HEAVY ODACHI',
     shortName: 'ODACHI',
     starter: true,
-    comboSteps: 3,
+    comboSteps: 4,
     baseAtk: 28,
     basePosture: 42,
     dualTrail: false,
     trailColor: 0xdba33b,
-    desc: 'Wide 3-hit sweeping arcs with crushing Sha-Chi posture break.',
+    desc: 'Wide 4-hit sweeping arcs with crushing Sha-Chi posture break.',
     source: 'Starter Weapon',
+  },
+  ironFan: {
+    id: 'ironFan',
+    name: 'IRON-RIBBED FOLDING FAN',
+    shortName: 'IRON FAN',
+    starter: true,
+    comboSteps: 4,
+    baseAtk: 18,
+    basePosture: 24,
+    dualTrail: false,
+    trailColor: 0x52c8e8,
+    desc: 'Metallic-silk Tessen fan snapping open on swings; graceful wind-razor arcs & boomerang fan-toss Heavy.',
+    source: 'Murim Arsenal',
+  },
+  greatsword: {
+    id: 'greatsword',
+    name: 'XUAN IRON GREATSWORD',
+    shortName: 'GREATSWORD',
+    starter: true,
+    comboSteps: 4,
+    baseAtk: 35,
+    basePosture: 56,
+    dualTrail: false,
+    trailColor: 0xe85a28,
+    hasHyperArmor: true,
+    desc: 'Colossal blackened-steel Zhanmadao carried over the shoulder; earth-shattering sweeps, high poise & ground-cracking slam.',
+    source: 'Murim Arsenal',
+  },
+  steelUmbrella: {
+    id: 'steelUmbrella',
+    name: 'BLADED STEEL UMBRELLA',
+    shortName: 'STEEL UMBRELLA',
+    starter: true,
+    comboSteps: 4,
+    baseAtk: 22,
+    basePosture: 34,
+    dualTrail: false,
+    trailColor: 0xe6354e,
+    desc: 'Jianghu steel parasol: opens into a spinning shield on Block/Deflect, closes for razor thrusts & petal whirlwind Heavy.',
+    source: 'Murim Arsenal',
   },
   lotusSpear: {
     id: 'lotusSpear',
     name: 'CRIMSON LOTUS SPEAR',
     shortName: 'LOTUS SPEAR',
     starter: false,
-    comboSteps: 3,
+    comboSteps: 4,
     baseAtk: 23,
     basePosture: 32,
     dualTrail: false,
     trailColor: 0xe6353b,
     desc: 'Long-reach piercing thrusts & wide sweeps with extended range.',
-    source: 'Chest · Autumn Bamboo Gorge',
+    source: 'Chest · Emerald Bamboo Sea',
   },
   ironStaff: {
     id: 'ironStaff',
     name: 'MOUNTAIN IRON STAFF',
     shortName: 'IRON STAFF',
     starter: false,
-    comboSteps: 3,
+    comboSteps: 4,
     baseAtk: 26,
     basePosture: 48,
     dualTrail: false,
     trailColor: 0xc2a858,
     desc: 'Heavy blunt bo-staff whose finisher & heavy slam unleash radial ink shockwaves.',
-    source: 'Chest · Shan Shui Summit Ledge',
+    source: 'Chest · Golden Ginkgo Summit',
   },
   shadowSickles: {
     id: 'shadowSickles',
@@ -83,61 +137,62 @@ export const WEAPON_CATALOG = {
     dualTrail: true,
     trailColor: 0x4b78ff,
     desc: 'Ultra-fast flanking dual-sickle flurry with +25% Perfect Dodge & Switch-Strike recovery.',
-    source: 'Chest · Shadow River Arch',
+    source: 'Chest · Indigo Wisteria Gorge',
   },
 };
 
 export const WEAPON_IDS = Object.keys(WEAPON_CATALOG);
+export const STARTER_WEAPON_IDS = ['barehanded', 'twinBlades', 'odachi', 'ironFan', 'greatsword', 'steelUmbrella'];
 
 export const TREASURE_CHESTS = [
   {
     id: 'chest_shrine_grove',
     name: 'Sakura Sanctuary Cache',
-    x: 14.5,
-    z: 38.0,
+    x: 15.0,
+    z: 39.0,
     reward: { stones: 2, ink: 180, dew: 1 },
   },
   {
     id: 'chest_bridge_arch',
-    name: 'Ink-Span Riverbank Chest',
-    x: 10.0,
-    z: -1.5,
-    reward: { stones: 2, ink: 220 },
+    name: 'Wayfarer Overlook Cliff Chest',
+    x: -34.0,
+    z: 59.0,
+    reward: { stones: 2, ink: 240 },
   },
   {
     id: 'chest_bamboo_spear',
     name: 'Emerald Bamboo Sea Reliquary',
-    x: 106.0,
-    z: 34.0,
-    reward: { weaponId: 'lotusSpear', stones: 1, ink: 150 },
+    x: 174.0,
+    z: 40.0,
+    reward: { weaponId: 'lotusSpear', stones: 1, ink: 160 },
   },
   {
     id: 'chest_summit_staff',
     name: 'Golden Ginkgo Summit Chest',
-    x: -106.0,
-    z: -32.0,
-    reward: { weaponId: 'ironStaff', stones: 1, ink: 150 },
+    x: -176.0,
+    z: -52.0,
+    reward: { weaponId: 'ironStaff', stones: 1, ink: 160 },
   },
   {
     id: 'chest_gorge_sickles',
     name: 'Indigo Wisteria Arch Coffer',
-    x: -90.0,
-    z: 68.0,
-    reward: { weaponId: 'shadowSickles', stones: 1, ink: 150 },
+    x: -142.0,
+    z: 108.0,
+    reward: { weaponId: 'shadowSickles', stones: 1, ink: 160 },
   },
   {
     id: 'chest_ruins_back',
     name: 'Crimson Maple Sanctuary Chest',
-    x: 12.0,
-    z: -114.0,
-    reward: { stones: 3, ink: 320, dew: 1 },
+    x: 14.0,
+    z: -186.0,
+    reward: { stones: 3, ink: 340, dew: 1 },
   },
   {
     id: 'chest_east_bridge',
-    name: 'Emerald Crossing Overlook Chest',
-    x: 78.0,
-    z: -26.0,
-    reward: { stones: 3, ink: 280, dew: 1 },
+    name: 'Jade Lotus Lakeside Chest',
+    x: 126.0,
+    z: -54.0,
+    reward: { stones: 3, ink: 300, dew: 1 },
   },
 ];
 
@@ -148,19 +203,24 @@ export class Inventory {
 
   _defaultState() {
     return {
-      unlockedWeapons: ['twinBlades', 'odachi'],
+      unlockedWeapons: [...STARTER_WEAPON_IDS],
       primarySlot: 'twinBlades',
       secondarySlot: 'odachi',
-      activeSlotIndex: 0, // 0 = primary, 1 = secondary
+      activeSlotIndex: 0, // 0 = primary, 1 = secondary, 2 = barehanded quick mode
+      lastWeaponSlotIndex: 0,
       upgradeLevels: {
+        barehanded: 0,
         twinBlades: 0,
         odachi: 0,
+        ironFan: 0,
+        greatsword: 0,
+        steelUmbrella: 0,
         lotusSpear: 0,
         ironStaff: 0,
         shadowSickles: 0,
       },
-      forgingStones: 1,
-      spiritInk: 100,
+      forgingStones: 2,
+      spiritInk: 180,
       openedChests: [],
       gourdMaxCharges: BASE_GOURD_CHARGES,
       gourdCharges: BASE_GOURD_CHARGES,
@@ -168,6 +228,12 @@ export class Inventory {
       unlockedTalismans: [],
       equippedTalismans: [],
     };
+  }
+
+  _ensureStarterWeapons(list) {
+    const set = new Set(Array.isArray(list) ? list.filter((id) => Boolean(WEAPON_CATALOG[id])) : []);
+    STARTER_WEAPON_IDS.forEach((id) => set.add(id));
+    return [...set];
   }
 
   _load() {
@@ -180,13 +246,13 @@ export class Inventory {
         BASE_GOURD_CHARGES,
         Math.min(MAX_GOURD_CHARGES, Number(p.gourdMaxCharges) || BASE_GOURD_CHARGES)
       );
+      const slotIdx = p.activeSlotIndex === 2 ? 2 : p.activeSlotIndex === 1 ? 1 : 0;
       return {
-        unlockedWeapons: Array.isArray(p.unlockedWeapons)
-          ? p.unlockedWeapons
-          : def.unlockedWeapons,
+        unlockedWeapons: this._ensureStarterWeapons(p.unlockedWeapons),
         primarySlot: WEAPON_CATALOG[p.primarySlot] ? p.primarySlot : def.primarySlot,
         secondarySlot: WEAPON_CATALOG[p.secondarySlot] ? p.secondarySlot : def.secondarySlot,
-        activeSlotIndex: p.activeSlotIndex === 1 ? 1 : 0,
+        activeSlotIndex: slotIdx,
+        lastWeaponSlotIndex: p.lastWeaponSlotIndex === 1 ? 1 : 0,
         upgradeLevels: { ...def.upgradeLevels, ...(p.upgradeLevels || {}) },
         forgingStones: typeof p.forgingStones === 'number' ? p.forgingStones : def.forgingStones,
         spiritInk: typeof p.spiritInk === 'number' ? p.spiritInk : def.spiritInk,
@@ -229,13 +295,13 @@ export class Inventory {
         BASE_GOURD_CHARGES,
         Math.min(MAX_GOURD_CHARGES, Number(raw.gourdMaxCharges) || BASE_GOURD_CHARGES)
       );
+      const slotIdx = raw.activeSlotIndex === 2 ? 2 : raw.activeSlotIndex === 1 ? 1 : 0;
       this.state = {
-        unlockedWeapons: Array.isArray(raw.unlockedWeapons)
-          ? [...raw.unlockedWeapons]
-          : def.unlockedWeapons,
+        unlockedWeapons: this._ensureStarterWeapons(raw.unlockedWeapons),
         primarySlot: WEAPON_CATALOG[raw.primarySlot] ? raw.primarySlot : def.primarySlot,
         secondarySlot: WEAPON_CATALOG[raw.secondarySlot] ? raw.secondarySlot : def.secondarySlot,
-        activeSlotIndex: raw.activeSlotIndex === 1 ? 1 : 0,
+        activeSlotIndex: slotIdx,
+        lastWeaponSlotIndex: raw.lastWeaponSlotIndex === 1 ? 1 : 0,
         upgradeLevels: { ...def.upgradeLevels, ...(raw.upgradeLevels || {}) },
         forgingStones: typeof raw.forgingStones === 'number' ? raw.forgingStones : def.forgingStones,
         spiritInk: typeof raw.spiritInk === 'number' ? raw.spiritInk : def.spiritInk,
@@ -266,15 +332,62 @@ export class Inventory {
   }
 
   getActiveWeaponId() {
+    if (this.state.activeSlotIndex === 2) return 'barehanded';
     return this.state.activeSlotIndex === 0
       ? this.state.primarySlot
       : this.state.secondarySlot;
   }
 
   toggleActiveSlot() {
-    this.state.activeSlotIndex = this.state.activeSlotIndex === 0 ? 1 : 0;
+    const hasBarehandedSlotted =
+      this.state.primarySlot === 'barehanded' || this.state.secondarySlot === 'barehanded';
+    if (hasBarehandedSlotted) {
+      this.state.activeSlotIndex = this.state.activeSlotIndex === 0 ? 1 : 0;
+    } else {
+      // Cycle Slot I -> Slot II -> Barehanded -> Slot I
+      this.state.activeSlotIndex = (this.state.activeSlotIndex + 1) % 3;
+    }
+    if (this.state.activeSlotIndex !== 2) {
+      this.state.lastWeaponSlotIndex = this.state.activeSlotIndex;
+    }
     this.save();
     return this.getActiveWeaponId();
+  }
+
+  toggleBarehanded() {
+    if (this.getActiveWeaponId() === 'barehanded') {
+      if (this.state.activeSlotIndex === 2) {
+        this.state.activeSlotIndex = this.state.lastWeaponSlotIndex === 1 ? 1 : 0;
+      } else {
+        this.state.activeSlotIndex = this.state.activeSlotIndex === 0 ? 1 : 0;
+      }
+    } else {
+      if (this.state.activeSlotIndex !== 2) {
+        this.state.lastWeaponSlotIndex = this.state.activeSlotIndex;
+      }
+      this.state.activeSlotIndex = 2;
+    }
+    this.save();
+    return this.getActiveWeaponId();
+  }
+
+  setDirectWeaponForDojo(weaponId) {
+    if (!WEAPON_CATALOG[weaponId]) return this.getActiveWeaponId();
+    if (weaponId === 'barehanded') {
+      this.state.activeSlotIndex = 2;
+      return 'barehanded';
+    }
+    if (!this.state.unlockedWeapons.includes(weaponId)) {
+      // Allow dojo preview without modifying persistent unlocked list? Keep clean runtime slot!
+      this.state.primarySlot = weaponId;
+      this.state.activeSlotIndex = 0;
+      return weaponId;
+    }
+    this.equipSlot(0, weaponId);
+    this.state.activeSlotIndex = 0;
+    this.state.lastWeaponSlotIndex = 0;
+    this.save();
+    return weaponId;
   }
 
   isUnlocked(weaponId) {

@@ -103,6 +103,97 @@ export class ImpactVFX {
     // Pre-allocate Ghoststep ink-silhouette afterimage pool
     this._buildAfterimagePool();
     this._buildSlashWaves();
+    this._buildQiMotes();
+  }
+
+  _buildQiMotes() {
+    this.qiMotes = [];
+    const geo = new THREE.OctahedronGeometry(0.085, 0);
+    for (let i = 0; i < 36; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x52e8a8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.qiMotes.push({
+        mesh,
+        mat,
+        active: false,
+        pos: new THREE.Vector3(),
+        targetObj: null,
+        age: 0,
+        life: 0.9,
+        orbitAngle: 0,
+        orbitRadius: 1.5,
+        orbitSpeed: 6.5,
+        heightOffset: 0.8,
+      });
+    }
+  }
+
+  /**
+   * M14: Spawns orbiting golden/jade Qi energy motes spiraling into the warrior's dantian torso!
+   */
+  spawnQiAbsorption(sourcePos, targetPosRef, count = 12, colorHex = 0x52e8a8) {
+    if (!sourcePos || !targetPosRef) return;
+    let spawned = 0;
+    for (let i = 0; i < this.qiMotes.length && spawned < count; i++) {
+      const m = this.qiMotes[i];
+      if (!m.active) {
+        m.active = true;
+        m.age = 0;
+        m.life = 0.65 + Math.random() * 0.45;
+        m.targetObj = targetPosRef;
+        m.orbitAngle = (spawned / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.5;
+        m.orbitRadius = 1.4 + Math.random() * 1.4;
+        m.orbitSpeed = (spawned % 2 === 0 ? 1 : -1) * (5.2 + Math.random() * 3.2);
+        m.heightOffset = 0.6 + Math.random() * 1.3;
+        m.pos.set(
+          sourcePos.x + (Math.random() - 0.5) * 1.1,
+          sourcePos.y + 0.7 + Math.random() * 1.1,
+          sourcePos.z + (Math.random() - 0.5) * 1.1
+        );
+        m.mat.color.setHex(spawned % 3 === 0 ? 0xf5cf64 : colorHex);
+        m.mat.opacity = 0.95;
+        m.mesh.position.copy(m.pos);
+        m.mesh.scale.setScalar(0.85 + Math.random() * 0.55);
+        m.mesh.visible = true;
+        spawned++;
+      }
+    }
+  }
+
+  /**
+   * M14: Eight-Trigram Qi Palm Blast compressed golden-ink shockwave burst.
+   */
+  spawnQiPalmBurst(pos, yaw) {
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const burstPos = new THREE.Vector3(pos.x + fwdX * 1.15, pos.y + 1.3, pos.z + fwdZ * 1.15);
+    const dir = new THREE.Vector3(fwdX, 0.12, fwdZ).normalize();
+    this.spawnSparks(burstPos, dir, true, 0xf5cf64);
+    this._triggerFlash(burstPos, 0xffd25a, 14, 0.22);
+    this._triggerRing(burstPos, 0xf2c95c, 5.6, 0.3, false);
+    this.spawnSlashWave(pos, yaw, 0xf2c95c);
+  }
+
+  /**
+   * M14: Bladed Steel Umbrella Crimson Petal Whirlwind burst.
+   */
+  spawnPetalWhirlwind(pos) {
+    const center = new THREE.Vector3(pos.x, pos.y + 1.25, pos.z);
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      vel.set(Math.cos(a) * 5.2, 1.4 + Math.random() * 2.4, Math.sin(a) * 5.2);
+      this._spawn('ink', center, vel, 0.42 + Math.random() * 0.2, 0.85, i % 3 === 0 ? 0xff9ec4 : 0xe62b44);
+    }
+    this._triggerFlash(center, 0xe6354e, 11, 0.22);
+    this._triggerRing(new THREE.Vector3(pos.x, pos.y + 0.24, pos.z), 0xe6354e, 6.2, 0.34, true);
   }
 
   _buildSlashWaves() {
@@ -495,6 +586,35 @@ export class ImpactVFX {
       const t = w.age / w.life;
       w.mesh.scale.setScalar(0.95 + t * 1.1);
       w.mat.opacity = (1 - t) * 0.9;
+    }
+
+    // M14: Update spiraling Qi Absorption Energy Motes converging into warrior's dantian
+    if (this.qiMotes) {
+      for (let i = 0; i < this.qiMotes.length; i++) {
+        const m = this.qiMotes[i];
+        if (!m.active) continue;
+        m.age += dt;
+        const t = Math.min(1, m.age / m.life);
+        if (t >= 1 || !m.targetObj) {
+          m.active = false;
+          m.mesh.visible = false;
+          continue;
+        }
+        m.orbitAngle += m.orbitSpeed * dt;
+        const spiralRad = m.orbitRadius * (1 - t) * (1 - t * 0.4);
+        const goalX = m.targetObj.x + Math.cos(m.orbitAngle) * spiralRad;
+        const goalY = m.targetObj.y + 1.35 + (1 - t) * m.heightOffset * 0.5;
+        const goalZ = m.targetObj.z + Math.sin(m.orbitAngle) * spiralRad;
+        const pull = 1 - Math.exp(-(4.5 + t * 14) * dt);
+        m.pos.x = THREE.MathUtils.lerp(m.pos.x, goalX, pull);
+        m.pos.y = THREE.MathUtils.lerp(m.pos.y, goalY, pull);
+        m.pos.z = THREE.MathUtils.lerp(m.pos.z, goalZ, pull);
+        m.mesh.position.copy(m.pos);
+        m.mesh.rotation.y += dt * 9;
+        m.mesh.rotation.x += dt * 6;
+        m.mesh.scale.setScalar((1 - t * 0.55) * 1.05);
+        m.mat.opacity = Math.sin(t * Math.PI) * 0.95 + (1 - t) * 0.2;
+      }
     }
 
     if (this.flashTimer > 0) {

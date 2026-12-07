@@ -2830,3 +2830,251 @@ body.victory-vignette::after {
     bottom: 94px;
   }
 }
+
+/* === Milestone 14: Barehanded Badge, Peaceful Pre-Fight Dojo Lobby & Guided Tutorial HUD === */
+.weapon-badge.barehanded {
+  border-color: rgba(245, 207, 100, 0.72);
+  background: rgba(34, 28, 14, 0.85);
+}
+
+.weapon-badge.barehanded .weapon-name {
+  color: #ffe28a;
+}
+
+.dojo-lobby-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 18px clamp(16px, 3vw, 42px);
+  background: linear-gradient(
+    90deg,
+    rgba(8, 10, 15, 0.78) 0%,
+    rgba(8, 10, 15, 0.45) 54%,
+    rgba(8, 10, 15, 0.08) 100%
+  );
+  z-index: 26;
+  pointer-events: auto;
+}
+
+.dojo-lobby-overlay.hidden {
+  display: none;
+}
+
+.dojo-lobby-card {
+  width: min(510px, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  background: rgba(11, 13, 19, 0.92);
+  border: 1px solid rgba(232, 214, 178, 0.3);
+  border-top: 2px solid #d9262e;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(8px);
+}
+
+.dojo-lobby-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(226, 214, 192, 0.16);
+}
+
+.dojo-seal-stamp {
+  padding: 4px 8px;
+  border: 1.5px solid #d9262e;
+  color: #ff6b70;
+  font-family: serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.dojo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dojo-chip-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.dojo-chip-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dojo-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  background: rgba(20, 24, 34, 0.88);
+  border: 1px solid rgba(226, 214, 192, 0.2);
+  color: #e8dcc4;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.dojo-chip small {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(240, 196, 108, 0.78);
+}
+
+.dojo-chip:hover {
+  border-color: rgba(240, 196, 108, 0.65);
+  background: rgba(34, 38, 52, 0.96);
+}
+
+.dojo-chip.active {
+  border-color: #f0c46c;
+  background: rgba(217, 38, 46, 0.24);
+  color: #ffffff;
+  box-shadow: inset 2px 0 0 #d9262e;
+}
+
+.dojo-mode-desc {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: rgba(232, 224, 208, 0.78);
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid #e6b84c;
+}
+
+.dojo-lobby-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(226, 214, 192, 0.16);
+}
+
+.dojo-lobby-footer button {
+  flex: 1;
+}
+
+/* Guided Combat Tutorial Checklist HUD (Top Left) */
+.tutorial-hud {
+  position: fixed;
+  top: 22px;
+  left: 22px;
+  width: min(295px, 44vw);
+  padding: 10px 12px;
+  background: rgba(11, 13, 19, 0.88);
+  border: 1px solid rgba(232, 214, 178, 0.34);
+  border-left: 3px solid #e6b84c;
+  backdrop-filter: blur(6px);
+  z-index: 14;
+  color: #f4ead6;
+}
+
+.tutorial-hud.hidden {
+  display: none;
+}
+
+.tut-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+
+.tut-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #ffd778;
+}
+
+.tut-head-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.tut-mini-btn {
+  padding: 2px 6px;
+  background: rgba(26, 30, 42, 0.9);
+  border: 1px solid rgba(226, 214, 192, 0.3);
+  color: #f4ead6;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.tut-mini-btn:hover {
+  border-color: #f0c46c;
+}
+
+.tut-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+
+.tut-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  color: rgba(232, 224, 208, 0.6);
+}
+
+.tut-step.active {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tut-step.done {
+  color: #6af0b6;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.tut-check {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(226, 214, 192, 0.35);
+  font-size: 9px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.tut-step.active .tut-check {
+  border-color: #f0c46c;
+  color: #ffd778;
+}
+
+.tut-step.done .tut-check {
+  border-color: #36d892;
+  background: rgba(54, 216, 146, 0.2);
+  color: #6af0b6;
+}
+
+.tut-hint {
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(240, 226, 194, 0.88);
+  padding-top: 6px;
+  border-top: 1px solid rgba(226, 214, 192, 0.14);
+}

@@ -11,9 +11,11 @@ import {
   SEAL_ALTAR_POS,
   RIVER_HALF_WIDTH,
   getRiverCenterZ,
+  getWaterSurfaceAt,
   resolveWorldCollision,
   getTerrainHeight,
 } from './world/OpenWorld.js';
+import { TraversalSystem } from './world/TraversalSystem.js';
 import { Fighter } from './entities/Fighter.js';
 import { RoamingEnemy, ROAMING_SPAWNS } from './entities/RoamingEnemy.js';
 import { BOSS_ROSTER, REGIONAL_BOSS_IDS } from './combat/BossRoster.js';
@@ -34,6 +36,7 @@ import { PauseMenu } from './ui/PauseMenu.js';
 import { BlacksmithUI } from './ui/BlacksmithUI.js';
 import { SkillTreeUI } from './ui/SkillTreeUI.js';
 import { WorldMapUI } from './ui/WorldMapUI.js';
+import { DojoLobbyUI } from './ui/DojoLobbyUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
@@ -74,6 +77,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 // Scene & OpenWorld
 const scene = new THREE.Scene();
 const world = new OpenWorld(scene);
+const traversal = new TraversalSystem({ scene, world });
 
 const playerSpawn = new THREE.Vector3(
   WORLD_LANDMARKS.shrine.x,
@@ -128,6 +132,10 @@ let activeBoss = bosses[0];
 let engagedBoss = null;
 let lockedRoamingEnemy = null;
 let isSparringDojo = false;
+let dojoMode = 'duel';
+let dojoOpponentKind = 'boss';
+let dojoRoamingEnemy = null;
+let dojoArenaCenter = { x: WORLD_LANDMARKS.shrine.x, z: WORLD_LANDMARKS.shrine.z };
 
 // Spawn 10 Roaming Open-World Ink Enemies along roads, bridges & mountain trails
 const roamingEnemies = ROAMING_SPAWNS.map((def) => {
@@ -253,7 +261,10 @@ const progression = new ProgressionSystem({
   onLevelUp: (newLevel) => {
     player.applyProgression(progression, false);
     impactVfx.spawnPerfectDodgeBurst(player.position);
+    impactVfx.spawnQiAbsorption(player.position.clone().add(new THREE.Vector3(0, 0.5, 0)), player.position, 18, 0xf5cf64);
+    player.triggerQiGather(0.85, 0xf5cf64);
     audio.playPerfectDodge();
+    audio.playQiAbsorb();
     hud.showBanner(
       'LEVEL UP · CULTIVATION ASCENDED',
       `LV. ${newLevel} · +1 ATTR PT · +1 SKILL PT · PRESS [K]`,
@@ -302,15 +313,16 @@ function updateControlHints(mode) {
       '<span>LMB</span> Attack &middot; ' +
       '<span>F / Hold LMB</span> Heavy &middot; ' +
       '<span>RMB</span> Deflect &middot; ' +
-      '<span>Space</span> Dodge / Slide / Sprint &middot; ' +
-      '<span>V</span> Leap &middot; ' +
+      '<span>Space</span> Roll / Sprint / Wall-Jump &middot; ' +
+      '<span>V</span> Leap / Climb &middot; ' +
       '<span>C</span> Blink &middot; ' +
+      '<span>Shift</span> Fast Swim &middot; ' +
+      '<span>0</span> Barehanded &middot; ' +
       '<span>Q / Wheel</span> Switch &middot; ' +
       '<span>R</span> Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
       '<span>M</span> Map &middot; ' +
-      '<span>MMB / Tab</span> Lock-On &middot; ' +
       '<span>E</span> Interact';
   }
 }
@@ -388,6 +400,7 @@ function ascendNewGamePlus() {
   world.setPhase(1);
   if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
+  traversal.reset(player);
   player.position.set(
     WORLD_LANDMARKS.shrine.x,
     getTerrainHeight(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z),
@@ -474,6 +487,7 @@ const worldMapUI = new WorldMapUI({
     world.setPhase(1);
     if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 
+    traversal.reset(player);
     player.position.set(node.x, getTerrainHeight(node.x, node.z), node.z);
     player.hp = player.maxHp;
     player.posture = player.maxPosture;
@@ -565,42 +579,182 @@ function disengageCurrentBoss() {
   if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
 }
 
-// Sparring Dojo Boss Switcher
-function selectDojoBoss(bossId) {
-  const target = bosses.find((b) => b.bossId === bossId) || bosses[0];
+// M14: Orbiting Qi Energy Absorption feedback (non-blocking hand-draw pulse + spiraling motes!)
+function triggerQiAbsorption(sourcePos, count = 12, colorHex = 0x52e8a8) {
+  impactVfx.spawnQiAbsorption(sourcePos || player.position, player.position, count, colorHex);
+  player.triggerQiGather(0.65, colorHex);
+  audio.playQiAbsorb();
+}
+
+function clearDojoRoamingEnemy() {
+  if (dojoRoamingEnemy) {
+    scene.remove(dojoRoamingEnemy.root);
+    dojoRoamingEnemy = null;
+  }
+}
+
+// Peaceful Pre-Fight Dojo Arena Diorama Staging (updates live 3D background before combat begins!)
+function stageDojoPreview(cfg) {
+  dojoMode = cfg.mode || 'duel';
+  dojoOpponentKind = cfg.opponentKind || 'boss';
+  const arena = dojoLobby.getArenaDef();
+  dojoArenaCenter = { x: arena.x, z: arena.z };
+
   isSparringDojo = true;
   combat.isOpenWorld = false;
+  combat.isPassiveDummy = true;
   lockedRoamingEnemy = null;
   setRoamingVisible(false);
+  clearDojoRoamingEnemy();
   inventory.refillGourd();
   hud.updateGourd(inventory);
 
-  // Reset selected boss & place player right across from them in their landmark
-  target.root.visible = true;
-  target.reset();
-  target.position.y = getTerrainHeight(target.position.x, target.position.z);
+  // Equip selected Murim weapon or Barehanded mode immediately so player previews stance live
+  if (cfg.weaponId) {
+    inventory.setDirectWeaponForDojo(cfg.weaponId);
+    updateWeaponVisuals(cfg.weaponId);
+  }
 
+  traversal.reset(player);
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
-  const px = target.bossConfig.arenaCenter.x;
-  const pz = target.bossConfig.arenaCenter.z + 7.5;
+  const px = arena.x;
+  const pz = arena.z + 6.5;
   player.position.set(px, getTerrainHeight(px, pz), pz);
   player.facingYaw = Math.PI;
+
+  const ox = arena.x;
+  const oz = arena.z - 5.5;
+  const oy = getTerrainHeight(ox, oz);
+
+  if (dojoOpponentKind === 'boss') {
+    const target = bosses.find((b) => b.bossId === cfg.opponentId) || bosses[0];
+    bosses.forEach((b) => {
+      b.root.visible = b === target;
+      if (b !== target) {
+        b.attack = null;
+      }
+    });
+    target.reset();
+    target.position.set(ox, oy, oz);
+    target.facingYaw = 0;
+    activeBoss = target;
+    engagedBoss = null;
+    combat.setActiveBoss(target);
+  } else {
+    bosses.forEach((b) => {
+      b.root.visible = false;
+      b.attack = null;
+    });
+    engagedBoss = null;
+    dojoRoamingEnemy = new RoamingEnemy({
+      id: `dojo_${cfg.opponentId}`,
+      archetype: cfg.opponentId,
+      x: ox,
+      z: oz,
+    });
+    dojoRoamingEnemy.facingYaw = 0;
+    dojoRoamingEnemy.root.rotation.y = 0;
+    scene.add(dojoRoamingEnemy.root);
+  }
 
   combat.reset();
   bossTrail.clear();
   bossOffhandTrail.clear();
-  engageBoss(target);
-  lockOnCamera.initialized = false;
-  lockOnCamera.update(FIXED_DT, player.position, target.position);
+  playerTrail.clear();
+  playerOffhandTrail.clear();
+}
 
-  if (dojoSelector) {
-    dojoSelector.querySelectorAll('[data-dojo-boss]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-dojo-boss') === bossId);
-    });
+let dojoLobby = null;
+function openDojoLobby() {
+  pauseMenu.close();
+  blacksmithUI.close();
+  skillTreeUI.close();
+  worldMapUI.close();
+  endScreen.hide();
+  input.unlockPointer();
+  hud.setVisible(false);
+  minimap.setVisible(false);
+  if (dojoSelector) dojoSelector.classList.add('hidden');
+  appMode = 'dojoLobby';
+  isSparringDojo = true;
+  if (dojoLobby) {
+    dojoLobby.open(inventory.getActiveWeaponId());
   }
-  hud.showCallout(`SPARRING · ${target.bossConfig.shortName}`, 'gold');
+  updatePointerLockPill();
+}
+
+dojoLobby = new DojoLobbyUI({
+  onConfigChange: (cfg) => {
+    stageDojoPreview(cfg);
+  },
+  onStart: (cfg) => {
+    audio.unlock();
+    stageDojoPreview(cfg);
+    combat.isPassiveDummy = cfg.mode === 'dummy';
+    appMode = 'playing';
+    pauseMenu.setDojoModeVisible(true);
+
+    if (cfg.opponentKind === 'boss') {
+      engageBoss(activeBoss);
+    } else {
+      engagedBoss = null;
+      if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+    }
+
+    if (cfg.mode === 'tutorial') {
+      dojoLobby.startTutorialHud();
+      hud.showCallout('GUIDED MARTIAL TUTORIAL · BEGIN', 'gold');
+    } else if (cfg.mode === 'dummy') {
+      dojoLobby.hideTutorialHud();
+      hud.showCallout('PASSIVE PRACTICE DUMMY · FREE TRAINING', 'blue');
+    } else {
+      dojoLobby.hideTutorialHud();
+      const label =
+        cfg.opponentKind === 'boss'
+          ? activeBoss.bossConfig.shortName
+          : dojoRoamingEnemy
+            ? dojoRoamingEnemy.name
+            : 'WARRIOR';
+      hud.showCallout(`SPARRING DUEL · ${label}`, 'crimson');
+    }
+
+    flowMedia.startTheme();
+    hud.setVisible(true);
+    if (cfg.opponentKind !== 'boss' && hud.bossHud) {
+      hud.bossHud.classList.add('hud-hidden');
+    }
+    minimap.setVisible(true);
+    lockOnCamera.setLockedOn(false);
+    lockOnCamera.initialized = false;
+    const focusTargetPos =
+      cfg.opponentKind === 'boss'
+        ? activeBoss.position
+        : dojoRoamingEnemy
+          ? dojoRoamingEnemy.position
+          : player.position;
+    lockOnCamera.update(FIXED_DT, player.position, focusTargetPos);
+    input.clearBuffers();
+    input.lockPointer();
+    updatePointerLockPill();
+  },
+  onReturnTitle: () => {
+    returnToTitle();
+  },
+  onReconfigure: () => {
+    openDojoLobby();
+  },
+});
+
+// Legacy Sparring Dojo Boss Switcher (kept compatible if triggered)
+function selectDojoBoss(bossId) {
+  dojoLobby.config.opponentId = bossId;
+  dojoLobby.config.opponentKind = 'boss';
+  dojoLobby.config.mode = 'duel';
+  stageDojoPreview(dojoLobby.config);
+  combat.isPassiveDummy = false;
+  engageBoss(activeBoss);
 }
 
 if (dojoSelector) {
@@ -707,6 +861,11 @@ const titleScreen = new TitleScreen({
     input.lockPointer();
     isSparringDojo = false;
     combat.isOpenWorld = true;
+    combat.isPassiveDummy = false;
+    clearDojoRoamingEnemy();
+    dojoLobby.close();
+    dojoLobby.hideTutorialHud();
+    pauseMenu.setDojoModeVisible(false);
     setRoamingVisible(true);
     hud.updateGourd(inventory);
     if (dojoSelector) dojoSelector.classList.add('hidden');
@@ -725,16 +884,9 @@ const titleScreen = new TitleScreen({
     });
   },
   onEnterSparring: () => {
+    // M14: Enter peaceful Pre-Fight Dojo Staging Lobby instead of starting combat immediately!
     audio.unlock();
-    input.clearBuffers();
-    input.lockPointer();
-    appMode = 'playing';
-    flowMedia.startTheme();
-    hud.setVisible(true);
-    minimap.setVisible(true);
-    if (dojoSelector) dojoSelector.classList.remove('hidden');
-    selectDojoBoss('kurogane');
-    updatePointerLockPill();
+    openDojoLobby();
   },
   onOpenCreator: () => {
     input.unlockPointer();
@@ -756,6 +908,9 @@ pauseMenu = new PauseMenu({
     input.clearBuffers();
     input.lockPointer();
     updatePointerLockPill();
+  },
+  onReconfigureDojo: () => {
+    openDojoLobby();
   },
   onOpenSkillTree: () => {
     pauseMenu.close();
@@ -846,6 +1001,7 @@ const combat = new CombatSystem({
 
     slainBossIds.add(b.bossId);
     saveSlainSet(slainBossIds);
+    triggerQiAbsorption(b.position, 22, 0xf5cf64);
     const loot = inventory.awardBossKill(b.bossId);
     const progGain = progression.awardBossDefeat(b.bossId);
     let totalXp = progGain.xpGain;
@@ -873,6 +1029,14 @@ const combat = new CombatSystem({
     updatePointerLockPill();
   },
 });
+
+combat.onCombatEvent = (evt) => {
+  if (!dojoLobby || !dojoLobby.tutorialActive) return;
+  if (evt === 'attack') dojoLobby.markTutorialStep('attack');
+  else if (evt === 'deflect') dojoLobby.markTutorialStep('deflect');
+  else if (evt === 'ghoststep') dojoLobby.markTutorialStep('ghoststep');
+  else if (evt === 'weaponSwitch' || evt === 'barehanded') dojoLobby.markTutorialStep('switch');
+};
 
 // Utility toggles
 let showStats = false;
@@ -939,6 +1103,10 @@ function toggleWorldMap() {
 function togglePause() {
   if (appMode === 'creator') {
     characterCreator.close();
+    return;
+  }
+  if (appMode === 'dojoLobby') {
+    returnToTitle();
     return;
   }
   if (worldMapUI.isOpen) {
@@ -1033,6 +1201,7 @@ function handleInteract() {
     if (loot) {
       world.markChestOpened(chest.def.id);
       impactVfx.spawnPerfectDodgeBurst(chest.root.position);
+      triggerQiAbsorption(chest.root.position, 14, 0xf5cf64);
       audio.playPerfectDodge();
       audio.playWeaponSwitch();
 
@@ -1120,22 +1289,30 @@ function handleInteract() {
       autoSave();
     }
     impactVfx.spawnPerfectDodgeBurst(player.position);
+    triggerQiAbsorption(
+      new THREE.Vector3(WORLD_LANDMARKS.shrine.x, player.position.y + 1.2, WORLD_LANDMARKS.shrine.z),
+      16,
+      0x52e8a8
+    );
   }
 }
 
 function resetFight() {
-  if (appMode === 'title' || appMode === 'creator') return;
+  if (appMode === 'title' || appMode === 'creator' || appMode === 'dojoLobby') return;
   if (flowMedia.isIntroActive) flowMedia.skipIntro();
   pauseMenu.close();
   endScreen.hide();
 
   if (isSparringDojo) {
-    selectDojoBoss(activeBoss ? activeBoss.bossId : 'kurogane');
+    stageDojoPreview(dojoLobby.config);
+    combat.isPassiveDummy = dojoLobby.config.mode === 'dummy';
+    if (dojoLobby.config.opponentKind === 'boss') engageBoss(activeBoss);
     input.lockPointer();
     updatePointerLockPill();
     return;
   }
 
+  traversal.reset(player);
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
@@ -1172,6 +1349,11 @@ function returnToTitle() {
   if (flowMedia.isIntroActive) flowMedia.skipIntro();
   autoSave();
   pauseMenu.close();
+  pauseMenu.setDojoModeVisible(false);
+  dojoLobby.close();
+  dojoLobby.hideTutorialHud();
+  clearDojoRoamingEnemy();
+  combat.isPassiveDummy = false;
   blacksmithUI.close();
   skillTreeUI.close();
   worldMapUI.close();
@@ -1179,6 +1361,8 @@ function returnToTitle() {
   input.unlockPointer();
   isSparringDojo = false;
   if (dojoSelector) dojoSelector.classList.add('hidden');
+  loadActiveSaveSlot();
+  traversal.reset(player);
   player.reset();
   player.applyCustomization(characterCreator.config);
   player.applyProgression(progression, false);
@@ -1308,7 +1492,9 @@ let scrapeSparkTimer = 0;
 let dropletTimer = 0;
 
 function getFootstepSurface(pos) {
-  // 1. Shallow River Crossing
+  // 1. Shallow River or Lake Crossing
+  const wInfo = getWaterSurfaceAt(pos.x, pos.z);
+  if (wInfo.inWater && wInfo.depth > 0.05) return 'water';
   const nearWater =
     Math.abs(pos.z - getRiverCenterZ(pos.x)) < RIVER_HALF_WIDTH + 2.2 &&
     pos.y < 0.38;
@@ -1354,20 +1540,22 @@ function handleRoamingEnemyKilled(slainEnemy) {
   const xpGained = Math.round(slainEnemy.cfg.xpReward * xpMult);
   const inkGained = inventory.awardSpiritInk(Math.round(slainEnemy.cfg.inkReward * ngMult), true);
   progression.addXp(xpGained);
+  triggerQiAbsorption(slainEnemy.position, 14, 0x52e8a8);
   hud.showCallout(`${slainEnemy.name} SLAIN · +${xpGained} XP · +${inkGained} INK`, 'gold');
   autoSave();
 }
 
 function keepBossInLandmark(b) {
   const cfg = b.bossConfig;
-  const maxR = cfg.arenaRadius - b.radius;
-  const dx = b.position.x - cfg.arenaCenter.x;
-  const dz = b.position.z - cfg.arenaCenter.z;
+  const center = isSparringDojo ? dojoArenaCenter : cfg.arenaCenter;
+  const maxR = (isSparringDojo ? 20 : cfg.arenaRadius) - b.radius;
+  const dx = b.position.x - center.x;
+  const dz = b.position.z - center.z;
   const distSq = dx * dx + dz * dz;
   if (distSq > maxR * maxR) {
     const dist = Math.sqrt(distSq);
-    b.position.x = cfg.arenaCenter.x + (dx / dist) * maxR;
-    b.position.z = cfg.arenaCenter.z + (dz / dist) * maxR;
+    b.position.x = center.x + (dx / dist) * maxR;
+    b.position.z = center.z + (dz / dist) * maxR;
   }
   b.position.y = getTerrainHeight(b.position.x, b.position.z);
 }
@@ -1412,6 +1600,23 @@ function fixedUpdate(dt) {
     player.update(dt, { lockTarget: null });
     world.update(elapsedTime, dt, player.position);
     lockOnCamera.updateCreatorPreview(dt, player.position);
+    return;
+  }
+
+  // 2.5. Peaceful Pre-Fight Sparring Dojo Staging Lobby (live 3D arena orbits calmly; ZERO AI combat!)
+  if (appMode === 'dojoLobby') {
+    elapsedTime += dt;
+    player.update(dt, { lockTarget: null });
+    let oppPos = null;
+    if (dojoOpponentKind === 'boss' && activeBoss && activeBoss.root.visible) {
+      activeBoss.update(dt, { lockTarget: null });
+      oppPos = activeBoss.position;
+    } else if (dojoRoamingEnemy) {
+      dojoRoamingEnemy.animTime += dt;
+      oppPos = dojoRoamingEnemy.position;
+    }
+    world.update(elapsedTime, dt, player.position);
+    dojoLobby.updateStagingCamera(dt, lockOnCamera.camera, player.position, oppPos);
     return;
   }
 
@@ -1548,10 +1753,41 @@ function fixedUpdate(dt) {
       const e = roamingEnemies[i];
       if (!e.isDead && e.root.visible) combatTargets.push(e);
     }
+  } else if (dojoRoamingEnemy && !dojoRoamingEnemy.isDead) {
+    combatTargets.push(dojoRoamingEnemy);
   }
   combat.updateSoftTargetPreview(combatTargets, moveWorldDir, forward);
 
-  if (!combat.duelEnded) {
+  // M15: Cliff Climbing, Ledge Mantling & Deep River/Lake Swimming Traversal Pass
+  const wantsJump = !combat.duelEnded && input.jumpBuffer > 0;
+  const wantsWallJump =
+    !combat.duelEnded &&
+    traversal.isClimbing &&
+    ((input.spaceHeld && input.spaceHoldTime < 0.09) || input.dodgeBuffer > 0);
+  const sprintHeldNow =
+    !combat.duelEnded &&
+    (input.isSprinting() || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
+  const trav = combat.duelEnded
+    ? { handledJump: false, handledDodge: false, skipPlayerMove: false }
+    : traversal.update(simDt, {
+        player,
+        moveWorldDir,
+        axes,
+        sprintHeld: sprintHeldNow,
+        jumpPressed: wantsJump,
+        dodgePressed: wantsWallJump,
+        audio,
+        impactVfx,
+        onCallout: (text, tone) => hud.showCallout(text, tone),
+      });
+
+  if (trav.handledJump) input.consumeJump();
+  if (trav.handledDodge) {
+    input.consumeDodge();
+    input.spaceHeld = false;
+  }
+
+  if (!combat.duelEnded && !trav.skipPlayerMove) {
     const preSpeed = Math.hypot(player.velocity.x, player.velocity.z);
     if (input.consumeJump()) {
       const jumpNum = player.startJump();
@@ -1570,11 +1806,12 @@ function fixedUpdate(dt) {
     if (input.consumeBlink()) {
       const blink = player.performShadowBlink(moveWorldDir, combat.currentSoftTarget);
       if (blink) {
-        resolveWorldCollision(player.position, player.radius);
+        resolveWorldCollision(player.position, player.radius, { allowWater: true });
         player.position.y = getTerrainHeight(player.position.x, player.position.z);
         impactVfx.spawnAfterimages(blink.startPos, player.position, player.facingYaw, 4);
         audio.playShadowBlink();
         hud.showCallout('SHADOW-BLINK', 'blue');
+        dojoLobby.markTutorialStep('ghoststep');
       }
     }
 
@@ -1586,9 +1823,14 @@ function fixedUpdate(dt) {
         moveWorldDir.lengthSq() > 0.001 ? moveWorldDir : null,
         { isSprinting: wantsSlide }
       );
-      if (started && player.isSliding) {
-        impactVfx.spawnFootstepDust(player.position, true);
-        audio.playWhoosh(false, 'twinBlades');
+      if (started) {
+        dojoLobby.markTutorialStep('dodge');
+        if (player.isSliding) {
+          impactVfx.spawnFootstepDust(player.position, true);
+          audio.playWhoosh(false, 'twinBlades');
+        } else {
+          audio.playRollFoley();
+        }
       }
     }
     combat.handlePlayerInput(input, simDt, {
@@ -1610,19 +1852,24 @@ function fixedUpdate(dt) {
         ? lockedRoamingEnemy.position
         : null;
 
+  const savedTravPosY = player.position.y;
   player.update(simDt, {
-    moveWorldDir: combat.duelEnded ? null : moveWorldDir,
-    sprint: !combat.duelEnded && input.isSprinting(),
+    moveWorldDir: combat.duelEnded || trav.skipPlayerMove ? null : moveWorldDir,
+    sprint: !combat.duelEnded && !trav.skipPlayerMove && input.isSprinting(),
     lockTarget: activeLockPos,
   });
+  if (traversal.isActive) {
+    player.position.y = savedTravPosY;
+  }
 
   // Cloud-Vault Landing & Aerial Plunge Radial Shockwave
   if (player.landedPlunge) {
-    combat.triggerPlungeShockwave(
-      bosses,
-      isSparringDojo ? [] : roamingEnemies,
-      handleRoamingEnemyKilled
-    );
+    const plungeRoamers = isSparringDojo
+      ? dojoRoamingEnemy
+        ? [dojoRoamingEnemy]
+        : []
+      : roamingEnemies;
+    combat.triggerPlungeShockwave(bosses, plungeRoamers, handleRoamingEnemyKilled);
   } else if (player.justLanded) {
     const landSurface = getFootstepSurface(player.position);
     if (landSurface === 'water') impactVfx.spawnWaterSplash(player.position);
@@ -1632,6 +1879,10 @@ function fixedUpdate(dt) {
 
   // Dynamic FOV widening (+4 deg) on Sprint, Leap, Slide or active attack lunge
   const pSpeed = Math.hypot(player.velocity.x, player.velocity.z);
+  dojoLobby.tickTutorialMovement(simDt, pSpeed);
+  if (player.justFinishedRoll) {
+    impactVfx.spawnFootstepDust(player.position, true);
+  }
   const isFastMotion =
     (!combat.duelEnded && input.isSprinting() && pSpeed > 5.0) ||
     player.isAirborne ||
@@ -1639,21 +1890,25 @@ function fixedUpdate(dt) {
     Boolean(player.attack && player.attack.phase === 'active');
   lockOnCamera.setMotionFov(isFastMotion);
 
-  // Synced Surface-Aware Footsteps + Environmental Contact VFX
+  // Synced Surface-Aware Footsteps + Environmental Contact VFX (suppressed during climbing/swimming)
   footstepVfxTimer = Math.max(0, footstepVfxTimer - simDt);
-  if (player.consumeFootstepEvent()) {
-    const surface = getFootstepSurface(player.position);
-    audio.playFootstep(surface);
-    if (surface === 'water') {
-      impactVfx.spawnWaterSplash(player.position);
-    } else if (pSpeed > 5.2) {
-      impactVfx.spawnFootstepDust(player.position, false);
+  if (!traversal.isActive) {
+    if (player.consumeFootstepEvent()) {
+      const surface = getFootstepSurface(player.position);
+      audio.playFootstep(surface);
+      if (surface === 'water') {
+        impactVfx.spawnWaterSplash(player.position);
+      } else if (pSpeed > 5.2) {
+        impactVfx.spawnFootstepDust(player.position, false);
+      }
+    } else if (pSpeed > 5.2 && !player.isDodging && !player.isAirborne && footstepVfxTimer <= 0) {
+      footstepVfxTimer = 0.24;
+      const surface = getFootstepSurface(player.position);
+      if (surface === 'water') impactVfx.spawnWaterSplash(player.position);
+      else impactVfx.spawnFootstepDust(player.position, false);
     }
-  } else if (pSpeed > 5.2 && !player.isDodging && !player.isAirborne && footstepVfxTimer <= 0) {
-    footstepVfxTimer = 0.24;
-    const surface = getFootstepSurface(player.position);
-    if (surface === 'water') impactVfx.spawnWaterSplash(player.position);
-    else impactVfx.spawnFootstepDust(player.position, false);
+  } else {
+    player.consumeFootstepEvent();
   }
   if (prevPlayerDodging && !player.isDodging) {
     impactVfx.spawnFootstepDust(player.position, true);
@@ -1685,12 +1940,16 @@ function fixedUpdate(dt) {
     impactVfx.spawnGroundScrapeSparks(bladeTip);
   }
 
-  // Update all 4 bosses (engaged boss fights; others maintain ambient idle pose at landmark)
+  // Update all bosses (engaged boss fights; passive dummy mode keeps opponent standing peacefully!)
   for (const b of bosses) {
     if (!b.root.visible) continue;
     const isEngaged = b === engagedBoss && !b.isDead;
+    if (isEngaged && combat.isPassiveDummy && b.hp < b.maxHp * 0.25) {
+      b.hp = b.maxHp;
+      b.posture = b.maxPosture;
+    }
     b.update(simDt, {
-      moveWorldDir: isEngaged ? bossMoveDir : null,
+      moveWorldDir: isEngaged && !combat.isPassiveDummy ? bossMoveDir : null,
       sprint: false,
       lockTarget: isEngaged ? player.position : null,
     });
@@ -1700,20 +1959,83 @@ function fixedUpdate(dt) {
     }
   }
 
-  combat.updateAttacks(simDt);
-
-  // Update & fight 10 Roaming Open-World Ink Enemies
-  if (!isSparringDojo && !combat.duelEnded) {
-    for (let i = 0; i < roamingEnemies.length; i++) {
-      const e = roamingEnemies[i];
-      if (!e.isDead) {
-        e.update(simDt, player, e === lockedRoamingEnemy);
+  const activeDojoRoamers = dojoRoamingEnemy ? [dojoRoamingEnemy] : [];
+  const activeRoamers = isSparringDojo ? activeDojoRoamers : roamingEnemies;
+  const onDojoRoamerSlain = (slain) => {
+    triggerQiAbsorption(slain.position, 14, 0x52e8a8);
+    hud.showCallout(`${slain.name} DEFEATED · RESPAWNING`, 'gold');
+    setTimeout(() => {
+      if (dojoRoamingEnemy === slain && isSparringDojo) {
+        slain.respawn();
       }
+    }, 1350);
+  };
+  combat.updateAttacks(simDt, activeRoamers, isSparringDojo ? onDojoRoamerSlain : handleRoamingEnemyKilled);
+
+  // Update & fight Roaming Enemies (32 in Open World OR selected Roaming Archetype in Sparring Dojo!)
+  if (!combat.duelEnded) {
+    if (!isSparringDojo) {
+      for (let i = 0; i < roamingEnemies.length; i++) {
+        const e = roamingEnemies[i];
+        if (!e.isDead) {
+          e.update(simDt, player, e === lockedRoamingEnemy);
+        }
+      }
+      combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled, simDt);
+    } else if (dojoRoamingEnemy) {
+      if (!dojoRoamingEnemy.isDead) {
+        if (combat.isPassiveDummy) {
+          // Passive Practice Dummy: stands peacefully in place without attacking & auto-restores HP
+          if (dojoRoamingEnemy.hp < dojoRoamingEnemy.maxHp * 0.25) {
+            dojoRoamingEnemy.hp = dojoRoamingEnemy.maxHp;
+            dojoRoamingEnemy.posture = dojoRoamingEnemy.maxPosture;
+          }
+          dojoRoamingEnemy.attack = null;
+          dojoRoamingEnemy.aiCooldown = 99;
+          dojoRoamingEnemy.animTime += simDt;
+          if (dojoRoamingEnemy.hitFlashTimer > 0) {
+            dojoRoamingEnemy.hitFlashTimer = Math.max(0, dojoRoamingEnemy.hitFlashTimer - simDt);
+          }
+          if (dojoRoamingEnemy.hurtTimer > 0) {
+            dojoRoamingEnemy.hurtTimer = Math.max(0, dojoRoamingEnemy.hurtTimer - simDt);
+          }
+          if (dojoRoamingEnemy.knockbackVel.lengthSq() > 0.001) {
+            dojoRoamingEnemy.position.addScaledVector(dojoRoamingEnemy.knockbackVel, simDt);
+            dojoRoamingEnemy.knockbackVel.multiplyScalar(Math.exp(-10 * simDt));
+            resolveWorldCollision(dojoRoamingEnemy.position, dojoRoamingEnemy.radius);
+            dojoRoamingEnemy.root.position.copy(dojoRoamingEnemy.position);
+          }
+          dojoRoamingEnemy.facingYaw = Math.atan2(
+            player.position.x - dojoRoamingEnemy.position.x,
+            player.position.z - dojoRoamingEnemy.position.z
+          );
+          dojoRoamingEnemy.root.rotation.y = dojoRoamingEnemy.facingYaw;
+          dojoRoamingEnemy.inkMat.emissive.setHex(
+            dojoRoamingEnemy.hitFlashTimer > 0 ? 0xb82428 : 0x000000
+          );
+          dojoRoamingEnemy.bodyGroup.rotation.x = dojoRoamingEnemy.hurtTimer > 0 ? -0.22 : 0;
+          dojoRoamingEnemy.barSprite.visible = true;
+          dojoRoamingEnemy._redrawBar(true);
+        } else {
+          dojoRoamingEnemy.update(simDt, player, true);
+        }
+      }
+      combat.updateRoamingCombat([dojoRoamingEnemy], onDojoRoamerSlain, simDt);
     }
-    combat.updateRoamingCombat(roamingEnemies, handleRoamingEnemyKilled, simDt);
   }
 
-  resolveWorldCollision(player.position, player.radius);
+  resolveWorldCollision(player.position, player.radius, {
+    allowWater: true,
+    skipGroundSnap: traversal.isActive,
+  });
+  if (!traversal.isActive && player.root) {
+    player.root.position.set(
+      player.position.x,
+      player.position.y + (player.airHeight || 0),
+      player.position.z
+    );
+  }
+  traversal.applyPoseOverride(player);
 
   // Player Sword Trails + Flung Ink Droplets
   const playerEmitting = Boolean(player.attack && player.attack.phase === 'active');
@@ -1821,7 +2143,12 @@ function fixedUpdate(dt) {
   );
   lockOnCamera.update(dt, playerCamAnchor, camTargetPos, { isSprintingForward });
   world.update(elapsedTime, dt, player.position);
-  hud.update(dt, { player, boss: activeBoss, stats: combat.stats });
+  hud.update(dt, {
+    player,
+    boss: activeBoss,
+    stats: combat.stats,
+    traversalStatus: traversal.getStatusLabel(),
+  });
   minimap.update(
     player.position,
     player.facingYaw,

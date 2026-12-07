@@ -1,6 +1,64 @@
 import * as THREE from 'three';
 import { applyInkOutline } from '../vfx/InkStyle.js';
 import { loadOptionalRig } from './ModelLoader.js';
+import {
+  STRIKE_PROFILES,
+  Spring1D,
+  bell,
+  clamp,
+  clamp01,
+  damp,
+  easeInOutCubic,
+  easeInOutSine,
+  easeOutBack,
+  easeOutCubic,
+  gaitLeg,
+  layeredNoise,
+  lerp,
+  smootherstep,
+  smoothstep,
+  snapEase,
+  strikeCurve,
+  strikeTimeline,
+} from '../animation/AnimationCurves.js';
+import { SpringChain } from '../animation/SpringChain.js';
+import {
+  ARM_KEYS,
+  DEFAULT_ARM_POSE,
+  HEAVY_STYLES,
+  KNOWN_STYLES,
+  MEDIUM_WEAPONS,
+  SPIN_STYLES,
+  SPRINT_POSE,
+  SPRINT_POSE_BARE,
+  SPRINT_POSE_DUAL,
+  THRUST_STYLES,
+  THRUST_WEAPONS,
+  WIDE_STANCE_STYLES,
+  createPoseScratch,
+  getGuardPose,
+  getReadyPose,
+  mix3,
+  spinAngle,
+} from '../animation/StancePoses.js';
+
+// Shared leg-IK dimensions & scratch objects (zero per-frame allocations)
+const LEG_HIP_X = 0.155;
+const LEG_HIP_Y = -0.04;
+const LEG_THIGH = 0.45;
+const LEG_SHIN = 0.45;
+const LEG_ANKLE_Y = 0.045;
+const JAW_REST_PITCH = 0.0;
+
+const _blendQ = new THREE.Quaternion();
+const _blendV = new THREE.Vector3();
+const _ikHip = new THREE.Vector3();
+const _ikD = new THREE.Vector3();
+const _ikQ = new THREE.Quaternion();
+const _ikQ2 = new THREE.Quaternion();
+const _ikE = new THREE.Euler(0, 0, 0, 'XYZ');
+const _tmpV = new THREE.Vector3();
+const _clothKick = new THREE.Vector3();
 
 export const CHARACTER_CLASSES = {
   shadowRonin: {
@@ -54,8 +112,8 @@ const PALETTES = {
     odachiGuard: 0xdba33b,
     iframeGlow: 0xe62e36,
     staggerColor: 0xe62e36,
-    scale: 1.0,
-    shoulderHalfWidth: 0.23,
+    scale: 1.22, // Heroic Shadow Fight 2 commanding screen presence
+    shoulderHalfWidth: 0.255,
     bladeLength: 1.18,
     maxHp: 100,
     maxPosture: 100,
@@ -69,8 +127,8 @@ const PALETTES = {
     guard: 0xdba33b,
     iframeGlow: 0xe6b24c,
     staggerColor: 0xd99b26,
-    scale: 1.18,
-    shoulderHalfWidth: 0.29,
+    scale: 1.42,
+    shoulderHalfWidth: 0.31,
     bladeLength: 1.68,
     maxHp: 280,
     maxPosture: 130,
@@ -83,12 +141,7 @@ function shortestAngleDiff(current, target) {
   return diff;
 }
 
-function easeOutCubic(t) {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 3);
-}
-
-function applySubtleInkRim(material, rimHex = 0x7a8ca6, strength = 0.26) {
+function applySubtleInkRim(material, rimHex = 0x9eb8da, strength = 0.36) {
   const rimColor = new THREE.Color(rimHex);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uInkRimColor = { value: rimColor };
@@ -98,17 +151,23 @@ function applySubtleInkRim(material, rimHex = 0x7a8ca6, strength = 0.26) {
       shader.fragmentShader.replace(
         '#include <dithering_fragment>',
         `
+        vec3 inkN = normalize(normal);
         vec3 inkViewDir = normalize(vViewPosition);
-        float inkRim = pow(1.0 - clamp(abs(dot(normalize(normal), inkViewDir)), 0.0, 1.0), 2.8);
-        gl_FragColor.rgb += uInkRimColor * inkRim * uInkRimStrength;
+        float ndv = clamp(abs(dot(inkN, inkViewDir)), 0.0, 1.0);
+        // Crisp Shadow Fight 2 / Sekiro dual-band moonlight Fresnel rim
+        float broadRim = pow(1.0 - ndv, 2.35);
+        float crispRim = smoothstep(0.54, 0.92, 1.0 - ndv);
+        float topKey = 0.72 + 0.38 * clamp(inkN.y * 0.5 + 0.5, 0.0, 1.0);
+        float rimFinal = (broadRim * 0.58 + crispRim * 0.62) * topKey;
+        gl_FragColor.rgb += uInkRimColor * rimFinal * uInkRimStrength;
         #include <dithering_fragment>
         `
       );
   };
 }
 
-// === Shared Sculpted Shadow-Fight-2 Anatomical LatheGeometries ===
-function makeLathe(points, segments = 12) {
+// === Shared Sculpted Shadow-Fight-2 & Sekiro Anatomical LatheGeometries ===
+function makeLathe(points, segments = 14) {
   const pts = points.map(([r, y]) => new THREE.Vector2(r, y));
   const geo = new THREE.LatheGeometry(pts, segments);
   geo.computeVertexNormals();
@@ -116,58 +175,73 @@ function makeLathe(points, segments = 12) {
 }
 
 const ANATOMY_GEO = {
-  // Grounded athletic pelvis / hip block (origin at center)
+  // Grounded athletic pelvis / iliac hip block (origin at center)
   pelvis: makeLathe([
-    [0.08, -0.09],
-    [0.145, -0.02],
-    [0.135, 0.06],
-    [0.105, 0.11],
+    [0.084, -0.095],
+    [0.158, -0.025],
+    [0.148, 0.052],
+    [0.104, 0.11],
   ]),
-  // Narrow athletic waist / lower abdomen (origin at base y=0)
+  // Narrow cinched athletic waist flaring into obliques & lower ribcage (origin at base y=0)
   lowerSpine: makeLathe([
     [0.102, 0.0],
-    [0.092, 0.09],
-    [0.108, 0.2],
-    [0.128, 0.26],
+    [0.086, 0.085],
+    [0.108, 0.18],
+    [0.142, 0.26],
   ]),
-  // Broad V-tapered upper chest / ribcage / lats (origin at base y=0)
+  // Commanding Shadow Fight 2 V-tapered upper chest, lats & trapezius shelf
   upperChest: makeLathe([
-    [0.122, 0.0],
-    [0.165, 0.14],
-    [0.195, 0.28],
-    [0.175, 0.35],
-    [0.085, 0.4],
+    [0.132, 0.0],
+    [0.182, 0.12],
+    [0.232, 0.275],
+    [0.205, 0.355],
+    [0.086, 0.415],
   ]),
-  // Sculpted bicep/tricep upper arm (origin at shoulder y=0, extends down to -0.34)
+  // Sculpted deltoid-to-bicep/tricep upper arm taper (origin at shoulder y=0, extends down to -0.34)
   upperArm: makeLathe([
     [0.044, -0.34],
-    [0.052, -0.26],
-    [0.068, -0.15],
-    [0.072, -0.06],
-    [0.058, 0.0],
+    [0.056, -0.265],
+    [0.084, -0.155],
+    [0.088, -0.055],
+    [0.068, 0.0],
   ]),
-  // Sculpted brachioradialis forearm taper (origin at elbow y=0, extends down to -0.32)
+  // Layered haori / kimono half-sleeve drape over upper arm
+  sleeveDrape: makeLathe([
+    [0.114, -0.26],
+    [0.106, -0.17],
+    [0.098, -0.07],
+    [0.082, 0.01],
+  ], 10),
+  // Pronounced brachioradialis forearm tapering sharply to slender martial wrist (0 to -0.32)
   forearm: makeLathe([
     [0.032, -0.32],
-    [0.042, -0.2],
-    [0.056, -0.08],
-    [0.048, 0.0],
+    [0.044, -0.21],
+    [0.068, -0.085],
+    [0.054, 0.0],
   ]),
-  // Athletic quad/hamstring thigh taper (origin at hip y=0, extends down to -0.45)
+  // Muscular quad/hamstring thigh sweep tapering cleanly into knee (0 to -0.45)
   thigh: makeLathe([
-    [0.056, -0.45],
-    [0.072, -0.32],
-    [0.096, -0.16],
-    [0.092, -0.04],
-    [0.076, 0.0],
+    [0.058, -0.45],
+    [0.082, -0.32],
+    [0.114, -0.16],
+    [0.106, -0.045],
+    [0.084, 0.0],
   ]),
-  // Sculpted gastrocnemius calf / shin taper (origin at knee y=0, extends down to -0.45)
+  // Layered pleated hakama trouser shell flaring mid-thigh and cinching cleanly above knee
+  hakamaShell: makeLathe([
+    [0.082, -0.43],
+    [0.148, -0.31],
+    [0.152, -0.17],
+    [0.126, -0.04],
+    [0.102, 0.0],
+  ], 10),
+  // Sculpted gastrocnemius calf flaring high and tapering tightly to ankle (0 to -0.45)
   shin: makeLathe([
     [0.036, -0.45],
     [0.044, -0.34],
-    [0.072, -0.18],
-    [0.064, -0.06],
-    [0.054, 0.0],
+    [0.086, -0.17],
+    [0.074, -0.055],
+    [0.058, 0.0],
   ]),
 };
 
@@ -205,8 +279,8 @@ export class Fighter {
           eyeGlow: bossConfig.eyeGlow,
           guard: bossConfig.accent,
           staggerColor: bossConfig.accent,
-          scale: bossConfig.scale,
-          shoulderHalfWidth: bossConfig.shoulderHalfWidth,
+          scale: (bossConfig.scale || 1.18) * 1.18,
+          shoulderHalfWidth: (bossConfig.shoulderHalfWidth || 0.28) * 1.06,
           maxHp: bossConfig.maxHp,
           maxPosture: bossConfig.maxPosture,
         }
@@ -280,16 +354,31 @@ export class Fighter {
     this.sprintSpeed = role === 'player' ? 8.8 : 7.5;
     this.radius = role === 'player' ? 0.55 : 0.65;
 
-    // Dodge roll, Sprint-Slide, Cloud-Vault Jump & Shadow-Blink mobility state
+    // Dodge roll, Somersault, Handspring, Sidestep, Sprint-Slide, Cloud-Vault & Shadow-Blink
     this.isDodging = false;
     this.isSliding = false;
+    this.dodgeKind = 'roll'; // 'roll' | 'backflip' | 'sidestep' | 'slide'
+    this.dodgeSideSign = 1;
     this.dodgeTimer = 0;
-    this.dodgeDuration = 0.44;
-    this.iframeDuration = 0.34;
+    this.dodgeDuration = 0.46;
+    this.iframeDuration = 0.35;
     this.dodgeCooldown = 0;
     this.dodgeSpeed = 13.0;
     this.dodgeDir = new THREE.Vector3(0, 0, 1);
     this.dodgeCounterTimer = 0;
+    this.justFinishedRoll = false;
+
+    // Face animation, Qi meridian pulse & Cultivation gathering animation state
+    this._blinkTimer = 2.4 + Math.random() * 2.2;
+    this._blinkActive = 0;
+    this.qiPulseTimer = 0;
+    this.qiPulseMax = 1.0;
+    this.qiGatherTimer = 0;
+    this.headbandRibbons = [];
+    this.meridianMeshes = [];
+    this.fanOpenAmount = 0.14;
+    this.umbrellaOpenAmount = 0.15;
+    this.umbrellaSpinAngle = 0;
 
     // Cloud-Vault Leap & Double Jump vertical kinematics
     this.airHeight = 0;
@@ -312,11 +401,68 @@ export class Fighter {
     this.localMoveX = 0;
     this.localMoveZ = 0;
 
+    // Choreographed animation, IK, pose-blending & facial micro-animation state
+    this._idleSeed = role === 'boss' ? 2.3 : Math.random() * 6.28;
+    this._gaitCycle = 0;
+    this._gaitL = { sweep: 0, lift: 0, stance: 1, stanceT: 0, swingT: 0 };
+    this._gaitR = { sweep: 0, lift: 0, stance: 1, stanceT: 0, swingT: 0 };
+    this._prevStanceL = 1;
+    this._prevStanceR = 1;
+    this._moveBlend = 0;
+    this._sprintBlend = 0;
+    this._guardBlend = 0;
+    this._moveDirX = 0;
+    this._moveDirZ = 1;
+    this._prevLocalZ = 0;
+    this._accelLean = 0;
+    this._frontStepLift = 0;
+    this._poseTmp = createPoseScratch();
+    this._timeline = {};
+    this._strikeSide = 1;
+    this._poseStateKey = '';
+    this._poseBlendRate = 16;
+    this._poseBlendTimer = 0;
+    this._poseInit = false;
+    this._poseJoints = [];
+    this._posePrevQ = [];
+    this._posePrevBodyPos = new THREE.Vector3();
+    this._posePrevPelvisPos = new THREE.Vector3();
+
+    // Combat event & facial spring state
+    this._prevHp = this.hp;
+    this._prevPosture = this.posture;
+    this._impactTimer = 0;
+    this._impactStrength = 0;
+    this._impactSide = 1;
+    this._postureStrain = 0;
+    this._comboCount = 0;
+    this._comboHeat = 0;
+    this._sinceAttack = 10;
+    this._lastAttackRef = null;
+    this._atkStartPos = position.clone();
+    this._hitStartPos = position.clone();
+    this._flipTimer = 0;
+    this._prevJumps = 0;
+    this._wasAirborne = false;
+    this._fallSpeed = 0;
+    this._landTimer = 0;
+    this._landImpact = 0;
+    this._gazeYaw = 0;
+    this._gazePitch = 0;
+    this._saccadeTimer = 1.2 + Math.random() * 1.8;
+    this._saccadeX = 0;
+    this._saccadeY = 0;
+    this._headPitchSpring = new Spring1D(220, 18, 0);
+    this._headRollSpring = new Spring1D(200, 16, 0);
+    this._jawSpring = new Spring1D(260, 20, 0);
+
     this._iframeMaterials = [];
     this.scarfSegments = [];
     this.sashTails = [];
     this.cloakPanels = [];
     this.ribbons = [];
+    this.clothChains = [];
+    this._bodyCollider = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.2 };
     this.headgearGroups = {};
     this.mantleGroups = {};
     this.externalRig = null;
@@ -389,6 +535,122 @@ export class Fighter {
     this.facingYaw = this.role === 'player' ? Math.PI : 0;
     this._prevYaw = this.facingYaw;
     this._yawVel = 0;
+
+    this._prevHp = this.hp;
+    this._prevPosture = this.posture;
+    this._impactTimer = 0;
+    this._impactStrength = 0;
+    this._postureStrain = 0;
+    this._comboCount = 0;
+    this._comboHeat = 0;
+    this._sinceAttack = 10;
+    this._lastAttackRef = null;
+    this._atkStartPos.copy(this.spawnPosition);
+    this._hitStartPos.copy(this.spawnPosition);
+    this._flipTimer = 0;
+    this._prevJumps = 0;
+    this._wasAirborne = false;
+    this._fallSpeed = 0;
+    this._landTimer = 0;
+    this._moveBlend = 0;
+    this._sprintBlend = 0;
+    this._guardBlend = 0;
+    this._accelLean = 0;
+    this._prevLocalZ = 0;
+    this._poseInit = false;
+    this._poseStateKey = '';
+    this._poseBlendTimer = 0;
+    this._headPitchSpring.reset(0);
+    this._headRollSpring.reset(0);
+    this._jawSpring.reset(0);
+    for (let i = 0; i < this.clothChains.length; i++) {
+      this.clothChains[i].reset();
+    }
+  }
+
+  /**
+   * Builds a multi-segment articulated cloth/ribbon strip and registers a world-space
+   * damped SpringChain so turns, jumps, rolls and spinning finishers whip the cloth crisply.
+   */
+  _buildClothChain(
+    parent,
+    {
+      pos = [0, 0, 0],
+      segCount = 3,
+      segLen = 0.16,
+      widthStart = 0.055,
+      widthEnd = 0.032,
+      thickness = 0.014,
+      mat,
+      trimMat = null,
+      restDir = new THREE.Vector3(0, -0.78, -0.62),
+      curl = 0.24,
+      stiffness = 0.1,
+      tipStiffness = 0.022,
+      damping = 0.93,
+      gravity = 9.8,
+      flutter = 1.8,
+      flutterFreq = 8.5,
+      twist = 0.28,
+      visibilityRoot = null,
+      seed = Math.random() * 12,
+    }
+  ) {
+    const pivots = [];
+    let cur = parent;
+    for (let i = 0; i < segCount; i++) {
+      const f = segCount > 1 ? i / (segCount - 1) : 0;
+      const w = lerp(widthStart, widthEnd, f);
+      const pv = new THREE.Group();
+      if (i === 0) pv.position.set(pos[0], pos[1], pos[2]);
+      else pv.position.set(0, -segLen, 0);
+
+      const segMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, segLen * 1.06, thickness),
+        mat
+      );
+      segMesh.position.y = -segLen * 0.5;
+      segMesh.castShadow = true;
+      pv.add(segMesh);
+
+      if (trimMat && i === segCount - 1) {
+        const hem = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 0.008, Math.min(0.08, segLen * 0.34), thickness + 0.005),
+          trimMat
+        );
+        hem.position.y = -segLen + Math.min(0.04, segLen * 0.17);
+        pv.add(hem);
+      }
+
+      cur.add(pv);
+      pivots.push(pv);
+      cur = pv;
+    }
+
+    const chain = new SpringChain({
+      pivots,
+      segmentLength: segLen,
+      restDir,
+      curl,
+      stiffness,
+      tipStiffness,
+      damping,
+      gravity,
+      flutter,
+      flutterFreq,
+      twist,
+      collider: this._bodyCollider,
+      visibilityRoot,
+      seed,
+    });
+    this.clothChains.push(chain);
+    return { root: pivots[0], pivots, chain };
+  }
+
+  _kickCloth(vec, scale = 1) {
+    for (let i = 0; i < this.clothChains.length; i++) {
+      this.clothChains[i].addImpulse(vec, scale);
+    }
   }
 
   _buildBladeMesh({ length, width = 0.056, hiltLength = 0.3, guardColor, inkMat }) {
@@ -581,27 +843,251 @@ export class Fighter {
     return { group, baseAnchor, tipAnchor };
   }
 
+  /**
+   * M14: Iron-Ribbed Folding Fan (Tessen) — 7 articulated metallic-silk ribs that snap open on swings!
+   */
+  _buildFanMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0xbac4d4,
+      roughness: 0.28,
+      metalness: 0.84,
+    });
+    const silkMat = new THREE.MeshStandardMaterial({
+      color: 0x16222c,
+      roughness: 0.52,
+      metalness: 0.2,
+      side: THREE.DoubleSide,
+    });
+
+    // Pivot rivet base in warrior's hand
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.045, 10), accentMat);
+    rivet.rotation.z = Math.PI * 0.5;
+    group.add(rivet);
+
+    const ribs = [];
+    const ribCount = 7;
+    for (let i = 0; i < ribCount; i++) {
+      const ribPivot = new THREE.Group();
+      const frac = i / (ribCount - 1) - 0.5; // -0.5 .. +0.5
+      // Metallic iron rib spine
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.56, 0.022), metalMat);
+      rib.position.y = 0.28;
+      rib.castShadow = true;
+      rib.userData.skipInkOutline = true;
+      ribPivot.add(rib);
+
+      // Metallic-silk leaf panel bridging adjacent ribs
+      if (i < ribCount - 1) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.34, 0.135), silkMat);
+        panel.position.set(0, 0.39, 0.062);
+        panel.userData.skipInkOutline = true;
+        ribPivot.add(panel);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.042, 0.14), accentMat);
+        trim.position.set(0, 0.55, 0.065);
+        trim.userData.skipInkOutline = true;
+        ribPivot.add(trim);
+      }
+
+      // Razor iron fan tip serration
+      const tipBlade = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.09, 4), metalMat);
+      tipBlade.position.y = 0.6;
+      tipBlade.userData.skipInkOutline = true;
+      ribPivot.add(tipBlade);
+
+      group.add(ribPivot);
+      ribs.push({ pivot: ribPivot, frac });
+    }
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 0.22, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 0.68, 0);
+    group.add(tipAnchor);
+
+    return { group, ribs, baseAnchor, tipAnchor };
+  }
+
+  /**
+   * M14: Murim Colossal Greatsword (Xuan Iron Zhanmadao) — massive blackened-steel slab with ring pommel & tassel!
+   */
+  _buildGreatswordMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x161922,
+      roughness: 0.3,
+      metalness: 0.85,
+      emissive: 0x100806,
+      emissiveIntensity: 0.14,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xdba33b,
+      roughness: 0.35,
+      metalness: 0.72,
+    });
+
+    // Long two-handed wrapped hilt + iron ring pommel + crimson cloth tassel
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.52, 8), inkMat);
+    hilt.position.y = -0.14;
+    group.add(hilt);
+
+    const ringPommel = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 7, 14), goldMat);
+    ringPommel.position.y = -0.45;
+    group.add(ringPommel);
+
+    const pommelTassel = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 6), accentMat);
+    pommelTassel.rotation.x = Math.PI;
+    pommelTassel.position.y = -0.62;
+    group.add(pommelTassel);
+
+    // Massive forged crossguard
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.34), goldMat);
+    guard.position.y = 0.14;
+    group.add(guard);
+
+    // Colossal broad blackened-steel slab + beveled crimson/gold fuller
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.046, 1.56, 0.22), steelMat);
+    slab.position.set(0, 0.96, 0);
+    slab.castShadow = true;
+    slab.userData.skipInkOutline = true;
+    group.add(slab);
+
+    const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.052, 1.18, 0.042), goldMat);
+    fuller.position.set(0, 0.92, -0.025);
+    fuller.userData.skipInkOutline = true;
+    group.add(fuller);
+
+    const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 1.54, 0.045), accentMat);
+    edgeStrip.position.set(0, 0.96, 0.115);
+    edgeStrip.userData.skipInkOutline = true;
+    group.add(edgeStrip);
+
+    // Chiseled heavy cleaver tip
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 4), steelMat);
+    tip.position.set(0, 1.9, 0);
+    tip.scale.set(0.32, 1, 1.12);
+    tip.userData.skipInkOutline = true;
+    group.add(tip);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 0.25, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 2.08, 0);
+    group.add(tipAnchor);
+
+    return { group, baseAnchor, tipAnchor };
+  }
+
+  /**
+   * M14: Bladed Steel Umbrella (Jianghu Parasol) — opens into a spinning defensive shield on Block/Deflect
+   * and snaps closed into a razor-tipped rapier on thrust combos!
+   */
+  _buildUmbrellaMesh({ accentMat, inkMat }) {
+    const group = new THREE.Group();
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0xaab4c6,
+      roughness: 0.26,
+      metalness: 0.85,
+    });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: 0x9c1822,
+      roughness: 0.48,
+      metalness: 0.22,
+      side: THREE.DoubleSide,
+    });
+
+    // Lacquered iron handle shaft & razor ferrule tip
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 1.48, 8), inkMat);
+    shaft.position.y = 0.52;
+    shaft.castShadow = true;
+    group.add(shaft);
+
+    const handleHook = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12, Math.PI), accentMat);
+    handleHook.position.set(0, -0.22, -0.04);
+    handleHook.rotation.z = Math.PI;
+    group.add(handleHook);
+
+    // Razor steel umbrella spear point at top
+    const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.34, 4), metalMat);
+    spearTip.position.y = 1.42;
+    spearTip.userData.skipInkOutline = true;
+    group.add(spearTip);
+
+    // Articulated spinning canopy assembly (scales smoothly open/closed!)
+    const canopyGroup = new THREE.Group();
+    canopyGroup.position.y = 1.24;
+
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(0.74, 0.32, 8, 1, true), canopyMat);
+    dome.position.y = -0.16;
+    dome.castShadow = true;
+    dome.userData.skipInkOutline = true;
+    canopyGroup.add(dome);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.016, 6, 16), metalMat);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.y = -0.31;
+    rim.userData.skipInkOutline = true;
+    canopyGroup.add(rim);
+
+    // 8 steel umbrella ribs with bladed edge tips
+    for (let r = 0; r < 8; r++) {
+      const ang = (r / 8) * Math.PI * 2;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.018, 0.78), metalMat);
+      rib.position.set(Math.sin(ang) * 0.36, -0.17, Math.cos(ang) * 0.36);
+      rib.rotation.y = ang;
+      rib.rotation.x = 0.42;
+      rib.userData.skipInkOutline = true;
+      canopyGroup.add(rib);
+    }
+
+    group.add(canopyGroup);
+
+    const baseAnchor = new THREE.Object3D();
+    baseAnchor.position.set(0, 0.72, 0);
+    group.add(baseAnchor);
+
+    const tipAnchor = new THREE.Object3D();
+    tipAnchor.position.set(0, 1.58, 0);
+    group.add(tipAnchor);
+
+    return { group, canopyGroup, baseAnchor, tipAnchor };
+  }
+
   _buildRig() {
     const p = this.palette;
 
-    // Solid pitch-black sumi-e ink with subtle Fresnel muscle-contour sheen
+    // Solid pitch-black sumi-e ink with crisp Shadow Fight 2 Fresnel muscle-contour rim contrast
     const inkMat = new THREE.MeshStandardMaterial({
       color: p.ink,
-      roughness: 0.85,
+      roughness: 0.82,
+      metalness: 0.1,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
+    });
+    applySubtleInkRim(inkMat, 0x9eb8da, 0.36);
+
+    const inkDarkMat = new THREE.MeshStandardMaterial({
+      color: p.inkSecondary,
+      roughness: 0.86,
       metalness: 0.08,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-    applySubtleInkRim(inkMat, 0x8aa0ba, 0.26);
+    applySubtleInkRim(inkDarkMat, 0x8da6c8, 0.32);
+    this.inkDarkMat = inkDarkMat;
 
-    const inkDarkMat = new THREE.MeshStandardMaterial({
-      color: p.inkSecondary,
-      roughness: 0.88,
-      metalness: 0.06,
-      emissive: 0x000000,
-      emissiveIntensity: 0,
+    // Luminous Gold/Jade Qi Meridian material (pulses brightly during Qi absorption & finishers!)
+    this.meridianMat = new THREE.MeshBasicMaterial({
+      color: this.role === 'player' ? 0xf2c95c : p.accent,
+      transparent: true,
+      opacity: this.role === 'player' ? 0.28 : 0.18,
+      depthWrite: false,
     });
-    applySubtleInkRim(inkDarkMat, 0x7b90ab, 0.2);
 
     const accentMat = new THREE.MeshStandardMaterial({
       color: p.accent,
@@ -651,21 +1137,54 @@ export class Fighter {
     pelvisMesh.castShadow = true;
     this.pelvis.add(pelvisMesh);
 
-    // Obi waist sash + twin trailing waist-sash tails
-    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.162, 0.11, 12), accentMat);
-    sash.position.y = 0.04;
+    // Obi waist sash + back knot + layered haori skirt tassets + spring-chain obi tails
+    const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.166, 0.125, 14), accentMat);
+    sash.position.y = 0.042;
     sash.scale.set(1.12, 1, 0.86);
     sash.castShadow = true;
     this.pelvis.add(sash);
 
-    [-0.12, 0.12].forEach((ox, idx) => {
-      const tailPivot = new THREE.Group();
-      tailPivot.position.set(ox, 0.02, -0.11);
-      const tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.46, 0.018), accentMat);
-      tailMesh.position.y = -0.23;
-      tailPivot.add(tailMesh);
-      this.pelvis.add(tailPivot);
-      this.sashTails.push({ pivot: tailPivot, side: idx === 0 ? -1 : 1 });
+    const obiCord = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 8, 18), inkDarkMat);
+    obiCord.rotation.x = Math.PI * 0.5;
+    obiCord.scale.set(1.12, 0.86, 1);
+    obiCord.position.y = 0.045;
+    this.pelvis.add(obiCord);
+
+    const obiKnot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.06), accentMat);
+    obiKnot.position.set(0, 0.045, -0.142);
+    obiKnot.castShadow = true;
+    this.pelvis.add(obiKnot);
+
+    // Subtle side haori/kusazuri hip flaps framing the V-taper without obstructing leg motion
+    [-1, 1].forEach((side) => {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.22, 0.17), inkDarkMat);
+      flap.position.set(side * 0.195, -0.06, 0);
+      flap.rotation.z = side * 0.16;
+      flap.castShadow = true;
+      this.pelvis.add(flap);
+    });
+
+    [-0.085, 0.085].forEach((ox, idx) => {
+      const side = idx === 0 ? -1 : 1;
+      const built = this._buildClothChain(this.pelvis, {
+        pos: [ox, 0.025, -0.145],
+        segCount: 3,
+        segLen: 0.175,
+        widthStart: 0.068,
+        widthEnd: 0.038,
+        thickness: 0.016,
+        mat: accentMat,
+        restDir: new THREE.Vector3(side * 0.2, -0.82, -0.52),
+        curl: 0.24,
+        stiffness: 0.11,
+        tipStiffness: 0.025,
+        damping: 0.93,
+        flutter: 1.7,
+        flutterFreq: 7.4,
+        twist: 0.3,
+        seed: 1.7 + idx * 3.1,
+      });
+      this.sashTails.push({ pivot: built.root, side });
     });
 
     // 2. Lower Spine (athletic waist / abdomen)
@@ -685,40 +1204,71 @@ export class Fighter {
     this.torso = this.upperChest;
 
     const chestMesh = new THREE.Mesh(ANATOMY_GEO.upperChest, inkMat);
-    const chestWidth = this.role === 'boss' ? 1.3 : 1.18;
+    const chestWidth = this.role === 'boss' ? 1.32 : 1.22;
     chestMesh.scale.set(chestWidth, 1.0, 0.82);
     chestMesh.castShadow = true;
     this.upperChest.add(chestMesh);
 
-    // V-tapered haori lapel collar trim on chest front
+    // V-tapered haori lapel collar trim & folded kimono eri neckline
     [-1, 1].forEach((side) => {
-      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.34, 0.025), accentMat);
-      lapel.position.set(side * 0.075, 0.21, 0.115);
-      lapel.rotation.z = side * 0.28;
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.35, 0.026), accentMat);
+      lapel.position.set(side * 0.078, 0.21, 0.12);
+      lapel.rotation.z = side * 0.3;
       this.upperChest.add(lapel);
     });
+    const eriCollar = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.024, 8, 16), inkDarkMat);
+    eriCollar.rotation.x = Math.PI * 0.44;
+    eriCollar.position.set(0, 0.385, -0.01);
+    this.upperChest.add(eriCollar);
 
-    // Sculpted deltoid shoulder pauldrons (sode armor plates)
+    // Glowing Qi Meridian Veins (dantian core + dual collarbone & chest energy lines)
+    const dantianOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.048, 0), this.meridianMat);
+    dantianOrb.position.set(0, 0.12, 0.135);
+    dantianOrb.userData.skipInkOutline = true;
+    this.lowerSpine.add(dantianOrb);
+    this.meridianMeshes.push(dantianOrb);
+
+    const spineVein = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.32, 0.016), this.meridianMat);
+    spineVein.position.set(0, 0.2, 0.16);
+    spineVein.userData.skipInkOutline = true;
+    this.upperChest.add(spineVein);
+    this.meridianMeshes.push(spineVein);
+
     [-1, 1].forEach((side) => {
-      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), inkMat);
-      delt.scale.set(1.18, 0.95, 0.98);
+      const clavVein = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.014), this.meridianMat);
+      clavVein.position.set(side * 0.11, 0.31, 0.145);
+      clavVein.rotation.z = -side * 0.18;
+      clavVein.userData.skipInkOutline = true;
+      this.upperChest.add(clavVein);
+      this.meridianMeshes.push(clavVein);
+    });
+
+    // Sculpted deltoid shoulder pauldrons (layered sode armor plates with trim)
+    [-1, 1].forEach((side) => {
+      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.108, 12, 10), inkMat);
+      delt.scale.set(1.25, 0.96, 1.02);
       delt.position.set(side * p.shoulderHalfWidth, 0.31, 0);
       delt.castShadow = true;
       this.upperChest.add(delt);
 
-      const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.17), inkDarkMat);
-      pauldron.position.set(side * (p.shoulderHalfWidth + 0.04), 0.27, 0);
-      pauldron.rotation.z = -side * 0.26;
+      const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.165, 0.182), inkDarkMat);
+      pauldron.position.set(side * (p.shoulderHalfWidth + 0.045), 0.275, 0);
+      pauldron.rotation.z = -side * 0.28;
       pauldron.castShadow = true;
       this.upperChest.add(pauldron);
+
+      const pauldronTrim = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.026, 0.188), accentMat);
+      pauldronTrim.position.set(side * (p.shoulderHalfWidth + 0.064), 0.21, 0);
+      pauldronTrim.rotation.z = -side * 0.28;
+      this.upperChest.add(pauldronTrim);
     });
 
-    // 4. Neck & Head (independent counter-tilt & target tracking)
+    // 4. Neck & Sculpted Stylized Martial-Arts Head (hinged jaw, brow ridge, expressive eyes, spring headband ribbons)
     this.neck = new THREE.Group();
     this.neck.position.y = 0.38;
     this.upperChest.add(this.neck);
 
-    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.12, 8), inkMat);
+    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.068, 0.125, 10), inkMat);
     neckMesh.position.y = 0.05;
     this.neck.add(neckMesh);
 
@@ -726,18 +1276,71 @@ export class Fighter {
     this.headGroup.position.y = 0.09;
     this.neck.add(this.headGroup);
 
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), inkMat);
-    headMesh.scale.set(0.92, 1.06, 0.98);
-    headMesh.position.y = 0.14;
+    // Cranium + defined chiseled articulated jaw / chin pivot + brow ridge
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 14), inkMat);
+    headMesh.scale.set(0.91, 1.06, 0.98);
+    headMesh.position.y = 0.155;
     headMesh.castShadow = true;
     this.headGroup.add(headMesh);
 
+    this.jaw = new THREE.Group();
+    this.jaw.position.set(0, 0.098, 0.015);
+    const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.104, 0.136), inkMat);
+    jawMesh.position.set(0, -0.028, 0.036);
+    jawMesh.rotation.x = 0.16;
+    const chinMesh = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.052, 0.068), inkMat);
+    chinMesh.position.set(0, -0.052, 0.082);
+    chinMesh.rotation.x = 0.24;
+    this.jaw.add(jawMesh, chinMesh);
+    this.headGroup.add(this.jaw);
+
+    const browRidge = new THREE.Mesh(new THREE.BoxGeometry(0.192, 0.032, 0.068), inkDarkMat);
+    browRidge.position.set(0, 0.186, 0.132);
+    this.headGroup.add(browRidge);
+
+    // Expressive separate left/right glowing eyes + angled brow lids for blinking/narrowing/widening!
     const eyeMat = new THREE.MeshBasicMaterial({ color: p.eyeGlow });
     this.eyeMat = eyeMat;
-    const eyeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.025, 0.04), eyeMat);
-    eyeSlit.position.set(0, 0.15, 0.145);
-    eyeSlit.userData.skipInkOutline = true;
-    this.headGroup.add(eyeSlit);
+    const singleEyeGeo = new THREE.BoxGeometry(0.056, 0.026, 0.035);
+    this.eyeLeft = new THREE.Mesh(singleEyeGeo, eyeMat);
+    this.eyeLeft.position.set(-0.048, 0.152, 0.146);
+    this.eyeLeft.rotation.z = -0.1;
+    this.eyeLeft.userData.skipInkOutline = true;
+
+    this.eyeRight = new THREE.Mesh(singleEyeGeo, eyeMat);
+    this.eyeRight.position.set(0.048, 0.152, 0.146);
+    this.eyeRight.rotation.z = 0.1;
+    this.eyeRight.userData.skipInkOutline = true;
+
+    this.browLeft = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.018, 0.044), inkMat);
+    this.browLeft.position.set(-0.048, 0.175, 0.152);
+    this.browRight = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.018, 0.044), inkMat);
+    this.browRight.position.set(0.048, 0.175, 0.152);
+    this.headGroup.add(this.eyeLeft, this.eyeRight, this.browLeft, this.browRight);
+
+    // Twin spring-chain trailing martial-arts headband ribbons attached to back of head
+    [-0.045, 0.045].forEach((rx, idx) => {
+      const side = idx === 0 ? -1 : 1;
+      const built = this._buildClothChain(this.headGroup, {
+        pos: [rx, 0.19, -0.145],
+        segCount: 3,
+        segLen: 0.165,
+        widthStart: 0.036,
+        widthEnd: 0.02,
+        thickness: 0.011,
+        mat: accentMat,
+        restDir: new THREE.Vector3(side * 0.24, -0.58, -0.78),
+        curl: 0.2,
+        stiffness: 0.085,
+        tipStiffness: 0.016,
+        damping: 0.93,
+        flutter: 2.3,
+        flutterFreq: 9.4,
+        twist: 0.36,
+        seed: 0.9 + idx * 2.7,
+      });
+      this.headbandRibbons.push({ pivot: built.root, side });
+    });
 
     // === HEADGEAR & FLOWING CLOTH ===
     if (this.role === 'player') {
@@ -798,64 +1401,91 @@ export class Fighter {
       this.headGroup.add(hoodGroup);
       this.headgearGroups.hood = hoodGroup;
 
-      // Mantle 1: Multi-segment Flowing Scarf (mounted on upperChest)
+      // Mantle 1: Multi-segment Flowing Scarf (SpringChain mounted on upperChest)
       const scarfGroup = new THREE.Group();
       const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.036, 8, 14), accentMat);
       collar.rotation.x = Math.PI / 2;
       collar.position.y = 0.36;
       scarfGroup.add(collar);
 
-      let parentNode = scarfGroup;
-      for (let s = 0; s < 4; s++) {
-        const segPivot = new THREE.Group();
-        if (s === 0) segPivot.position.set(0.03, 0.34, -0.14);
-        else segPivot.position.set(0, -0.25, 0);
-        const width = 0.12 - s * 0.018;
-        const segMesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.27, 0.022), accentMat);
-        segMesh.position.y = -0.135;
-        segMesh.castShadow = true;
-        segPivot.add(segMesh);
-        parentNode.add(segPivot);
-        this.scarfSegments.push(segPivot);
-        parentNode = segPivot;
-      }
+      const builtScarf = this._buildClothChain(scarfGroup, {
+        pos: [0.03, 0.34, -0.14],
+        segCount: 4,
+        segLen: 0.25,
+        widthStart: 0.12,
+        widthEnd: 0.06,
+        thickness: 0.022,
+        mat: accentMat,
+        restDir: new THREE.Vector3(0.1, -0.66, -0.74),
+        curl: 0.22,
+        stiffness: 0.09,
+        tipStiffness: 0.018,
+        damping: 0.935,
+        flutter: 2.1,
+        flutterFreq: 8.6,
+        twist: 0.34,
+        visibilityRoot: scarfGroup,
+        seed: 2.4,
+      });
+      this.scarfSegments.push(...builtScarf.pivots);
       this.upperChest.add(scarfGroup);
       this.mantleGroups.scarf = scarfGroup;
 
-      // Mantle 2: Twin Shoulder Ribbons
+      // Mantle 2: Twin Shoulder Ribbons (4-segment SpringChain)
       const ribbonsGroup = new THREE.Group();
-      [-0.19, 0.19].forEach((ox) => {
-        const rp = new THREE.Group();
-        rp.position.set(ox, 0.34, -0.11);
-        const rm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.88, 0.018), accentMat);
-        rm.position.y = -0.44;
-        rm.castShadow = true;
-        rp.add(rm);
-        ribbonsGroup.add(rp);
-        this.ribbons.push(rp);
+      [-0.19, 0.19].forEach((ox, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const built = this._buildClothChain(ribbonsGroup, {
+          pos: [ox, 0.34, -0.11],
+          segCount: 4,
+          segLen: 0.225,
+          widthStart: 0.058,
+          widthEnd: 0.032,
+          thickness: 0.016,
+          mat: accentMat,
+          restDir: new THREE.Vector3(side * 0.22, -0.68, -0.7),
+          curl: 0.22,
+          stiffness: 0.085,
+          tipStiffness: 0.016,
+          damping: 0.935,
+          flutter: 2.2,
+          flutterFreq: 8.8,
+          twist: 0.36,
+          visibilityRoot: ribbonsGroup,
+          seed: 4.1 + idx * 2.3,
+        });
+        this.ribbons.push(built.root);
       });
       ribbonsGroup.visible = false;
       this.upperChest.add(ribbonsGroup);
       this.mantleGroups.ribbons = ribbonsGroup;
 
-      // Mantle 3: Tattered Ronin Cape
+      // Mantle 3: Tattered Ronin Cape (3 articulated 3-segment SpringChain panels)
       const capeGroup = new THREE.Group();
       [-0.17, 0, 0.17].forEach((ox, idx) => {
-        const cp = new THREE.Group();
-        cp.position.set(ox, 0.33, -0.14);
         const len = idx === 1 ? 0.98 : 0.84;
         const w = idx === 1 ? 0.19 : 0.13;
-        const cm = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.022), inkDarkMat);
-        cm.position.y = -len * 0.5;
-        cm.castShadow = true;
-        cp.add(cm);
-        if (idx === 1) {
-          const hem = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.08, 0.026), accentMat);
-          hem.position.y = -len + 0.04;
-          cp.add(hem);
-        }
-        capeGroup.add(cp);
-        this.cloakPanels.push(cp);
+        const built = this._buildClothChain(capeGroup, {
+          pos: [ox, 0.33, -0.145],
+          segCount: 3,
+          segLen: len / 3,
+          widthStart: w,
+          widthEnd: w * 1.12,
+          thickness: 0.022,
+          mat: inkDarkMat,
+          trimMat: idx === 1 ? accentMat : null,
+          restDir: new THREE.Vector3((idx - 1) * 0.14, -0.86, -0.48),
+          curl: 0.25,
+          stiffness: 0.12,
+          tipStiffness: 0.028,
+          damping: 0.925,
+          flutter: 1.5,
+          flutterFreq: 6.4,
+          twist: 0.16,
+          visibilityRoot: capeGroup,
+          seed: 5.5 + idx * 1.9,
+        });
+        this.cloakPanels.push(built.root);
       });
       capeGroup.visible = false;
       this.upperChest.add(capeGroup);
@@ -866,25 +1496,50 @@ export class Fighter {
       crown.position.y = 0.21;
       this.headGroup.add(crown);
 
-      [-0.08, 0.08].forEach((ox) => {
-        const rp = new THREE.Group();
-        rp.position.set(ox, 0.21, -0.15);
-        const r = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.98, 0.016), accentMat);
-        r.position.y = -0.49;
-        r.castShadow = true;
-        rp.add(r);
-        this.headGroup.add(rp);
-        this.ribbons.push(rp);
+      [-0.08, 0.08].forEach((ox, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const built = this._buildClothChain(this.headGroup, {
+          pos: [ox, 0.21, -0.15],
+          segCount: 4,
+          segLen: 0.245,
+          widthStart: 0.054,
+          widthEnd: 0.026,
+          thickness: 0.015,
+          mat: accentMat,
+          restDir: new THREE.Vector3(side * 0.24, -0.62, -0.74),
+          curl: 0.2,
+          stiffness: 0.08,
+          tipStiffness: 0.016,
+          damping: 0.935,
+          flutter: 2.3,
+          flutterFreq: 9.0,
+          twist: 0.36,
+          seed: 3.1 + idx * 2.5,
+        });
+        this.ribbons.push(built.root);
       });
 
-      [-0.14, 0.14].forEach((ox) => {
-        const sp = new THREE.Group();
-        sp.position.set(ox, 0.04, -0.11);
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.02), accentMat);
-        s.position.y = -0.36;
-        sp.add(s);
-        this.pelvis.add(sp);
-        this.cloakPanels.push(sp);
+      [-0.14, 0.14].forEach((ox, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const built = this._buildClothChain(this.pelvis, {
+          pos: [ox, 0.04, -0.115],
+          segCount: 3,
+          segLen: 0.24,
+          widthStart: 0.082,
+          widthEnd: 0.052,
+          thickness: 0.02,
+          mat: accentMat,
+          restDir: new THREE.Vector3(side * 0.18, -0.84, -0.5),
+          curl: 0.24,
+          stiffness: 0.11,
+          tipStiffness: 0.025,
+          damping: 0.93,
+          flutter: 1.7,
+          flutterFreq: 7.2,
+          twist: 0.26,
+          seed: 6.2 + idx * 1.8,
+        });
+        this.cloakPanels.push(built.root);
       });
     } else if (this.bossId === 'zenko') {
       const sageHat = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.26, 18), inkMat);
@@ -903,13 +1558,26 @@ export class Fighter {
         this.upperChest.add(bead);
       }
 
-      const backStrip = new THREE.Group();
-      backStrip.position.set(0, 0.3, -0.14);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.05, 0.025), inkDarkMat);
-      strip.position.y = -0.52;
-      backStrip.add(strip);
-      this.upperChest.add(backStrip);
-      this.cloakPanels.push(backStrip);
+      const built = this._buildClothChain(this.upperChest, {
+        pos: [0, 0.3, -0.145],
+        segCount: 3,
+        segLen: 0.35,
+        widthStart: 0.26,
+        widthEnd: 0.29,
+        thickness: 0.025,
+        mat: inkDarkMat,
+        trimMat: accentMat,
+        restDir: new THREE.Vector3(0, -0.88, -0.45),
+        curl: 0.26,
+        stiffness: 0.13,
+        tipStiffness: 0.032,
+        damping: 0.92,
+        flutter: 1.3,
+        flutterFreq: 5.8,
+        twist: 0.14,
+        seed: 7.4,
+      });
+      this.cloakPanels.push(built.root);
     } else if (this.bossId === 'sovereign') {
       // Sovereign of the Unwritten Scroll: Imperial Calligraphy Crown + Floating Halo + Multi-Ribbon Mantle
       const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 8, 20), accentMat);
@@ -928,17 +1596,27 @@ export class Fighter {
       this.sovereignHalo = halo;
 
       [-0.2, -0.07, 0.07, 0.2].forEach((ox, idx) => {
-        const mp = new THREE.Group();
-        mp.position.set(ox, 0.34, -0.16);
         const len = idx === 1 || idx === 2 ? 1.25 : 1.02;
-        const m = new THREE.Mesh(
-          new THREE.BoxGeometry(0.085, len, 0.02),
-          idx % 2 === 0 ? inkDarkMat : accentMat
-        );
-        m.position.y = -len * 0.5;
-        mp.add(m);
-        this.upperChest.add(mp);
-        this.cloakPanels.push(mp);
+        const built = this._buildClothChain(this.upperChest, {
+          pos: [ox, 0.34, -0.16],
+          segCount: 4,
+          segLen: len / 4,
+          widthStart: 0.088,
+          widthEnd: 0.062,
+          thickness: 0.02,
+          mat: idx % 2 === 0 ? inkDarkMat : accentMat,
+          restDir: new THREE.Vector3((idx - 1.5) * 0.14, -0.78, -0.6),
+          curl: 0.22,
+          stiffness: 0.09,
+          tipStiffness: 0.02,
+          damping: 0.94,
+          gravity: 7.5,
+          flutter: 2.2,
+          flutterFreq: 7.8,
+          twist: 0.28,
+          seed: 1.3 + idx * 2.1,
+        });
+        this.cloakPanels.push(built.root);
       });
     } else if (this.bossId === 'kageyama') {
       const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.44, 10), inkDarkMat);
@@ -948,15 +1626,27 @@ export class Fighter {
       trim.position.set(0, 0.14, 0.08);
       this.headGroup.add(cowl, trim);
 
-      [-0.08, 0.08].forEach((ox) => {
-        const sp = new THREE.Group();
-        sp.position.set(ox, 0.34, -0.14);
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.92, 0.02), accentMat);
-        s.position.y = -0.46;
-        s.castShadow = true;
-        sp.add(s);
-        this.upperChest.add(sp);
-        this.ribbons.push(sp);
+      [-0.08, 0.08].forEach((ox, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const built = this._buildClothChain(this.upperChest, {
+          pos: [ox, 0.34, -0.14],
+          segCount: 4,
+          segLen: 0.23,
+          widthStart: 0.075,
+          widthEnd: 0.038,
+          thickness: 0.018,
+          mat: accentMat,
+          restDir: new THREE.Vector3(side * 0.2, -0.66, -0.72),
+          curl: 0.22,
+          stiffness: 0.085,
+          tipStiffness: 0.018,
+          damping: 0.935,
+          flutter: 2.2,
+          flutterFreq: 8.8,
+          twist: 0.34,
+          seed: 4.6 + idx * 2.4,
+        });
+        this.ribbons.push(built.root);
       });
     } else {
       // Kurogane: Antique-gold headband + twin whipping ribbons + tattered ink cape
@@ -970,33 +1660,52 @@ export class Fighter {
       crest.rotation.x = 0.28;
       this.headGroup.add(crest);
 
-      [-0.06, 0.06].forEach((offsetX) => {
-        const ribPivot = new THREE.Group();
-        ribPivot.position.set(offsetX, 0.19, -0.15);
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.85, 0.016), accentMat);
-        rib.position.y = -0.425;
-        rib.castShadow = true;
-        ribPivot.add(rib);
-        this.headGroup.add(ribPivot);
-        this.ribbons.push(ribPivot);
+      [-0.06, 0.06].forEach((offsetX, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        const built = this._buildClothChain(this.headGroup, {
+          pos: [offsetX, 0.19, -0.15],
+          segCount: 4,
+          segLen: 0.215,
+          widthStart: 0.05,
+          widthEnd: 0.024,
+          thickness: 0.015,
+          mat: accentMat,
+          restDir: new THREE.Vector3(side * 0.22, -0.62, -0.76),
+          curl: 0.2,
+          stiffness: 0.085,
+          tipStiffness: 0.016,
+          damping: 0.935,
+          flutter: 2.3,
+          flutterFreq: 9.2,
+          twist: 0.36,
+          seed: 2.2 + idx * 2.9,
+        });
+        this.ribbons.push(built.root);
       });
 
       [-0.2, 0, 0.2].forEach((offsetX, idx) => {
-        const capePivot = new THREE.Group();
-        capePivot.position.set(offsetX, 0.33, -0.15);
         const len = idx === 1 ? 1.08 : 0.92;
         const w = idx === 1 ? 0.21 : 0.14;
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.024), inkDarkMat);
-        strip.position.y = -len * 0.5;
-        strip.castShadow = true;
-        capePivot.add(strip);
-        if (idx === 1) {
-          const hem = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.09, 0.028), accentMat);
-          hem.position.y = -len + 0.045;
-          capePivot.add(hem);
-        }
-        this.upperChest.add(capePivot);
-        this.cloakPanels.push(capePivot);
+        const built = this._buildClothChain(this.upperChest, {
+          pos: [offsetX, 0.33, -0.155],
+          segCount: 3,
+          segLen: len / 3,
+          widthStart: w,
+          widthEnd: w * 1.14,
+          thickness: 0.024,
+          mat: inkDarkMat,
+          trimMat: idx === 1 ? accentMat : null,
+          restDir: new THREE.Vector3((idx - 1) * 0.15, -0.86, -0.48),
+          curl: 0.25,
+          stiffness: 0.12,
+          tipStiffness: 0.028,
+          damping: 0.925,
+          flutter: 1.6,
+          flutterFreq: 6.2,
+          twist: 0.16,
+          seed: 8.1 + idx * 1.7,
+        });
+        this.cloakPanels.push(built.root);
       });
     }
 
@@ -1060,6 +1769,30 @@ export class Fighter {
       this.playerSickleL = this._buildSickleMesh({ accentMat, inkMat });
       this.playerSickleL.group.visible = false;
       this.offhandWeapon.add(this.playerSickleL.group);
+
+      // M14: 3 Classic Murim Weapons (Iron-Ribbed Folding Fan, Colossal Greatsword, Bladed Steel Umbrella)
+      this.playerFan = this._buildFanMesh({ accentMat, inkMat });
+      this.playerFan.group.visible = false;
+      this.weapon.add(this.playerFan.group);
+
+      this.playerGreatsword = this._buildGreatswordMesh({ accentMat, inkMat });
+      this.playerGreatsword.group.visible = false;
+      this.weapon.add(this.playerGreatsword.group);
+
+      this.playerUmbrella = this._buildUmbrellaMesh({ accentMat, inkMat });
+      this.playerUmbrella.group.visible = false;
+      this.weapon.add(this.playerUmbrella.group);
+
+      // Barehanded Qi trail anchors right on warrior's knuckles/palms
+      this.bareHandBaseR = new THREE.Object3D();
+      this.bareHandTipR = new THREE.Object3D();
+      this.bareHandTipR.position.set(0, -0.22, 0.24);
+      this.rightArm.hand.add(this.bareHandBaseR, this.bareHandTipR);
+
+      this.bareHandBaseL = new THREE.Object3D();
+      this.bareHandTipL = new THREE.Object3D();
+      this.bareHandTipL.position.set(0, -0.22, 0.24);
+      this.leftArm.hand.add(this.bareHandBaseL, this.bareHandTipL);
 
       this.setWeapon('twinBlades', 0);
     } else if (this.weaponType === 'spear') {
@@ -1133,15 +1866,32 @@ export class Fighter {
     this.root.add(this._staggerCrest);
 
     applyInkOutline(this.body, { thickness: 0.011 });
+    this._collectPoseJoints();
   }
 
   _createArm(side, shoulderHalfWidth, inkMat) {
+    const clothMat = this.inkDarkMat || inkMat;
     const shoulder = new THREE.Group();
     shoulder.position.set(side * shoulderHalfWidth, 0.31, 0);
 
     const upperArm = new THREE.Mesh(ANATOMY_GEO.upperArm, inkMat);
     upperArm.castShadow = true;
     shoulder.add(upperArm);
+
+    // Layered kimono / haori half-sleeve drape + crisp cuff trim over upper arm
+    const sleeve = new THREE.Mesh(ANATOMY_GEO.sleeveDrape, clothMat);
+    sleeve.scale.set(1.04, 1.0, 1.12);
+    sleeve.castShadow = true;
+    shoulder.add(sleeve);
+
+    const sleeveRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.114, 0.01, 6, 12),
+      this.accentMat || inkMat
+    );
+    sleeveRim.rotation.x = Math.PI * 0.5;
+    sleeveRim.scale.set(1.04, 1.12, 1);
+    sleeveRim.position.y = -0.255;
+    shoulder.add(sleeveRim);
 
     const forearm = new THREE.Group();
     forearm.position.y = -0.34;
@@ -1153,19 +1903,43 @@ export class Fighter {
     foreMesh.castShadow = true;
     forearm.add(foreMesh);
 
-    // Forearm bracer (kote) cuff accent
+    // Sculpted forearm bracer (kote) cuff + twin strap rings + subtle glowing Qi meridian line
     const bracer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.056, 0.046, 0.14, 8),
-      this.accentMat || inkMat
+      new THREE.CylinderGeometry(0.06, 0.044, 0.16, 10),
+      clothMat
     );
-    bracer.position.y = -0.18;
+    bracer.position.y = -0.19;
     forearm.add(bracer);
+
+    [-0.125, -0.255].forEach((by, idx) => {
+      const strap = new THREE.Mesh(
+        new THREE.TorusGeometry(idx === 0 ? 0.061 : 0.046, 0.0085, 6, 12),
+        this.accentMat || inkMat
+      );
+      strap.rotation.x = Math.PI * 0.5;
+      strap.position.y = by;
+      forearm.add(strap);
+    });
+
+    if (this.meridianMat) {
+      const armVein = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.22, 0.014), this.meridianMat);
+      armVein.position.set(side * 0.052, -0.14, 0.042);
+      armVein.userData.skipInkOutline = true;
+      shoulder.add(armVein);
+      this.meridianMeshes.push(armVein);
+
+      const foreVein = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.2, 0.012), this.meridianMat);
+      foreVein.position.set(side * 0.036, -0.15, 0.038);
+      foreVein.userData.skipInkOutline = true;
+      forearm.add(foreVein);
+      this.meridianMeshes.push(foreVein);
+    }
 
     // Articulated wrist & gripping hand
     const hand = new THREE.Group();
     hand.position.y = -0.32;
-    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.088, 0.072), inkMat);
-    fist.position.y = -0.025;
+    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.086, 0.072), inkMat);
+    fist.position.y = -0.024;
     fist.castShadow = true;
     hand.add(fist);
     forearm.add(hand);
@@ -1175,26 +1949,39 @@ export class Fighter {
   }
 
   _createLeg(side, inkMat) {
+    const clothMat = this.inkDarkMat || inkMat;
     const hip = new THREE.Group();
     // Strict martial-arts hip separation (±0.155) preventing inward thigh clipping
-    hip.position.set(side * 0.155, -0.04, 0);
+    hip.position.set(side * LEG_HIP_X, LEG_HIP_Y, 0);
 
     const thigh = new THREE.Mesh(ANATOMY_GEO.thigh, inkMat);
     thigh.castShadow = true;
     hip.add(thigh);
 
-    // Flared pleated hakama trouser sleeve draping upper thigh naturally
-    const hakama = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.115, 0.145, 0.44, 8),
-      inkMat
-    );
-    hakama.scale.set(1.05, 1.0, 1.15);
-    hakama.position.y = -0.22;
+    // Layered pleated hakama trouser shell + front/back vertical pleat folds & knee cinch
+    const hakama = new THREE.Mesh(ANATOMY_GEO.hakamaShell, inkMat);
+    hakama.scale.set(1.04, 1.0, 1.16);
     hakama.castShadow = true;
     hip.add(hakama);
 
+    [-1, 1].forEach((fb) => {
+      const pleat = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.36, 0.036), clothMat);
+      pleat.position.set(side * 0.015, -0.21, fb * 0.145);
+      pleat.rotation.x = fb * -0.07;
+      pleat.castShadow = true;
+      hip.add(pleat);
+    });
+
+    const kneeTie = new THREE.Mesh(
+      new THREE.TorusGeometry(0.086, 0.011, 6, 12),
+      this.accentMat || inkMat
+    );
+    kneeTie.rotation.x = Math.PI * 0.5;
+    kneeTie.position.y = -0.41;
+    hip.add(kneeTie);
+
     const shin = new THREE.Group();
-    shin.position.y = -0.45;
+    shin.position.y = -LEG_THIGH;
 
     const knee = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), inkMat);
     shin.add(knee);
@@ -1203,22 +1990,28 @@ export class Fighter {
     shinMesh.castShadow = true;
     shin.add(shinMesh);
 
-    // Tapered kyahan shin-wrap bands
+    // Tapered kyahan shin-wrap gaiter bands
     const wrapMat = this.accentMat || inkMat;
-    [-0.14, -0.28].forEach((wy) => {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.01, 6, 12), wrapMat);
+    [
+      { wy: -0.14, r: 0.072 },
+      { wy: -0.26, r: 0.056 },
+      { wy: -0.37, r: 0.043 },
+    ].forEach(({ wy, r }) => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0095, 6, 12), wrapMat);
       band.rotation.x = Math.PI * 0.5;
       band.position.y = wy;
       shin.add(band);
     });
 
-    // Articulated ankle & grounded tabi martial-arts boot
+    // Articulated ankle & grounded tabi martial-arts boot (sole sits flush at y = -LEG_ANKLE_Y)
     const foot = new THREE.Group();
-    foot.position.y = -0.45;
-    const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.06, 0.24), inkMat);
-    footMesh.position.set(0, -0.015, 0.062);
+    foot.position.y = -LEG_SHIN;
+    const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.056, 0.235), inkMat);
+    footMesh.position.set(0, -0.017, 0.058);
     footMesh.castShadow = true;
-    foot.add(footMesh);
+    const soleRim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.242), clothMat);
+    soleRim.position.set(0, -0.038, 0.06);
+    foot.add(footMesh, soleRim);
     shin.add(foot);
 
     hip.add(shin);
@@ -1280,11 +2073,12 @@ export class Fighter {
     const bonusRegen = Number.isFinite(pm.bonusPostureRegen) ? pm.bonusPostureRegen : 0;
     const speedMult = Number.isFinite(pm.speedMult) ? pm.speedMult : 1;
 
+    const bareSpeedBonus = this.weaponType === 'barehanded' ? 1.22 : 1.0;
     this.maxHp = Math.max(100, Math.round(this.palette.maxHp * (cls.hpMult || 1)) + bonusHp);
     this.maxPosture = Math.max(60, Math.round(this.palette.maxPosture * (cls.postureMult || 1)) + bonusPosture);
     this.postureRegenRate = 14 + bonusRegen;
-    this.walkSpeed = 5.3 * (cls.speedMult || 1) * speedMult;
-    this.sprintSpeed = 8.8 * (cls.speedMult || 1) * speedMult;
+    this.walkSpeed = 5.3 * (cls.speedMult || 1) * speedMult * bareSpeedBonus;
+    this.sprintSpeed = 8.8 * (cls.speedMult || 1) * speedMult * bareSpeedBonus;
 
     if (refillFull) {
       this.hp = this.maxHp;
@@ -1308,13 +2102,33 @@ export class Fighter {
     this.playerStaff.group.visible = false;
     this.playerSickleR.group.visible = false;
     this.playerSickleL.group.visible = false;
+    if (this.playerFan) this.playerFan.group.visible = false;
+    if (this.playerGreatsword) this.playerGreatsword.group.visible = false;
+    if (this.playerUmbrella) this.playerUmbrella.group.visible = false;
     this.offhandBaseAnchor = null;
     this.offhandTipAnchor = null;
 
-    if (this.weaponType === 'odachi') {
+    if (this.weaponType === 'barehanded') {
+      this.bladeBaseAnchor = this.bareHandBaseR;
+      this.bladeTipAnchor = this.bareHandTipR;
+      this.offhandBaseAnchor = this.bareHandBaseL;
+      this.offhandTipAnchor = this.bareHandTipL;
+    } else if (this.weaponType === 'odachi') {
       this.odachi.group.visible = true;
       this.bladeBaseAnchor = this.odachi.baseAnchor;
       this.bladeTipAnchor = this.odachi.tipAnchor;
+    } else if (this.weaponType === 'ironFan' && this.playerFan) {
+      this.playerFan.group.visible = true;
+      this.bladeBaseAnchor = this.playerFan.baseAnchor;
+      this.bladeTipAnchor = this.playerFan.tipAnchor;
+    } else if (this.weaponType === 'greatsword' && this.playerGreatsword) {
+      this.playerGreatsword.group.visible = true;
+      this.bladeBaseAnchor = this.playerGreatsword.baseAnchor;
+      this.bladeTipAnchor = this.playerGreatsword.tipAnchor;
+    } else if (this.weaponType === 'steelUmbrella' && this.playerUmbrella) {
+      this.playerUmbrella.group.visible = true;
+      this.bladeBaseAnchor = this.playerUmbrella.baseAnchor;
+      this.bladeTipAnchor = this.playerUmbrella.tipAnchor;
     } else if (this.weaponType === 'lotusSpear') {
       this.playerSpear.group.visible = true;
       this.bladeBaseAnchor = this.playerSpear.baseAnchor;
@@ -1340,6 +2154,8 @@ export class Fighter {
       this.offhandTipAnchor = this.twinLeft.tipAnchor;
     }
 
+    // Recompute walk/sprint speeds cleanly (applies +22% Barehanded Qinggong speed immediately!)
+    this._recalculateDerivedStats(false);
     return this.weaponType;
   }
 
@@ -1389,9 +2205,32 @@ export class Fighter {
     this.isSliding = false;
 
     this.jumpsUsed += 1;
-    this.verticalVel = this.jumpsUsed === 1 ? 10.6 : 9.8;
+    // Barehanded Murim Qinggong grants higher athletic leaps!
+    const isBare = this.weaponType === 'barehanded';
+    this.verticalVel = this.jumpsUsed === 1 ? (isBare ? 12.2 : 10.6) : isBare ? 11.2 : 9.8;
     if (this.airHeight < 0.05) this.airHeight = 0.06;
+    _clothKick.set(-Math.sin(this.facingYaw) * 18, -26, -Math.cos(this.facingYaw) * 18);
+    this._kickCloth(_clothKick, 1);
     return this.jumpsUsed;
+  }
+
+  /**
+   * M14: Pulses the warrior's luminous Qi Meridian Veins (gold or jade surge).
+   */
+  triggerQiPulse(duration = 0.95, colorHex = 0xf5cf64) {
+    this.qiPulseTimer = Math.max(this.qiPulseTimer, duration);
+    this.qiPulseMax = Math.max(0.25, duration);
+    if (this.meridianMat && colorHex) {
+      this.meridianMat.color.setHex(colorHex);
+    }
+  }
+
+  /**
+   * M14: Fluid Cultivation Qi-Gathering hand-draw stance overlay (never locks player movement!).
+   */
+  triggerQiGather(duration = 0.65, colorHex = 0x52e8a8) {
+    this.qiGatherTimer = Math.max(this.qiGatherTimer, duration);
+    this.triggerQiPulse(duration + 0.45, colorHex);
   }
 
   /**
@@ -1445,6 +2284,11 @@ export class Fighter {
     this.blinkIframeTimer = 0.24;
     this.dodgeCounterTimer = 0.75;
     this.root.position.copy(endPos);
+    for (let i = 0; i < this.clothChains.length; i++) {
+      this.clothChains[i].reset();
+    }
+    _clothKick.set(-Math.sin(this.facingYaw) * 42, 8, -Math.cos(this.facingYaw) * 42);
+    this._kickCloth(_clothKick, 1);
 
     return { startPos, endPos: this.root.position.clone() };
   }
@@ -1506,13 +2350,35 @@ export class Fighter {
     this.isSliding = Boolean(isSprinting);
     this.dodgeTimer = 0;
 
+    const curFwdX = Math.sin(this.facingYaw);
+    const curFwdZ = Math.cos(this.facingYaw);
+    const curRightX = curFwdZ;
+    const curRightZ = -curFwdX;
+
     if (worldDirection && worldDirection.lengthSq() > 0.001) {
       this.dodgeDir.copy(worldDirection).setY(0).normalize();
     } else {
-      this.dodgeDir.set(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)).normalize();
+      this.dodgeDir.set(curFwdX, 0, curFwdZ).normalize();
     }
 
-    this.facingYaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+    const relFwd = this.dodgeDir.x * curFwdX + this.dodgeDir.z * curFwdZ;
+    const relRight = this.dodgeDir.x * curRightX + this.dodgeDir.z * curRightZ;
+
+    if (this.isSliding) {
+      this.dodgeKind = 'slide';
+      this.facingYaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+    } else if (relFwd < -0.45) {
+      this.dodgeKind = 'backflip';
+      // Keep warrior facing forward toward threat while vaulting backward!
+    } else if (Math.abs(relFwd) <= 0.42 && Math.abs(relRight) > 0.35) {
+      this.dodgeKind = 'sidestep';
+      this.dodgeSideSign = relRight >= 0 ? 1 : -1;
+    } else {
+      this.dodgeKind = 'roll';
+      this.facingYaw = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+    }
+    _clothKick.set(-this.dodgeDir.x * 36, 12, -this.dodgeDir.z * 36);
+    this._kickCloth(_clothKick, 1);
     return true;
   }
 
@@ -1543,6 +2409,9 @@ export class Fighter {
     if (this.phantomCritTimer > 0) this.phantomCritTimer = Math.max(0, this.phantomCritTimer - dt);
     if (this.healTimer > 0) this.healTimer = Math.max(0, this.healTimer - dt);
     if (this.counterSpeedTimer > 0) this.counterSpeedTimer = Math.max(0, this.counterSpeedTimer - dt);
+    if (this.qiPulseTimer > 0) this.qiPulseTimer = Math.max(0, this.qiPulseTimer - dt);
+    if (this.qiGatherTimer > 0) this.qiGatherTimer = Math.max(0, this.qiGatherTimer - dt);
+    this.justFinishedRoll = false;
 
     // Cloud-Vault Leap & Aerial Plunge vertical kinematics
     this.justLanded = false;
@@ -1594,6 +2463,7 @@ export class Fighter {
       if (this.dodgeTimer >= this.dodgeDuration) {
         this.isDodging = false;
         this.isSliding = false;
+        this.justFinishedRoll = true;
         this.dodgeCounterTimer = 0.65;
         const clsCd = this.classModifiers ? this.classModifiers.dodgeCdMult : 1.0;
         const agiCd = this.progModifiers ? this.progModifiers.dodgeCdMult : 1.0;
@@ -1681,48 +2551,496 @@ export class Fighter {
 
     if (this.sovereignHalo) {
       this.sovereignHalo.rotation.z = this.animTime * (this.phase >= 3 ? 2.4 : 0.9);
-      this.body.position.y = 0.22 + Math.sin(this.animTime * 3.2) * 0.1;
     }
 
+    this._trackCombatEvents(dt);
     this._updateAnimation(dt, sprint);
-    this._updateFlowingCloth();
+    this._applyPoseBlend(dt);
+    this._updateFaceAndMeridians(dt, lockTarget);
+    this._updateArticulatedWeapons(dt);
+    this._updateFlowingCloth(dt);
     this._updateExternalRig(dt);
     this._updateStatusVisuals();
   }
 
-  _updateFlowingCloth() {
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    const dodgeBoost = this.isDodging ? 0.65 : 0;
-    const twistWhip = THREE.MathUtils.clamp(this._yawVel * 0.08 + this.upperChest.rotation.y * 0.35, -0.55, 0.55);
+  // ===========================================================================
+  // Combat event tracking — feeds facial micro-animation, head/jaw recoil, combo
+  // focus, landing absorb and attack footwork.
+  // ===========================================================================
+  _trackCombatEvents(dt) {
+    // 1. Impact (HP loss) → head snap, jaw recoil, flinch blink
+    const hpDrop = this._prevHp - this.hp;
+    if (hpDrop > 0.01 && !this.isDead) {
+      const s = clamp(hpDrop / Math.max(1, this.maxHp * 0.1), 0.35, 1.2);
+      this._impactTimer = 0.32;
+      this._impactStrength = s;
+      this._impactSide =
+        this.localMoveX > 0.3 ? 1 : this.localMoveX < -0.3 ? -1 : Math.random() < 0.5 ? -1 : 1;
+      this._headPitchSpring.impulse(-7.5 * s);
+      this._headRollSpring.impulse(this._impactSide * 5.5 * s);
+      this._jawSpring.impulse(7 * s);
+      this._blinkActive = 0.09;
+      this._hitStartPos.copy(this.root.position);
+    }
+    this._prevHp = this.hp;
+    if (this._impactTimer > 0) this._impactTimer = Math.max(0, this._impactTimer - dt);
 
-    for (let i = 0; i < this.scarfSegments.length; i++) {
-      const seg = this.scarfSegments[i];
-      const wave = Math.sin(this.animTime * 6.5 - i * 0.85) * (0.14 + i * 0.05);
-      const sideWave = Math.cos(this.animTime * 4.5 - i * 0.7) * 0.12;
-      const lift = (i === 0 ? 0.44 : 0.15) + speed * 0.08 + dodgeBoost * 0.38;
-      seg.rotation.x = Math.min(1.4, lift + wave);
-      seg.rotation.z = sideWave - this.localMoveX * 0.045 - twistWhip * (0.5 + i * 0.2);
+    // 2. Posture damage (blocked hits, deflect pressure) → brow strain + small head jolt
+    const posDrop = this._prevPosture - this.posture;
+    if (posDrop > 0.25 && !this.isStaggered) {
+      this._postureStrain = Math.min(1, this._postureStrain + posDrop / 22);
+      this._headPitchSpring.impulse(-2.4 * Math.min(1, posDrop / 15));
+      this._jawSpring.impulse(-1.5);
+    }
+    this._prevPosture = this.posture;
+    this._postureStrain = Math.max(0, this._postureStrain - dt * 0.85);
+
+    // 3. Combo-chain focus
+    if (this.attack) {
+      if (this.attack !== this._lastAttackRef) {
+        this._comboCount = this._sinceAttack < 0.7 ? this._comboCount + 1 : 1;
+        this._lastAttackRef = this.attack;
+        this._atkStartPos.copy(this.root.position);
+        this._comboHeat = Math.min(1, this._comboHeat + 0.3);
+      }
+      this._sinceAttack = 0;
+    } else {
+      this._sinceAttack += dt;
+      if (this._sinceAttack > 0.7) this._comboCount = 0;
+      this._lastAttackRef = null;
+    }
+    this._comboHeat = Math.max(0, this._comboHeat - dt * (this.attack ? 0.12 : 0.65));
+
+    // 4. Aerial: double-jump flip trigger, landing absorb
+    if (this.jumpsUsed === 2 && this._prevJumps < 2 && this.verticalVel > 0) {
+      this._flipTimer = 0.5;
+    }
+    this._prevJumps = this.jumpsUsed;
+    if (this._flipTimer > 0) this._flipTimer = Math.max(0, this._flipTimer - dt);
+
+    const airborne = this.isAirborne;
+    if (airborne) this._fallSpeed = Math.max(this._fallSpeed, -this.verticalVel);
+    if (this.justLanded || (this._wasAirborne && !airborne)) {
+      this._landTimer = 0.32;
+      this._landImpact = clamp(this._fallSpeed / 13, 0.35, 1);
+      this._fallSpeed = 0;
+    }
+    this._wasAirborne = airborne;
+    if (this._landTimer > 0) this._landTimer = Math.max(0, this._landTimer - dt);
+  }
+
+  // ===========================================================================
+  // Inertial pose blending: every state change cross-fades through a damped slerp,
+  // eliminating snaps between idle ↔ run ↔ attack ↔ dodge ↔ recovery.
+  // ===========================================================================
+  _collectPoseJoints() {
+    this._poseJoints = [
+      this.body,
+      this.pelvis,
+      this.lowerSpine,
+      this.upperChest,
+      this.neck,
+      this.leftArm.shoulder,
+      this.leftArm.forearm,
+      this.leftArm.hand,
+      this.rightArm.shoulder,
+      this.rightArm.forearm,
+      this.rightArm.hand,
+      this.leftLeg.hip,
+      this.leftLeg.shin,
+      this.leftLeg.foot,
+      this.rightLeg.hip,
+      this.rightLeg.shin,
+      this.rightLeg.foot,
+      this.weapon,
+      this.offhandWeapon,
+    ];
+    this._posePrevQ = this._poseJoints.map((j) => j.quaternion.clone());
+    this._posePrevBodyPos = this.body.position.clone();
+    this._posePrevPelvisPos = this.pelvis.position.clone();
+    this._poseInit = false;
+  }
+
+  _setPoseState(key) {
+    if (key === this._poseStateKey) return;
+    const prev = this._poseStateKey || '';
+    let rate = 16;
+    if (key.startsWith('atk')) rate = prev.startsWith('atk') ? 26 : 32;
+    else if (key.startsWith('dodge')) rate = 30;
+    else if (key === 'hit') rate = 40;
+    else if (key === 'deflect') rate = 42;
+    else if (key === 'air') rate = prev.startsWith('dodge') ? 14 : 20;
+    else if (key === 'stagger') rate = 13;
+    else if (key === 'dead') rate = 9;
+    else if (key === 'trans') rate = 10;
+    else if (key === 'loco') {
+      if (prev.startsWith('atk')) rate = 11;
+      else if (prev.startsWith('dodge')) rate = 13;
+      else if (prev === 'air') rate = 18;
+      else if (prev === 'stagger') rate = 8;
+      else rate = 15;
+    }
+    this._poseStateKey = key;
+    this._poseBlendRate = rate;
+    this._poseBlendTimer = 4.2 / rate;
+  }
+
+  _applyPoseBlend(dt) {
+    const joints = this._poseJoints;
+    if (!joints || !joints.length) return;
+    if (!this._poseInit) {
+      for (let i = 0; i < joints.length; i++) this._posePrevQ[i].copy(joints[i].quaternion);
+      this._posePrevBodyPos.copy(this.body.position);
+      this._posePrevPelvisPos.copy(this.pelvis.position);
+      this._poseInit = true;
+      return;
     }
 
-    for (let i = 0; i < this.cloakPanels.length; i++) {
-      const strip = this.cloakPanels[i];
-      strip.rotation.x = 0.24 + Math.sin(this.animTime * 3.8 + i * 1.1) * 0.1 + speed * 0.058;
-      strip.rotation.z = (i - 1) * 0.12 + Math.cos(this.animTime * 2.9 + i) * 0.06 - twistWhip * 0.4;
+    if (this._poseBlendTimer <= 0) {
+      for (let i = 0; i < joints.length; i++) this._posePrevQ[i].copy(joints[i].quaternion);
+      this._posePrevBodyPos.copy(this.body.position);
+      this._posePrevPelvisPos.copy(this.pelvis.position);
+      return;
     }
 
-    for (let i = 0; i < this.ribbons.length; i++) {
-      this.ribbons[i].rotation.x = 0.52 + Math.sin(this.animTime * 5.8 + i * 1.4) * 0.18 + speed * 0.065;
-      this.ribbons[i].rotation.z = Math.cos(this.animTime * 3.8 + i * 1.7) * 0.16 - twistWhip * 0.55;
+    this._poseBlendTimer -= dt;
+    const a = 1 - Math.exp(-this._poseBlendRate * dt);
+    for (let i = 0; i < joints.length; i++) {
+      const j = joints[i];
+      _blendQ.copy(j.quaternion);
+      j.quaternion.slerpQuaternions(this._posePrevQ[i], _blendQ, a);
+      this._posePrevQ[i].copy(j.quaternion);
+    }
+    _blendV.copy(this.pelvis.position);
+    this.pelvis.position.lerpVectors(this._posePrevPelvisPos, _blendV, a);
+    this._posePrevPelvisPos.copy(this.pelvis.position);
+
+    if (this.airHeight > 0.02) {
+      this._posePrevBodyPos.copy(this.body.position);
+    } else {
+      _blendV.copy(this.body.position);
+      this.body.position.lerpVectors(this._posePrevBodyPos, _blendV, a);
+      this._posePrevBodyPos.copy(this.body.position);
+    }
+  }
+
+  // ===========================================================================
+  // Analytic 2-bone leg IK (planted feet, outward knees, flat soles)
+  // Targets are ankle positions in the body frame (ground plane y = 0).
+  // ===========================================================================
+  _solveLegIK(leg, side, tx, ty, tz, toeOut = 0.12, footPitch = 0) {
+    const pel = this.pelvis;
+    _ikHip.set(side * LEG_HIP_X, LEG_HIP_Y, 0).applyQuaternion(pel.quaternion).add(pel.position);
+    _ikQ.copy(pel.quaternion).invert();
+    _ikD.set(tx, ty, tz).sub(_ikHip).applyQuaternion(_ikQ);
+
+    const lx = _ikD.x;
+    const dy = Math.min(-0.05, _ikD.y);
+    const lz = _ikD.z;
+    const reach = LEG_THIGH + LEG_SHIN - 0.004;
+    const D = clamp(Math.hypot(lx, dy, lz), 0.22, reach);
+    const cosK = (LEG_THIGH * LEG_THIGH + LEG_SHIN * LEG_SHIN - D * D) / (2 * LEG_THIGH * LEG_SHIN);
+    const knee = Math.PI - Math.acos(clamp(cosK, -1, 1));
+    const A = LEG_THIGH + LEG_SHIN * Math.cos(knee);
+    const B = LEG_SHIN * Math.sin(knee);
+
+    // Toe-out yaw rotates the knee plane outward → knees track over toes (no knee-pinching)
+    const t = side * toeOut;
+    const ct = Math.cos(t);
+    const st = Math.sin(t);
+    const sinZ = clamp((lx + B * st) / Math.max(1e-4, A * ct), -0.9, 0.9);
+    const spread = Math.asin(sinZ);
+    const y0 = -A * Math.cos(spread);
+    const z0 = -A * sinZ * st - B * ct;
+    let hip = Math.atan2(lz, dy) - Math.atan2(z0, y0);
+    hip = Math.atan2(Math.sin(hip), Math.cos(hip));
+
+    leg.hip.rotation.set(hip, t, spread);
+    leg.shin.rotation.set(knee, 0, 0);
+
+    // Planted sole stays flat on the ground (cancel pelvis/hip/shin orientation)
+    _ikQ2.copy(pel.quaternion).multiply(leg.hip.quaternion).multiply(leg.shin.quaternion).invert();
+    _ikE.set(footPitch, t * 0.6, 0);
+    _ikQ.setFromEuler(_ikE);
+    leg.foot.quaternion.copy(_ikQ2.multiply(_ikQ));
+    return knee;
+  }
+
+  /** Rotates the whole body around a horizontal pivot height (rolls/flips spin around the body's centre). */
+  _setBodyPivot(rx, ry, rz, pivotY, liftY = 0) {
+    this.body.rotation.set(rx, ry, rz);
+    _tmpV.set(0, pivotY, 0).applyQuaternion(this.body.quaternion);
+    this.body.position.set(-_tmpV.x, pivotY - _tmpV.y + liftY, -_tmpV.z);
+  }
+
+  /** Neck counter-rotation so the gaze stays locked on the opponent (Sekiro focus). */
+  _focusNeck(yawK = 0.8, pitchK = 0.55) {
+    const yaw = this.pelvis.rotation.y + this.lowerSpine.rotation.y + this.upperChest.rotation.y;
+    const pitch = this.pelvis.rotation.x + this.lowerSpine.rotation.x + this.upperChest.rotation.x;
+    const roll = this.lowerSpine.rotation.z + this.upperChest.rotation.z + this.pelvis.rotation.z * 0.5;
+    this.neck.rotation.set(-pitch * pitchK, -yaw * yawK, -roll * 0.6);
+  }
+
+  _baseBodyY() {
+    const hover = this.sovereignHalo ? 0.22 + Math.sin(this.animTime * 3.2) * 0.1 : 0;
+    return (this.airHeight > 0 ? this.airHeight : 0) + hover;
+  }
+
+  _setFeetFK(pitchL = 0, pitchR = 0) {
+    this.leftLeg.foot.rotation.set(pitchL, 0, 0);
+    this.rightLeg.foot.rotation.set(pitchR, 0, 0);
+  }
+
+  /**
+   * Expressive face: asymmetric combo squint, heavy-charge / posture-strain brow furrow,
+   * impact flinch → wide-eyed recoil, kiai jaw snap, spring head recoil & saccadic gaze tracking
+   * + Glowing Qi Meridian Vein pulse along torso & arms.
+   */
+  _updateFaceAndMeridians(dt, lockTarget = null) {
+    // 1. Blinking (occasional double-blink)
+    this._blinkTimer -= dt;
+    if (this._blinkTimer <= 0) {
+      this._blinkActive = 0.11;
+      this._blinkTimer = Math.random() < 0.18 ? 0.22 : 2.6 + Math.random() * 2.4;
+    }
+    if (this._blinkActive > 0) this._blinkActive = Math.max(0, this._blinkActive - dt);
+
+    const atk = this.attack;
+    const tl = this._timeline;
+    const charge = clamp01(this.heavyChargeProgress || 0);
+    const heavyAtk = Boolean(atk && (atk.isHeavy || HEAVY_STYLES.has(atk.style)));
+    const hurt = this._impactTimer > 0 || this.hitstunTimer > 0;
+
+    if (this.eyeLeft && this.eyeRight && this.browLeft && this.browRight) {
+      let eyeL = 1.0;
+      let eyeR = 1.0;
+      let browTilt = 0.08;
+      let browDrop = 0;
+      let browIn = 0;
+      let slant = 0;
+
+      // Combo-chain focus: asymmetric narrowing, dominant eye follows the striking side
+      const focus = clamp01(this._comboHeat + (atk ? 0.35 : 0));
+      if (focus > 0.01) {
+        const dom = this._strikeSide || (this._comboCount % 2 ? 1 : -1);
+        const narrow = 0.26 + 0.22 * focus;
+        eyeL = 1 - narrow - (dom < 0 ? 0.16 : 0.02) * focus;
+        eyeR = 1 - narrow - (dom > 0 ? 0.16 : 0.02) * focus;
+        browTilt = 0.08 + 0.16 * focus;
+        browDrop = -0.006 * focus;
+        slant = 0.08 * focus;
+      }
+
+      // Strain: heavy charge, heavy swings, guarding, deflects, posture damage → sharp furrow
+      const strain = Math.max(
+        charge,
+        heavyAtk ? (tl && tl.phase === 'windup' ? 0.95 : 0.7) : 0,
+        this._postureStrain,
+        this.isGuarding ? 0.38 : 0,
+        this.deflectAnimTimer > 0 ? 0.65 : 0
+      );
+      if (strain > 0.01) {
+        const tremor = charge > 0.6 ? Math.sin(this.animTime * 57) * 0.04 * charge : 0;
+        eyeL = Math.min(eyeL, 1 - 0.56 * strain + tremor);
+        eyeR = Math.min(eyeR, 1 - 0.5 * strain - tremor);
+        browTilt = Math.max(browTilt, 0.1 + 0.36 * strain);
+        browDrop = Math.min(browDrop, -0.017 * strain);
+        browIn = 0.009 * strain;
+        slant = Math.max(slant, 0.14 * strain);
+      }
+
+      if (hurt) {
+        // Flinch squeeze for the first instant, then wide-eyed shock with pained (inner-raised) brows
+        const k = this._impactTimer / 0.32;
+        if (k > 0.72) {
+          eyeL = 0.18;
+          eyeR = 0.26;
+          browTilt = 0.3;
+          browDrop = -0.014;
+        } else {
+          eyeL = 1.42;
+          eyeR = 1.32;
+          browTilt = -0.2;
+          browDrop = 0.012;
+          browIn = 0.004;
+          slant = -0.04;
+        }
+      }
+      if (this.isStaggered) {
+        eyeL = 0.5 + Math.sin(this.animTime * 2.1) * 0.06;
+        eyeR = 0.42;
+        browTilt = -0.16;
+        browDrop = 0.006;
+        slant = -0.05;
+      }
+      if (this.isDead) {
+        eyeL = 0.06;
+        eyeR = 0.06;
+        browTilt = -0.05;
+      }
+      if (this._blinkActive > 0 && !hurt && !this.isDead) {
+        eyeL = 0.08;
+        eyeR = 0.08;
+      }
+
+      const eyeRate = 1 - Math.exp(-28 * dt);
+      this.eyeLeft.scale.y = lerp(this.eyeLeft.scale.y, eyeL, eyeRate);
+      this.eyeRight.scale.y = lerp(this.eyeRight.scale.y, eyeR, eyeRate);
+      this.eyeLeft.rotation.z = lerp(this.eyeLeft.rotation.z, -0.1 - slant, eyeRate);
+      this.eyeRight.rotation.z = lerp(this.eyeRight.rotation.z, 0.1 + slant, eyeRate);
+      this.browLeft.rotation.z = lerp(this.browLeft.rotation.z, -browTilt, eyeRate);
+      this.browRight.rotation.z = lerp(this.browRight.rotation.z, browTilt, eyeRate);
+      this.browLeft.position.y = lerp(this.browLeft.position.y, 0.175 + browDrop, eyeRate);
+      this.browRight.position.y = lerp(this.browRight.position.y, 0.175 + browDrop, eyeRate);
+      this.browLeft.position.x = lerp(this.browLeft.position.x, -0.048 + browIn, eyeRate);
+      this.browRight.position.x = lerp(this.browRight.position.x, 0.048 - browIn, eyeRate);
     }
 
-    // Dynamic waist-sash tails reacting to movement, jumps & slash twist
-    const airDrag = this.isAirborne ? THREE.MathUtils.clamp(-this.verticalVel * 0.06, -0.4, 0.7) : 0;
-    for (let i = 0; i < this.sashTails.length; i++) {
-      const st = this.sashTails[i];
-      st.pivot.rotation.x =
-        0.22 + speed * 0.08 + airDrag + Math.sin(this.animTime * 6.0 + i * 1.5) * 0.14;
-      st.pivot.rotation.z =
-        st.side * 0.12 - twistWhip * 0.65 + Math.cos(this.animTime * 4.2 + i) * 0.08;
+    // 2. Jaw: kiai snap on heavy impacts, clench while charging, slack when hurt / staggered / dead
+    if (this.jaw) {
+      let jawTarget = 0;
+      if (this.isDead) jawTarget = 0.22;
+      else if (this.isStaggered) jawTarget = 0.12;
+      else if (atk && tl && tl.impact > 0.05) jawTarget = (heavyAtk ? 0.2 : 0.07) * tl.impact;
+      else if (charge > 0.2 || this.isGuarding) jawTarget = -0.035;
+      this.jaw.rotation.x = JAW_REST_PITCH + this._jawSpring.update(jawTarget, dt);
+    }
+
+    // 3. Gaze tracking: eyes lead, head follows on a damped spring; idle saccades when no target
+    if (this.headGroup) {
+      let desiredYaw = 0;
+      let hasTarget = false;
+      const trackPos =
+        lockTarget || (this.softLockTarget && !this.softLockTarget.isDead ? this.softLockTarget.position : null);
+      if (trackPos && !this.isDodging && !this.isDead) {
+        const dx = trackPos.x - this.root.position.x;
+        const dz = trackPos.z - this.root.position.z;
+        if (dx * dx + dz * dz > 0.05) {
+          const targetYaw = Math.atan2(dx, dz);
+          const torsoYaw =
+            this.body.rotation.y +
+            this.pelvis.rotation.y +
+            this.lowerSpine.rotation.y +
+            this.upperChest.rotation.y +
+            this.neck.rotation.y;
+          desiredYaw = clamp(shortestAngleDiff(this.facingYaw + torsoYaw, targetYaw), -0.6, 0.6);
+          hasTarget = true;
+        }
+      }
+
+      this._saccadeTimer -= dt;
+      if (this._saccadeTimer <= 0) {
+        const idle = !hasTarget && !this.attack && Math.hypot(this.velocity.x, this.velocity.z) < 0.5;
+        this._saccadeX = idle ? (Math.random() - 0.5) * 0.36 : (Math.random() - 0.5) * 0.06;
+        this._saccadeY = idle ? (Math.random() - 0.5) * 0.12 : 0;
+        this._saccadeTimer = 0.9 + Math.random() * 2.2;
+      }
+      desiredYaw += this._saccadeX * (hasTarget ? 0.3 : 1);
+
+      this._gazeYaw = damp(this._gazeYaw, desiredYaw, hasTarget ? 9 : 4.5, dt);
+      const lead = clamp(desiredYaw - this._gazeYaw, -0.35, 0.35);
+      if (this.eyeLeft && this.eyeRight) {
+        const ex = lead * 0.022;
+        const ey = this._saccadeY * 0.02;
+        this.eyeLeft.position.x = -0.048 + ex;
+        this.eyeRight.position.x = 0.048 + ex;
+        this.eyeLeft.position.y = 0.152 + ey;
+        this.eyeRight.position.y = 0.152 + ey;
+      }
+
+      const basePitch =
+        this.hitstunTimer > 0 ? -0.12 : this.qiGatherTimer > 0 ? 0.12 : charge > 0.2 ? 0.08 * charge : 0;
+      this._gazePitch = damp(this._gazePitch, basePitch + this._saccadeY * 0.4, 10, dt);
+      const recoilPitch = this._headPitchSpring.update(0, dt);
+      const idleTilt = this.isStaggered ? 0.12 : 0;
+      const recoilRoll = this._headRollSpring.update(idleTilt, dt);
+
+      this.headGroup.rotation.y = this._gazeYaw;
+      this.headGroup.rotation.x = this._gazePitch + recoilPitch;
+      this.headGroup.rotation.z = recoilRoll;
+    }
+
+    // 4. Glowing Qi Meridian Veins (subtle ambient hum -> bright gold/jade surge during Qi absorption/finishers!)
+    if (this.meridianMat) {
+      const baseBreath = 0.2 + 0.08 * Math.sin(this.animTime * 3.4);
+      const isBare = this.weaponType === 'barehanded';
+      const combatBoost =
+        (this.attack && (this.attack.isHeavy || this.attack.isExecution) ? 0.48 : 0) +
+        (isBare ? 0.16 : 0) +
+        this.heavyChargeProgress * 0.4;
+      const pulseRatio = this.qiPulseTimer > 0 ? this.qiPulseTimer / Math.max(0.1, this.qiPulseMax) : 0;
+      this.meridianMat.opacity = Math.min(1.0, baseBreath + combatBoost + pulseRatio * 0.78);
+      if (this.qiPulseTimer <= 0 && this.role === 'player') {
+        this.meridianMat.color.setHex(isBare ? 0xf5d469 : 0xe8b94a);
+      }
+    }
+  }
+
+  /**
+   * M14: Articulated Iron-Ribbed Folding Fan (snaps open on swings!) & Bladed Steel Umbrella
+   * (opens & spins as a defensive shield on Block/Deflect and Whirlwind Heavy, closes for razor thrusts!).
+   */
+  _updateArticulatedWeapons(dt) {
+    const rate = 1 - Math.exp(-18 * dt);
+
+    if (this.playerFan && this.weaponType === 'ironFan') {
+      const wantOpen =
+        Boolean(this.attack) ||
+        this.isGuarding ||
+        this.deflectAnimTimer > 0 ||
+        this.heavyChargeProgress > 0.1;
+      this.fanOpenAmount = THREE.MathUtils.lerp(this.fanOpenAmount, wantOpen ? 1.0 : 0.14, rate);
+      const spreadAngle = 0.2 + this.fanOpenAmount * 1.45;
+      for (let i = 0; i < this.playerFan.ribs.length; i++) {
+        const r = this.playerFan.ribs[i];
+        r.pivot.rotation.x = r.frac * spreadAngle;
+      }
+    }
+
+    if (this.playerUmbrella && this.weaponType === 'steelUmbrella') {
+      const isWhirlwind = Boolean(
+        this.attack && (this.attack.style === 'umbrellaWhirlwind' || this.attack.isHeavy)
+      );
+      const isShielding = this.isGuarding || this.deflectAnimTimer > 0;
+      const wantOpen = isShielding || isWhirlwind || (!this.attack && this.heavyChargeProgress > 0.15);
+      const targetOpen = wantOpen ? 1.0 : this.attack ? 0.14 : 0.32;
+      this.umbrellaOpenAmount = THREE.MathUtils.lerp(this.umbrellaOpenAmount, targetOpen, rate);
+
+      const cg = this.playerUmbrella.canopyGroup;
+      const radScale = 0.16 + this.umbrellaOpenAmount * 0.86;
+      const hScale = 1.35 - this.umbrellaOpenAmount * 0.35;
+      cg.scale.set(radScale, hScale, radScale);
+
+      if (isShielding || isWhirlwind) {
+        this.umbrellaSpinAngle += dt * (isWhirlwind ? 18.0 : 10.5);
+        cg.rotation.y = this.umbrellaSpinAngle;
+      }
+    }
+  }
+
+  /**
+   * Damped spring-chain secondary motion for every ribbon, obi tail, scarf, cape, boss mantle,
+   * sleeve drape and hair tail. Chains simulate in world space so turns, jumps, rolls and
+   * spinning finishers whip the cloth with real inertia.
+   */
+  _updateFlowingCloth(dt = 1 / 60) {
+    if (!this.clothChains.length) return;
+    this.root.updateMatrixWorld(true);
+
+    const col = this._bodyCollider;
+    this.pelvis.getWorldPosition(col.a);
+    this.neck.getWorldPosition(col.b);
+    col.r = 0.17 * (this.palette.scale || 1);
+
+    // Heroic anime float while descending from a leap, plus outward spin lift on finishers
+    const floatLift = this.isAirborne && this.verticalVel < 0 ? 0.35 : 0;
+    const spinLift =
+      this.attack && SPIN_STYLES.has(this.attack.style) && this.attack.phase === 'active' ? 0.42 : 0;
+    const lift = Math.max(floatLift, spinLift);
+    for (let i = 0; i < this.clothChains.length; i++) {
+      const ch = this.clothChains[i];
+      if (lift > ch.liftBoost) ch.liftBoost = lift;
+      ch.update(dt);
     }
   }
 
@@ -1742,14 +3060,7 @@ export class Fighter {
     this.externalRig.update(dt);
   }
 
-  _updateAnimation(dt, sprint) {
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    const moveFactor = Math.min(1, speed / this.walkSpeed);
-    const sprintFactor = sprint && !this.isGuarding && speed > this.walkSpeed * 0.85 ? 1 : 0;
-    const breath = Math.sin(this.animTime * 2.6);
-    const lerpT = 1 - Math.exp(-16 * dt);
-
-    // Weapon aura / glint
+  _updateBladeGlow() {
     if (this.role === 'boss' && this.phase >= 2) {
       const auraPulse = 0.65 + 0.35 * Math.sin(this.animTime * 6.5);
       this.bladeMat.emissive.setHex(0xe8421e);
@@ -1768,337 +3079,579 @@ export class Fighter {
       this.bladeMat.emissive.setHex(0x0c0e14);
       this.bladeMat.emissiveIntensity = 0.12;
     }
+  }
 
+  _updateAnimation(dt, sprint) {
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const breath = Math.sin(this.animTime * 2.6);
+
+    this._updateBladeGlow();
+
+    // Per-frame accessory defaults (every state writes what it needs on top)
+    this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
     this.offhandWeapon.rotation.set(Math.PI * 0.44, 0, 0);
     this.rightArm.hand.rotation.set(0, 0, 0);
     this.leftArm.hand.rotation.set(0, 0, 0);
+    this.pelvis.position.x = 0;
+    this.pelvis.position.z = 0;
 
-    // 1. Boss Phase 2 Transition
+    // 1. Boss Phase Transition (kneel → rise with blade raised to the heavens)
     if (this.isTransitioning) {
+      this._setPoseState('trans');
       const p = 1 - this.transitionTimer / Math.max(0.01, this.transitionDuration);
+      this.body.rotation.set(0, 0, 0);
       this.pelvis.rotation.set(0, 0, 0);
+      this._setFeetFK(0, 0);
       if (p < 0.48) {
-        this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.34, lerpT);
+        this.body.position.set(0, -0.34, 0);
         this.lowerSpine.rotation.set(0.32, 0, 0);
-        this.upperChest.rotation.set(0.28, 0, 0);
+        this.upperChest.rotation.set(0.28 + breath * 0.03, 0, 0);
         this.neck.rotation.set(0.25, 0, 0);
+        this.leftLeg.hip.rotation.set(-1.18, 0, -0.1);
+        this.leftLeg.shin.rotation.set(1.65, 0, 0);
+        this.rightLeg.hip.rotation.set(0.45, 0, 0.1);
+        this.rightLeg.shin.rotation.set(1.28, 0, 0);
+        this._setFeetFK(-0.35, 0.45);
         this.rightArm.shoulder.rotation.set(-0.6, 0, -0.4);
+        this.rightArm.forearm.rotation.set(-0.4, 0, 0);
         this.leftArm.shoulder.rotation.set(-0.6, 0, 0.4);
+        this.leftArm.forearm.rotation.set(-0.4, 0, 0);
       } else {
-        this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, 0.08, lerpT);
+        this.body.position.set(0, 0.08, 0);
         this.lowerSpine.rotation.set(-0.14, 0, 0);
         this.upperChest.rotation.set(-0.22, 0, 0);
         this.neck.rotation.set(-0.2, 0, 0);
+        this.leftLeg.hip.rotation.set(-0.3, -0.1, -0.2);
+        this.leftLeg.shin.rotation.set(0.35, 0, 0);
+        this.rightLeg.hip.rotation.set(0.25, 0.1, 0.2);
+        this.rightLeg.shin.rotation.set(0.25, 0, 0);
         this.rightArm.shoulder.rotation.set(-2.7, 0, -0.35);
         this.rightArm.forearm.rotation.set(-0.2, 0, 0);
         this.leftArm.shoulder.rotation.set(-1.95, 0, 0.55);
+        this.leftArm.forearm.rotation.set(-0.4, 0, 0);
         this.bladeMat.emissive.setHex(0xff4a20);
         this.bladeMat.emissiveIntensity = 2.0;
       }
       return;
     }
 
-    // 2. Dead Pose
+    // 2. Dead Pose (collapsing forward, limbs slack)
     if (this.isDead) {
-      this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.78, lerpT);
-      this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 1.38, lerpT);
+      this._setPoseState('dead');
+      this.body.position.set(0, -0.78, 0);
+      this.body.rotation.set(1.38, 0, 0);
+      this.pelvis.rotation.set(0, 0, 0);
+      this.lowerSpine.rotation.set(0.1, 0, 0);
       this.upperChest.rotation.set(0.2, 0, 0);
+      this.neck.rotation.set(0.3, 0.4, 0);
+      this.leftLeg.hip.rotation.set(0.1, 0, -0.12);
+      this.leftLeg.shin.rotation.set(0.5, 0, 0);
+      this.rightLeg.hip.rotation.set(-0.15, 0, 0.14);
+      this.rightLeg.shin.rotation.set(0.3, 0, 0);
+      this._setFeetFK(0.4, 0.4);
+      this.rightArm.shoulder.rotation.set(-0.3, 0, -0.5);
+      this.rightArm.forearm.rotation.set(-0.3, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.2, 0, 0.6);
+      this.leftArm.forearm.rotation.set(-0.5, 0, 0);
       return;
     }
 
-    // 3. Staggered Kneel Pose
+    // 3. Staggered Kneel Pose (posture broken — heaving breath, head hung)
     if (this.isStaggered) {
-      this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.36, lerpT);
-      this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 0.1, lerpT);
+      this._setPoseState('stagger');
+      const heave = Math.sin(this.animTime * 3.4);
+      this.body.position.set(0, -0.36, 0);
+      this.body.rotation.set(0.1, 0, 0);
       this.pelvis.position.y = 0.94;
       this.pelvis.rotation.set(0, 0.12, 0);
-      this.lowerSpine.rotation.set(0.24, 0, 0);
-      this.upperChest.rotation.set(0.28 + breath * 0.04, 0.08, 0);
-      this.neck.rotation.set(0.35, -0.1, 0);
-      this.leftLeg.hip.rotation.set(-1.18, 0, 0);
-      this.leftLeg.shin.rotation.x = 1.65;
-      this.leftLeg.foot.rotation.x = -0.35;
-      this.rightLeg.hip.rotation.set(0.45, 0, 0);
-      this.rightLeg.shin.rotation.x = 1.28;
-      this.rightLeg.foot.rotation.x = 0.45;
-      this.rightArm.shoulder.rotation.set(0.28, 0, -0.35);
+      this.lowerSpine.rotation.set(0.24 + heave * 0.02, 0, 0);
+      this.upperChest.rotation.set(0.28 + heave * 0.05, 0.08, 0);
+      this.neck.rotation.set(0.35 - heave * 0.03, -0.1, 0);
+      this.leftLeg.hip.rotation.set(-1.18, -0.08, -0.08);
+      this.leftLeg.shin.rotation.set(1.65, 0, 0);
+      this.rightLeg.hip.rotation.set(0.45, 0.08, 0.1);
+      this.rightLeg.shin.rotation.set(1.28, 0, 0);
+      this._setFeetFK(-0.35, 0.45);
+      this.rightArm.shoulder.rotation.set(0.28 + heave * 0.03, 0, -0.35);
       this.rightArm.forearm.rotation.set(-0.2, 0, 0);
-      this.leftArm.shoulder.rotation.set(-0.4, 0, 0.25);
+      this.leftArm.shoulder.rotation.set(-0.4 - heave * 0.03, 0, 0.25);
       this.leftArm.forearm.rotation.set(-0.7, 0, 0);
       this.weapon.rotation.set(Math.PI * 0.44, 0, 0);
       return;
     }
 
-    // 4. Agile Martial-Arts Sprint-Slide OR Evade Roll
+    // 4. Acrobatics: Dodge-Roll, Backflip, Sidestep & Sprint-Slide
     if (this.isDodging) {
-      const p = Math.min(1, this.dodgeTimer / this.dodgeDuration);
-      if (this.isSliding) {
-        // Low-profile athletic shinobi Sprint-Slide with extended front leg & trailing back leg
-        this.body.position.y = -0.36;
-        this.body.rotation.x = -0.48;
-        this.pelvis.rotation.set(0, -0.18, 0);
-        this.lowerSpine.rotation.set(-0.22, 0.12, 0);
-        this.upperChest.rotation.set(-0.18, 0.18, 0);
-        this.leftLeg.hip.rotation.set(-1.18, 0, -0.14);
-        this.leftLeg.shin.rotation.x = 0.25;
-        this.rightLeg.hip.rotation.set(0.32, 0, 0.22);
-        this.rightLeg.shin.rotation.x = 1.48;
-        this.rightArm.shoulder.rotation.set(0.52, 0, -0.45);
-        this.leftArm.shoulder.rotation.set(-0.75, 0, 0.35);
-      } else {
-        this.body.position.y = Math.sin(p * Math.PI) * 0.18;
-        this.body.rotation.x = p * Math.PI * 2;
-        this.pelvis.rotation.set(0, 0, 0);
-        this.lowerSpine.rotation.set(0.3, 0, 0);
-        this.upperChest.rotation.set(0.35, 0, 0);
-        this.leftLeg.hip.rotation.set(-0.95, 0, -0.12);
-        this.leftLeg.shin.rotation.x = 1.45;
-        this.rightLeg.hip.rotation.set(-0.72, 0, 0.12);
-        this.rightLeg.shin.rotation.x = 1.35;
-        this.leftArm.shoulder.rotation.set(-0.85, 0, 0.22);
-        this.rightArm.shoulder.rotation.set(-0.65, 0, -0.22);
-      }
+      this._setPoseState('dodge:' + (this.isSliding ? 'slide' : this.dodgeKind));
+      this._animateDodge();
       return;
     }
 
-    this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, 0, lerpT);
-    this.body.rotation.y = THREE.MathUtils.lerp(this.body.rotation.y, 0, lerpT);
-    const targetBodyY = this.airHeight > 0 ? this.airHeight : 0;
-    this.body.position.y = this.airHeight > 0 ? targetBodyY : THREE.MathUtils.lerp(this.body.position.y, 0, lerpT);
+    // Grounded/airborne body frame defaults
+    this.body.rotation.set(0, 0, 0);
+    this.body.position.set(0, this._baseBodyY(), 0);
 
     // 4.5. Cloud-Vault Airborne Pose (when jumping without attacking)
     if (this.isAirborne && !this.attack) {
-      const rising = this.verticalVel > 0;
-      this.pelvis.position.y = 0.9;
-      this.pelvis.rotation.set(rising ? 0.12 : 0.22, -0.14, 0);
-      this.lowerSpine.rotation.set(0.14, 0.08, 0);
-      this.upperChest.rotation.set(0.18, 0.1, 0);
-      this.neck.rotation.set(-0.18, 0, 0);
-      // Athletic martial jump tuck with strict outward hip separation
-      this.leftLeg.hip.rotation.set(-0.92, 0, -0.18);
-      this.leftLeg.shin.rotation.x = 1.38;
-      this.rightLeg.hip.rotation.set(-0.34, 0, 0.18);
-      this.rightLeg.shin.rotation.x = 0.72;
-      this.rightArm.shoulder.rotation.set(-0.65, 0.1, -0.58);
-      this.rightArm.forearm.rotation.set(-0.6, 0, 0);
-      this.leftArm.shoulder.rotation.set(-0.55, -0.1, 0.58);
-      this.leftArm.forearm.rotation.set(-0.65, 0, 0);
+      this._setPoseState('air');
+      this._animateAirborne();
       return;
     }
 
-    // 5. Kinetic Hitstun Recoil (head snaps back, chest caves inward, arms flare)
+    // 5. Kinetic Hitstun Recoil
     if (this.hitstunTimer > 0) {
-      this.pelvis.rotation.set(-0.08, 0.15, 0);
-      this.lowerSpine.rotation.set(-0.18, 0.1, -0.08);
-      this.upperChest.rotation.set(-0.26, 0.16, -0.12);
-      this.neck.rotation.set(-0.42, -0.15, 0);
-      this.rightArm.shoulder.rotation.set(-0.18, 0, -0.65);
-      this.leftArm.shoulder.rotation.set(-0.22, 0, 0.65);
+      this._setPoseState('hit');
+      this._animateHitstun();
       return;
     }
 
-    // 6. Active 3-Phase Kinetic-Chain Attack Swing
+    // 6. Martial Attack Choreography (anticipation → strike → follow-through → settle)
     if (this.attack) {
-      this._animateAttackPose(this.attack);
+      this._setPoseState('atk:' + (this.attack.style || 'generic') + ':' + this._comboCount);
+      this._animateAttackPose(this.attack, dt);
       return;
     }
 
     // 7. Crisp Deflect Parry Snap
     if (this.deflectAnimTimer > 0) {
-      const dp = this.deflectAnimTimer / 0.22;
-      this.pelvis.rotation.set(0, -0.45, 0);
-      this.lowerSpine.rotation.set(0.08, 0.22, 0);
-      this.upperChest.rotation.set(0.1, 0.35 + dp * 0.35, 0);
-      this.neck.rotation.set(0, -0.45, 0);
-      this.rightArm.shoulder.rotation.set(-1.35, 0.75 + dp * 0.45, 0.45);
-      this.rightArm.forearm.rotation.set(-0.55, 0, 0.25);
-      this.weapon.rotation.set(Math.PI * 0.28, 0, 0.45);
-      this.leftArm.shoulder.rotation.set(-0.85, -0.35, -0.3);
+      this._setPoseState('deflect');
+      this._animateDeflect();
       return;
     }
 
-    // 8. Fluid Martial-Arts Locomotion & Low Grounded Ready Stance (STRICT OUTWARD KNEE ALIGNMENT!)
-    if (speed > 0.18) {
-      this.gaitPhase += dt * (6.6 + speed * 1.22);
-      const stepSign = Math.sin(this.gaitPhase) >= 0 ? 1 : -1;
-      if (stepSign !== this._prevStepSign && this._prevStepSign !== 0 && !this.isAirborne) {
-        this._footstepPending = true;
-      }
-      this._prevStepSign = stepSign;
-    }
+    // 8. Idle / Guard / Walk / Sprint locomotion
+    this._setPoseState('loco');
+    this._animateLocomotion(dt, speed, sprint, breath);
+  }
 
-    const stride = Math.sin(this.gaitPhase) * moveFactor;
-    const oppStride = Math.sin(this.gaitPhase + Math.PI) * moveFactor;
-    const kneeLiftL = Math.max(0, Math.cos(this.gaitPhase)) * moveFactor;
-    const kneeLiftR = Math.max(0, -Math.cos(this.gaitPhase)) * moveFactor;
-    const bounce = Math.abs(Math.cos(this.gaitPhase)) * (0.055 + sprintFactor * 0.032) * moveFactor;
+  _animateDodge() {
+    const p = Math.min(1, this.dodgeTimer / this.dodgeDuration);
+    const L = lerp;
 
-    // Low martial-arts ready stance when idle/guarding, weapon-distinct posture heights
-    const stanceBlend = 1 - Math.min(1, moveFactor * 1.3);
-    const weaponCrouchOffset =
-      this.weaponType === 'shadowSickles'
-        ? -0.065
-        : this.weaponType === 'twinBlades'
-          ? -0.04
-          : this.weaponType === 'odachi'
-            ? -0.02
-            : 0;
-    const basePelvisY = Math.max(
-      0.82,
-      (this.isGuarding ? 0.85 : 0.90 + moveFactor * 0.03) + weaponCrouchOffset * stanceBlend
-    );
-    this.pelvis.position.y = basePelvisY + breath * 0.015 + bounce;
-
-    // Athletic forward lean (~21 deg when sprinting) & corner turning roll
-    const weaponLeanBonus =
-      this.weaponType === 'shadowSickles'
-        ? 0.2 * stanceBlend
-        : this.weaponType === 'twinBlades'
-          ? 0.12 * stanceBlend
-          : 0;
-    const forwardLean =
-      0.08 +
-      weaponLeanBonus +
-      sprintFactor * 0.28 +
-      (this.localMoveZ / this.sprintSpeed) * (0.14 + sprintFactor * 0.12);
-    const sideBank =
-      -(this.localMoveX / this.sprintSpeed) * 0.18 -
-      THREE.MathUtils.clamp(this._yawVel * 0.04, -0.22, 0.22);
-
-    // Decoupled Pelvis: keep pelvis yaw subtle (±0.22 max) so legs never scissor
-    const stanceHipYaw = this.isGuarding ? -0.18 : -0.22 * stanceBlend;
-    this.pelvis.rotation.y = THREE.MathUtils.lerp(this.pelvis.rotation.y, stanceHipYaw, lerpT);
-    this.pelvis.rotation.x = THREE.MathUtils.lerp(this.pelvis.rotation.x, 0.05 * stanceBlend, lerpT);
-    this.pelvis.rotation.z = THREE.MathUtils.lerp(this.pelvis.rotation.z, sideBank * 0.45, lerpT);
-
-    // Lower spine & upper chest counter-rotate to square shoulders toward target
-    const chestCounterYaw = -stanceHipYaw * 0.7 - stride * (0.16 + sprintFactor * 0.14);
-    this.lowerSpine.rotation.x = THREE.MathUtils.lerp(this.lowerSpine.rotation.x, forwardLean * 0.48, lerpT);
-    this.lowerSpine.rotation.y = THREE.MathUtils.lerp(this.lowerSpine.rotation.y, chestCounterYaw * 0.45, lerpT);
-    this.lowerSpine.rotation.z = THREE.MathUtils.lerp(this.lowerSpine.rotation.z, sideBank * 0.55, lerpT);
-
-    this.upperChest.rotation.x = THREE.MathUtils.lerp(
-      this.upperChest.rotation.x,
-      forwardLean * 0.56 + breath * 0.025,
-      lerpT
-    );
-    this.upperChest.rotation.y = THREE.MathUtils.lerp(this.upperChest.rotation.y, chestCounterYaw * 0.55, lerpT);
-    this.upperChest.rotation.z = THREE.MathUtils.lerp(this.upperChest.rotation.z, sideBank * 0.35, lerpT);
-
-    const totalTorsoYaw = this.pelvis.rotation.y + this.lowerSpine.rotation.y + this.upperChest.rotation.y;
-    this.neck.rotation.y = THREE.MathUtils.lerp(this.neck.rotation.y, -totalTorsoYaw * 0.85, lerpT);
-    this.neck.rotation.x = THREE.MathUtils.lerp(this.neck.rotation.x, -forwardLean * 0.65, lerpT);
-
-    // FIXED OUTWARD HIP ALIGNMENT: leftLeg.z NEGATIVE (outward -X), rightLeg.z POSITIVE (outward +X)!
-    const legAmp = 0.62 + sprintFactor * 0.38;
-    const outwardSpread = 0.07 + (this.isGuarding ? 0.14 : 0.11 * stanceBlend);
-    this.leftLeg.hip.rotation.x = -0.28 * stanceBlend + stride * legAmp;
-    this.leftLeg.hip.rotation.y = 0;
-    this.leftLeg.hip.rotation.z = -outwardSpread;
-    this.leftLeg.shin.rotation.x =
-      0.38 * stanceBlend + Math.max(0, -stride) * (0.68 + sprintFactor * 0.42) + kneeLiftL * (0.34 + sprintFactor * 0.32);
-    this.leftLeg.foot.rotation.x = -0.08 * stanceBlend + Math.max(0, stride) * 0.25;
-    this.leftLeg.foot.rotation.y = -0.14 * stanceBlend;
-
-    this.rightLeg.hip.rotation.x = 0.26 * stanceBlend + oppStride * legAmp;
-    this.rightLeg.hip.rotation.y = 0;
-    this.rightLeg.hip.rotation.z = outwardSpread;
-    this.rightLeg.shin.rotation.x =
-      0.32 * stanceBlend + Math.max(0, -oppStride) * (0.68 + sprintFactor * 0.42) + kneeLiftR * (0.34 + sprintFactor * 0.32);
-    this.rightLeg.foot.rotation.x = 0.16 * stanceBlend + Math.max(0, oppStride) * 0.25;
-    this.rightLeg.foot.rotation.y = 0.14 * stanceBlend;
-
-    // Shinobi / Samurai Sprint Arms: weapon trailed cleanly low-behind when sprinting fast!
-    if (sprintFactor > 0.5 && !this.isGuarding) {
-      this.rightArm.shoulder.rotation.set(0.58 + oppStride * 0.32, -0.12, -0.28);
-      this.rightArm.forearm.rotation.set(-0.42, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.62, 0, 0.12);
-
-      this.leftArm.shoulder.rotation.set(
-        this.hasOffhandBlade() ? 0.52 + stride * 0.32 : -0.45 + stride * 0.65,
-        0.1,
-        0.28
-      );
-      this.leftArm.forearm.rotation.set(this.hasOffhandBlade() ? -0.45 : -0.95, 0, 0);
-      this.offhandWeapon.rotation.set(Math.PI * 0.62, 0, -0.12);
+    if (this.dodgeKind === 'slide' || this.isSliding) {
+      // Low-profile shinobi Sprint-Slide: lead heel skids forward, rear knee folded, trailing palm skims the ground
+      const enter = easeOutCubic(p / 0.18);
+      const exit = smoothstep(0.76, 1.0, p);
+      const hold = enter * (1 - exit);
+      const popUp = bell((p - 0.76) / 0.24);
+      this.body.rotation.set(-0.46 * hold + popUp * 0.1, 0, 0);
+      this.body.position.set(0, -0.34 * hold, 0);
+      this.pelvis.position.y = L(0.9, 0.86, hold);
+      this.pelvis.rotation.set(0, -0.18 * hold, 0);
+      this.lowerSpine.rotation.set(L(0.1, -0.2, hold), 0.12 * hold, 0);
+      this.upperChest.rotation.set(L(0.12, -0.1, hold) + popUp * 0.2, 0.18 * hold, 0);
+      this.neck.rotation.set(0.62 * hold, -0.25 * hold, 0);
+      this.leftLeg.hip.rotation.set(L(-0.35, -1.2, hold), 0, -0.14);
+      this.leftLeg.shin.rotation.set(L(0.5, 0.18, hold), 0, 0);
+      this.rightLeg.hip.rotation.set(L(0.2, 0.34, hold), 0.1, 0.22);
+      this.rightLeg.shin.rotation.set(L(0.5, 1.58, hold), 0, 0);
+      this._setFeetFK(-0.28 * hold, 0.45 * hold);
+      this.rightArm.shoulder.rotation.set(L(-0.4, 0.52, hold), 0, -0.45);
+      this.rightArm.forearm.rotation.set(-0.45, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.6, 0, 0.12);
+      this.leftArm.shoulder.rotation.set(L(-0.5, 0.65, hold), 0.1, L(0.3, 0.62, hold));
+      this.leftArm.forearm.rotation.set(-0.18, 0, 0);
       return;
     }
 
-    // Weapon-specific Guard & Ready Stances
-    if (this.isGuarding) {
-      this.rightArm.shoulder.rotation.set(-1.12, 0.42, 0.58);
-      this.rightArm.forearm.rotation.set(-0.98, 0, 0.42);
-      this.weapon.rotation.set(Math.PI * 0.18, 0, 0.62);
+    if (this.dodgeKind === 'backflip') {
+      // Crisp backflip: crouch-load → arms whip overhead → tucked rotation → braced landing absorb
+      const air = clamp01((p - 0.12) / 0.66);
+      const theta = -Math.PI * 2 * easeInOutCubic(air);
+      const tuck = bell(air);
+      const land = smoothstep(0.78, 1.0, p);
+      const absorb = bell((p - 0.78) / 0.22);
+      const load = p < 0.12 ? easeOutCubic(p / 0.12) : 1 - smoothstep(0.12, 0.2, p);
+      this._setBodyPivot(theta, 0, 0, 0.95, bell(air) * 0.62 + 0.03);
+      this.pelvis.position.y = 0.9 - 0.1 * load - 0.12 * absorb;
+      this.pelvis.rotation.set(-0.15 * (1 - tuck) + 0.2 * tuck, 0, 0);
+      this.lowerSpine.rotation.set(L(-0.2, 0.42, tuck) + 0.2 * load, 0, 0);
+      this.upperChest.rotation.set(L(-0.25, 0.48, tuck) + 0.25 * load + 0.2 * absorb, 0, 0);
+      this.neck.rotation.set(L(-0.3, 0.35, tuck), 0, 0);
+      const legTuck = Math.max(tuck, load * 0.6, absorb * 0.7);
+      this.leftLeg.hip.rotation.set(L(-0.2, -1.45, legTuck), -0.1, -0.16);
+      this.leftLeg.shin.rotation.set(L(0.35, 2.05, legTuck), 0, 0);
+      this.rightLeg.hip.rotation.set(L(-0.1, -1.3, legTuck), 0.1, 0.16);
+      this.rightLeg.shin.rotation.set(L(0.3, 1.95, legTuck), 0, 0);
+      this._setFeetFK(0.3 * tuck - 0.4 * absorb, 0.3 * tuck - 0.4 * absorb);
+      // Arms: swing back on load → whip overhead at launch → hug shins in tuck → open to brace landing
+      let armX;
+      if (p < 0.12) armX = L(-0.4, 0.75, load);
+      else if (air < 0.3) armX = L(0.75, -2.7, easeOutCubic(air / 0.3));
+      else armX = L(-2.7, -0.7, smoothstep(0.3, 1.0, air));
+      const armOut = L(0.3, 0.85, land);
+      this.leftArm.shoulder.rotation.set(armX, -0.1, armOut);
+      this.rightArm.shoulder.rotation.set(armX, 0.1, -armOut);
+      this.leftArm.forearm.rotation.set(L(-0.3, -1.25, tuck), 0, 0);
+      this.rightArm.forearm.rotation.set(L(-0.3, -1.25, tuck), 0, 0);
+      return;
+    }
 
-      this.leftArm.shoulder.rotation.set(-0.98, -0.35, -0.35);
-      this.leftArm.forearm.rotation.set(-1.12, 0, 0);
-      this.offhandWeapon.rotation.set(Math.PI * 0.22, 0, -0.58);
-    } else if (this.weaponType === 'odachi') {
-      // Heavy Odachi: Two-handed over-shoulder / low-drag guard
-      this.rightArm.shoulder.rotation.set(-1.05 + oppStride * 0.18 + breath * 0.03, 0.36, -0.26);
-      this.rightArm.forearm.rotation.set(-0.98 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.22, 0, 0.24);
+    if (this.dodgeKind === 'sidestep') {
+      // Low lateral weave: lead leg reaches out, trailing leg pushes then gathers, torso leans off-line
+      const side = this.dodgeSideSign || 1;
+      const weave = bell(p);
+      const push = bell(p / 0.45);
+      const rec = smoothstep(0.7, 1.0, p);
+      this.body.rotation.set(0.14 * weave, 0, -side * 0.38 * weave);
+      this.body.position.set(0, -0.11 * weave, 0);
+      this.pelvis.position.y = 0.86 + 0.03 * rec;
+      this.pelvis.rotation.set(0.1, -side * 0.2 * weave, side * 0.08 * weave);
+      this.lowerSpine.rotation.set(0.16, side * 0.16 * weave, -side * 0.14 * weave);
+      this.upperChest.rotation.set(0.2, side * 0.24 * weave, -side * 0.12 * weave);
+      this.neck.rotation.set(-0.16, -side * 0.3 * weave, side * 0.26 * weave);
+      const lead = side > 0 ? this.rightLeg : this.leftLeg;
+      const trail = side > 0 ? this.leftLeg : this.rightLeg;
+      lead.hip.rotation.set(-0.28 - 0.18 * weave, side * 0.12, side * (0.12 + 0.36 * weave));
+      lead.shin.rotation.set(0.3 + 0.55 * weave, 0, 0);
+      lead.foot.rotation.set(-0.1 * weave, 0, -side * 0.3 * weave);
+      trail.hip.rotation.set(-0.08 + 0.22 * push, -side * 0.1, -side * 0.08 + side * 0.2 * weave);
+      trail.shin.rotation.set(0.25 + 0.75 * push + 0.3 * weave, 0, 0);
+      trail.foot.rotation.set(0.35 * push, 0, 0);
+      this.rightArm.shoulder.rotation.set(-0.62, 0.2, -0.5 - 0.12 * weave);
+      this.rightArm.forearm.rotation.set(-0.85, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.7, -0.2, 0.5 + 0.12 * weave);
+      this.leftArm.forearm.rotation.set(-0.95, 0, 0);
+      return;
+    }
 
-      this.leftArm.shoulder.rotation.set(-0.88 + stride * 0.14, -0.62, 0.42);
-      this.leftArm.forearm.rotation.set(-1.04, 0, 0);
-    } else if (this.weaponType === 'lotusSpear' || this.weaponType === 'spear') {
-      // Crimson Lotus Spear: Long forward-extended one-handed guard with rear counter-balance arm
-      this.rightArm.shoulder.rotation.set(-0.62 + oppStride * 0.18, 0.16, -0.18);
-      this.rightArm.forearm.rotation.set(-0.48 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.49, 0, 0.06);
-
-      this.leftArm.shoulder.rotation.set(0.42 + stride * 0.16, -0.35, 0.46);
-      this.leftArm.forearm.rotation.set(-0.28, 0, 0);
-    } else if (this.weaponType === 'ironStaff' || this.weaponType === 'staff') {
-      // Mountain Iron Staff: Wide-grip martial arts center guard
-      this.rightArm.shoulder.rotation.set(-0.72 + oppStride * 0.16, 0.34, -0.38);
-      this.rightArm.forearm.rotation.set(-0.95 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.24, 0, 0.44);
-
-      this.leftArm.shoulder.rotation.set(-0.98 + stride * 0.16, -0.52, 0.44);
-      this.leftArm.forearm.rotation.set(-0.92, 0, 0);
-    } else if (this.weaponType === 'shadowSickles' || this.weaponType === 'sickles') {
-      // Shadow Twin Sickles: Predatory forward-leaning assassin crouch with hooked blades
-      this.rightArm.shoulder.rotation.set(-0.78 + oppStride * 0.36 + breath * 0.04, 0.28, -0.42);
-      this.rightArm.forearm.rotation.set(-1.08 + breath * 0.03, 0, 0.22);
-      this.weapon.rotation.set(Math.PI * 0.54, 0, -0.25);
-
-      this.leftArm.shoulder.rotation.set(-0.68 + stride * 0.38 - breath * 0.04, -0.28, 0.45);
-      this.leftArm.forearm.rotation.set(-1.12, 0, -0.22);
-      this.offhandWeapon.rotation.set(Math.PI * 0.56, 0, 0.25);
+    // Forward / diagonal: coil → tucked shoulder roll around the body centre → spring-up recovery
+    const coil = easeOutCubic(p / 0.16);
+    const r = clamp01((p - 0.14) / 0.62);
+    const rise = smoothstep(0.74, 1.0, p);
+    const curl = p < 0.16 ? coil : 1 - rise;
+    const theta = p < 0.14 ? 0.5 * coil : L(0.5, Math.PI * 2, easeInOutSine(r));
+    const springUp = easeOutBack(rise, 1.6);
+    this._setBodyPivot(theta, 0, 0.16 * curl, 0.52, bell(r) * 0.06);
+    this.pelvis.position.y = p < 0.16 ? L(0.9, 0.7, coil) : L(0.68, 0.9, springUp);
+    this.pelvis.rotation.set(0.3 * curl, 0, 0);
+    this.lowerSpine.rotation.set(0.5 * curl, 0, 0);
+    this.upperChest.rotation.set(0.6 * curl + 0.12 * bell(rise), 0.15 * curl, 0);
+    this.neck.rotation.set(0.7 * curl - 0.15 * rise, 0, 0);
+    this.leftLeg.hip.rotation.set(L(-0.3, -1.5, curl), -0.06, -0.15);
+    this.leftLeg.shin.rotation.set(L(0.4, 2.05, curl), 0, 0);
+    this.rightLeg.hip.rotation.set(L(0.15, -1.32, curl), 0.06, 0.15);
+    this.rightLeg.shin.rotation.set(L(0.35, 1.95, curl), 0, 0);
+    this._setFeetFK(0.25 * curl, 0.25 * curl);
+    if (p < 0.16) {
+      // Arms brace forward-down toward the ground to receive the roll
+      this.rightArm.shoulder.rotation.set(-1.3 * coil, 0.4 * coil, -0.28);
+      this.rightArm.forearm.rotation.set(-0.3, 0, 0);
+      this.leftArm.shoulder.rotation.set(-1.15 * coil, -0.3 * coil, 0.28);
+      this.leftArm.forearm.rotation.set(-0.35, 0, 0);
+    } else if (rise <= 0) {
+      this.rightArm.shoulder.rotation.set(-1.25, 0.65, 0.35);
+      this.rightArm.forearm.rotation.set(-1.35, 0, 0);
+      this.leftArm.shoulder.rotation.set(-1.15, -0.55, -0.35);
+      this.leftArm.forearm.rotation.set(-1.25, 0, 0);
     } else {
-      // Twin Ink Blades: Low crouched reverse-grip agile stance
-      this.rightArm.shoulder.rotation.set(-0.34 + oppStride * 0.32 + breath * 0.03, 0.16, -0.34);
-      this.rightArm.forearm.rotation.set(-0.72 + breath * 0.03, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.62, 0, 0.18);
-
-      this.leftArm.shoulder.rotation.set(-0.46 + stride * 0.34 - breath * 0.03, -0.18, 0.36);
-      this.leftArm.forearm.rotation.set(-0.78, 0, 0);
-      this.offhandWeapon.rotation.set(Math.PI * 0.6, 0, -0.18);
+      this.rightArm.shoulder.rotation.set(L(-1.25, -0.55, rise), L(0.65, 0.2, rise), L(0.35, -0.35, rise));
+      this.rightArm.forearm.rotation.set(L(-1.35, -0.75, rise), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-1.15, -0.62, rise), L(-0.55, -0.2, rise), L(-0.35, 0.35, rise));
+      this.leftArm.forearm.rotation.set(L(-1.25, -0.8, rise), 0, 0);
     }
   }
 
+  _animateAirborne() {
+    const rising = this.verticalVel > 0;
+    const fall = rising ? 0 : clamp01(-this.verticalVel / 10);
+    const L = lerp;
+
+    // Cloud-Step double jump: tucked forward somersault
+    let tuck = 0;
+    if (this._flipTimer > 0) {
+      const ft = 1 - this._flipTimer / 0.5;
+      tuck = bell(ft);
+      this._setBodyPivot(Math.PI * 2 * easeInOutCubic(ft), 0, 0, 0.95, this._baseBodyY());
+    }
+
+    this.pelvis.position.y = 0.9;
+    this.pelvis.rotation.set(L(0.12, 0.2, fall) + 0.25 * tuck, -0.14 * (1 - fall), 0);
+    this.lowerSpine.rotation.set(0.14 + 0.3 * tuck, 0.08, 0);
+    this.upperChest.rotation.set(0.18 + 0.35 * tuck - 0.08 * fall, 0.1 * (1 - fall), 0);
+    this.neck.rotation.set(-0.18 + 0.2 * tuck, 0, 0);
+
+    // Rising: athletic tuck; falling: legs reach down to receive the landing; flip: full tuck
+    const lHip = L(L(-0.92, -0.42, fall), -1.45, tuck);
+    const lKnee = L(L(1.38, 0.6, fall), 2.05, tuck);
+    const rHip = L(L(-0.34, -0.12, fall), -1.3, tuck);
+    const rKnee = L(L(0.72, 0.42, fall), 1.95, tuck);
+    this.leftLeg.hip.rotation.set(lHip, -0.08, -0.18);
+    this.leftLeg.shin.rotation.set(lKnee, 0, 0);
+    this.rightLeg.hip.rotation.set(rHip, 0.08, 0.18);
+    this.rightLeg.shin.rotation.set(rKnee, 0, 0);
+    this._setFeetFK(0.35 - 0.25 * fall, 0.3 - 0.2 * fall);
+
+    // Arms: rising guard → spread for balance on descent → hug knees in flip
+    this.rightArm.shoulder.rotation.set(L(L(-0.65, -0.45, fall), -1.2, tuck), 0.1, L(L(-0.58, -0.95, fall), 0.3, tuck));
+    this.rightArm.forearm.rotation.set(L(L(-0.6, -0.35, fall), -1.3, tuck), 0, 0);
+    this.leftArm.shoulder.rotation.set(L(L(-0.55, -0.4, fall), -1.1, tuck), -0.1, L(L(0.58, 0.95, fall), -0.3, tuck));
+    this.leftArm.forearm.rotation.set(L(L(-0.65, -0.35, fall), -1.25, tuck), 0, 0);
+  }
+
+  _animateHitstun() {
+    const k = this._impactTimer > 0 ? this._impactTimer / 0.32 : 0;
+    const s = Math.min(1.2, (this._impactStrength || 0.6) + 0.25);
+    const amt = (0.45 + 0.55 * easeOutCubic(k)) * s;
+    const side = this._impactSide || 1;
+
+    this.pelvis.rotation.set(-0.08 * amt, 0.12 * side * amt, 0);
+    this.lowerSpine.rotation.set(-0.18 * amt, 0.1 * side * amt, -0.08 * side * amt);
+    this.upperChest.rotation.set(-0.28 * amt, 0.16 * side * amt, -0.12 * side * amt);
+    this.neck.rotation.set(-0.28 * amt, -0.15 * side * amt, 0.08 * side * amt);
+    this.rightArm.shoulder.rotation.set(-0.2 - 0.18 * amt, 0, -0.65 * amt);
+    this.rightArm.forearm.rotation.set(-0.55, 0, 0);
+    this.leftArm.shoulder.rotation.set(-0.24 - 0.18 * amt, 0, 0.65 * amt);
+    this.leftArm.forearm.rotation.set(-0.6, 0, 0);
+
+    // Feet: front foot stays planted while knockback slides the body; rear foot takes a stagger step back
+    const sc = this.palette.scale || 1;
+    const fx = Math.sin(this.facingYaw);
+    const fz = Math.cos(this.facingYaw);
+    const back = Math.max(
+      0,
+      -((this.root.position.x - this._hitStartPos.x) * fx + (this.root.position.z - this._hitStartPos.z) * fz) / sc
+    );
+    const step = bell(1 - k);
+    this.pelvis.position.y = 0.87 - 0.05 * amt;
+    this.pelvis.position.z = -0.04 * amt;
+    this._solveLegIK(this.leftLeg, -1, -0.17, LEG_ANKLE_Y, clamp(0.16 + back, -0.2, 0.42), 0.12);
+    this._solveLegIK(this.rightLeg, 1, 0.19, LEG_ANKLE_Y + step * 0.06, -0.26 - 0.1 * (1 - k), 0.26);
+  }
+
+  _animateDeflect() {
+    const t = 1 - this.deflectAnimTimer / 0.22;
+    const snap = strikeCurve(t, {
+      anticipationEnd: 0.05,
+      antAmount: 0.05,
+      strikeEnd: 0.3,
+      overshoot: 0.18,
+      snap: 6,
+      settleTo: 0.8,
+    });
+    const dp = 1 - t;
+    this.pelvis.rotation.set(0, -0.45 * snap, 0);
+    this.lowerSpine.rotation.set(0.08, 0.22 * snap, 0);
+    this.upperChest.rotation.set(0.1, 0.35 * snap + dp * 0.35, 0);
+    this.neck.rotation.set(0, -0.45 * snap, 0);
+    this.rightArm.shoulder.rotation.set(lerp(-0.95, -1.35, snap), 0.75 + dp * 0.45, 0.45);
+    this.rightArm.forearm.rotation.set(-0.55, 0, 0.25);
+    this.weapon.rotation.set(Math.PI * 0.28, 0, 0.45);
+    this.leftArm.shoulder.rotation.set(-0.85, -0.35, -0.3);
+    this.leftArm.forearm.rotation.set(-1.05, 0, 0);
+    // Braced feet absorbing the clash
+    this.pelvis.position.y = 0.86 - 0.03 * snap;
+    this.pelvis.position.z = -0.03 * snap;
+    this._solveLegIK(this.leftLeg, -1, -0.18, LEG_ANKLE_Y, 0.2, 0.12);
+    this._solveLegIK(this.rightLeg, 1, 0.2, LEG_ANKLE_Y, -0.3, 0.3);
+  }
+
   /**
-   * 3-Phase Shadow-Fight-2 Kinetic Chain:
-   * Windup Coil (back-leg weight + wrist lag) -> Explosive Cubic-Out Snap (hip leads chest leads arm)
-   * -> Follow-Through & Grounded Recovery.
+   * Hip-driven locomotion: planted-foot gait (stance sweep matches ground speed → zero sliding),
+   * analytic leg IK with outward knee tracking, counter-rotating shoulders, banking into turns,
+   * acceleration lean, landing absorb, idle weight-shift sway & weapon-specific ready/guard postures.
    */
-  _animateAttackPose(atk) {
-    let hipT = 0;
-    let chestT = 0;
-    let armT = 0;
-    let wristLag = 0;
-    let lungeDepth = 0;
+  _animateLocomotion(dt, speed, sprint, breath) {
+    const sc = this.palette.scale || 1;
+    const R = getReadyPose(this.weaponType);
+    const G = getGuardPose(this.weaponType);
+    const isBare = this.weaponType === 'barehanded';
+    const S = isBare ? SPRINT_POSE_BARE : this.hasOffhandBlade() ? SPRINT_POSE_DUAL : SPRINT_POSE;
+    const t = this.animTime;
 
-    if (atk.phase === 'windup') {
-      const p = atk.timer / Math.max(0.01, atk.windup);
-      const coil = Math.sin(p * Math.PI * 0.5);
-      hipT = -0.35 * coil;
-      chestT = -0.5 * coil;
-      armT = -0.62 * coil;
-      wristLag = -0.38 * coil;
-      lungeDepth = -0.22 * coil; // Weight shifts onto back leg!
+    // Smoothed blend weights
+    this._moveBlend = damp(this._moveBlend, smoothstep(0.1, 1.3, speed), 10, dt);
+    const wantSprint = sprint && !this.isGuarding && speed > this.walkSpeed * 0.85 ? 1 : 0;
+    this._sprintBlend = damp(this._sprintBlend, wantSprint, 6, dt);
+    this._guardBlend = damp(this._guardBlend, this.isGuarding ? 1 : 0, 14, dt);
+    const mb = this._moveBlend;
+    const sb = this._sprintBlend * (1 - this._guardBlend);
+    const gb = this._guardBlend;
+    const idleW = 1 - mb;
 
+    // Local movement direction (smoothed so strafes and back-pedals curve naturally)
+    if (speed > 0.08) {
+      this._moveDirX = damp(this._moveDirX, this.localMoveX / speed, 12, dt);
+      this._moveDirZ = damp(this._moveDirZ, this.localMoveZ / speed, 12, dt);
+    }
+    const dl = Math.hypot(this._moveDirX, this._moveDirZ) || 1;
+    const dX = this._moveDirX / dl;
+    const dZ = this._moveDirZ / dl;
+
+    // Acceleration lean (lean into launches, sit back into stops)
+    const accZ = (this.localMoveZ - this._prevLocalZ) / Math.max(dt, 1e-3);
+    this._prevLocalZ = this.localMoveZ;
+    this._accelLean = damp(this._accelLean, clamp(accZ * 0.012, -0.14, 0.16), 8, dt);
+
+    // Gait timing: cadence from speed; stance travel bounded by leg reach
+    const runT = smoothstep(1.8, 5.6, speed);
+    const cadence = clamp(0.95 + 0.095 * speed, 0.95, 1.9);
+    if (speed > 0.05) {
+      this._gaitCycle = (this._gaitCycle + cadence * dt) % 1;
+      this.gaitPhase += cadence * dt * Math.PI * 2;
+    }
+    let duty = lerp(0.62, 0.36, runT) - 0.06 * sb;
+    const maxTravel = lerp(0.56, 0.8, runT);
+    let travel = (speed * duty) / cadence / sc;
+    if (travel > maxTravel) {
+      travel = maxTravel;
+      duty = (travel * sc * cadence) / Math.max(0.01, speed);
+    }
+    const gL = gaitLeg(this._gaitCycle, duty, this._gaitL);
+    const gR = gaitLeg(this._gaitCycle + 0.5, duty, this._gaitR);
+
+    // Footstep events on heel-strike
+    if (mb > 0.35 && !this.isAirborne) {
+      if ((gL.stance && !this._prevStanceL) || (gR.stance && !this._prevStanceR)) {
+        this._footstepPending = true;
+      }
+    }
+    this._prevStanceL = gL.stance;
+    this._prevStanceR = gR.stance;
+
+    // Idle weight-shift sway, heavy-charge coil & landing absorb
+    const sway = Math.sin(t * 1.05 + this._idleSeed) * 0.022 * idleW * (1 - gb * 0.5);
+    const charge = clamp01(this.heavyChargeProgress || 0);
+    let absorb = 0;
+    if (this._landTimer > 0) {
+      const lt = 1 - this._landTimer / 0.32;
+      absorb = Math.sin(Math.PI * Math.pow(lt, 0.6)) * 0.13 * this._landImpact;
+    }
+
+    // Pelvis height: grounded ready crouch ↔ stride bob (low at mid-stance, high in flight)
+    const idleH = R.height - gb * 0.035 - charge * 0.04 - breath * 0.004;
+    const bob = -Math.cos(Math.PI * 4 * (this._gaitCycle - duty * 0.5)) * lerp(0.016, 0.036, runT);
+    const moveH = lerp(0.925, 0.89, runT) - 0.015 * sb + bob;
+    this.pelvis.position.y = lerp(idleH, moveH, mb) - absorb;
+    this.pelvis.position.x = sway;
+
+    // Pelvis yaw follows the stride; ready stance keeps hips bladed
+    const strideS = (gL.sweep - gR.sweep) * 0.5 * mb;
+    const dirSign = dZ >= -0.2 ? 1 : -1;
+    const readyYaw = lerp(R.hipYaw, -0.18, gb) - charge * 0.12;
+    this.pelvis.rotation.y = readyYaw * idleW + strideS * lerp(0.1, 0.17, runT) * dirSign;
+
+    const forwardLean =
+      0.05 +
+      R.lean * idleW +
+      (this.localMoveZ / this.sprintSpeed) * (0.14 + sb * 0.12) +
+      sb * 0.26 +
+      this._accelLean +
+      absorb * 0.8 +
+      charge * 0.06;
+    const bank =
+      -(this.localMoveX / this.sprintSpeed) * 0.16 -
+      clamp(this._yawVel * Math.min(speed, 9) * 0.0045, -0.26, 0.26);
+    const hipDrop = (gR.stance - gL.stance) * 0.035 * mb * (1 - runT * 0.5);
+    this.pelvis.rotation.x = 0.04 * idleW + forwardLean * 0.18;
+    this.pelvis.rotation.z = sway * 1.2 + hipDrop + bank * 0.25;
+    this.body.rotation.z = bank * 0.5;
+
+    // Spine: shoulders counter-rotate against the hips; chest stays squared to the target
+    const chestWorldYaw = readyYaw * 0.3 * idleW - strideS * 0.09 - charge * 0.28;
+    const spineYaw = chestWorldYaw - this.pelvis.rotation.y;
+    this.lowerSpine.rotation.set(
+      forwardLean * 0.42,
+      spineYaw * 0.45,
+      bank * 0.3 - this.pelvis.rotation.z * 0.55
+    );
+    this.upperChest.rotation.set(
+      forwardLean * 0.5 + breath * 0.022 * (1 - mb * 0.6),
+      spineYaw * 0.55,
+      bank * 0.2 - this.pelvis.rotation.z * 0.35
+    );
+    this._focusNeck(0.85, 0.62);
+
+    // Feet: planted ready stance ↔ gait targets → analytic IK
+    const stanceW = R.width + gb * 0.035;
+    const lzIdle = lerp(R.lz, 0.2, gb);
+    const rzIdle = lerp(R.rz, -0.2, gb);
+    const half = travel * 0.5;
+    const lane = lerp(0.165, 0.12, runT);
+    const heelKick = 0.22 * runT;
+    const liftH = 0.065 + 0.16 * runT + 0.05 * sb;
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? -1 : 1;
+      const g = i === 0 ? gL : gR;
+      const leg = i === 0 ? this.leftLeg : this.rightLeg;
+      const along = g.sweep * half;
+      const heel = Math.sin(Math.PI * g.swingT) * (1 - g.swingT) * heelKick;
+      const gx = side * lane + dX * (along - heel);
+      const gz = dZ * (along - heel);
+      const pushOff = g.stance ? smoothstep(0.72, 1, g.stanceT) : 0;
+      const gy = LEG_ANKLE_Y + g.lift * liftH + pushOff * 0.03;
+      const ix = side * stanceW;
+      const iz = i === 0 ? lzIdle : rzIdle;
+      let x = lerp(ix, gx, mb);
+      const y = lerp(LEG_ANKLE_Y, gy, mb);
+      const z = lerp(iz, gz, mb);
+      x = side < 0 ? Math.min(x, -0.075) : Math.max(x, 0.075);
+      const toe = lerp(i === 0 ? 0.14 : 0.3, 0.08, mb);
+      const pitch = (pushOff * 0.32 - bell(g.swingT) * 0.2 * (g.stance ? 0 : 1)) * mb;
+      this._solveLegIK(leg, side, x, y, z, toe, pitch);
+    }
+
+    // Arms: weapon ready ↔ guard ↔ sprint blends + counter-swing, breathing & guard micro-motion
+    const P = this._poseTmp;
+    for (let k = 0; k < ARM_KEYS.length; k++) {
+      const key = ARM_KEYS[k];
+      const r = R[key] || DEFAULT_ARM_POSE[key];
+      const g = G[key] || r;
+      const o = mix3(P[key], r, g, gb);
+      if (sb > 0.001) mix3(o, o, S[key] || o, sb);
+    }
+    const swingAmp = lerp(R.swing, S.swing, sb) * (1 - gb * 0.85);
+    const armSwing = strideS * swingAmp;
+    const breathA = breath * 0.03 * (1 - mb);
+    const nz = layeredNoise(t * 1.7, this._idleSeed + 3) * 0.02 * (0.4 + gb) * (1 - mb * 0.7);
+    const tremor = charge > 0.6 ? Math.sin(t * 63) * 0.014 * charge : 0;
+    this.rightArm.shoulder.rotation.set(P.rs[0] - armSwing + breathA + nz - charge * 0.45 + tremor, P.rs[1], P.rs[2]);
+    this.rightArm.forearm.rotation.set(P.rf[0] + breathA - charge * 0.25, P.rf[1], P.rf[2]);
+    this.weapon.rotation.set(P.w[0], P.w[1], P.w[2]);
+    this.leftArm.shoulder.rotation.set(P.ls[0] + armSwing - breathA - nz * 0.8 + tremor, P.ls[1], P.ls[2]);
+    this.leftArm.forearm.rotation.set(P.lf[0] - breathA * 0.5, P.lf[1], P.lf[2]);
+    this.offhandWeapon.rotation.set(P.ow[0], P.ow[1], P.ow[2]);
+
+    // Non-blocking Cultivation Qi-Gathering Hand-Draw Overlay (left palm draws energy into dantian!)
+    if (this.qiGatherTimer > 0 && !this.isGuarding && !this.attack) {
+      const qBlend = Math.sin(Math.min(1, this.qiGatherTimer / 0.65) * Math.PI) * 0.78;
+      this.leftArm.shoulder.rotation.x = lerp(this.leftArm.shoulder.rotation.x, -0.82, qBlend);
+      this.leftArm.shoulder.rotation.y = lerp(this.leftArm.shoulder.rotation.y, 0.52, qBlend);
+      this.leftArm.forearm.rotation.x = lerp(this.leftArm.forearm.rotation.x, -1.25, qBlend);
+    }
+  }
+
+  _strikeProfileFor(atk) {
+    const s = atk.style;
+    if (s === 'aerialPlunge') return STRIKE_PROFILES.plunge;
+    if (SPIN_STYLES.has(s)) return STRIKE_PROFILES.spin;
+    if (s === 'bareRoundhouse' || s === 'bareFlyingKick') return STRIKE_PROFILES.kick;
+    if (THRUST_STYLES.has(s)) return STRIKE_PROFILES.thrust;
+    if (atk.isHeavy || HEAVY_STYLES.has(s) || this.weaponType === 'greatsword') return STRIKE_PROFILES.heavy;
+    if (MEDIUM_WEAPONS.has(this.weaponType)) return STRIKE_PROFILES.medium;
+    return STRIKE_PROFILES.light;
+  }
+
+  /**
+   * Martial Attack Choreography:
+   * ANTICIPATION (weight onto back leg, chest coils past hips, blade drags behind)
+   * → EXPLOSIVE STRIKE (hip snaps first, chest whips, arm & wrist crack through last)
+   * → FOLLOW-THROUGH (inertia carries past the strike line)
+   * → SETTLE (grounded Zenkutsu-dachi / Kiba-dachi, back foot drags in — yori-ashi).
+   */
+  _animateAttackPose(atk, dt = 1 / 60) {
+    const style = atk.style;
+    const tl = strikeTimeline(atk, this._strikeProfileFor(atk), this._timeline);
+    const h = tl.hip;
+    const c = tl.chest;
+    const a = tl.arm;
+    const w = tl.wrist;
+    const dPos = Math.max(0, tl.depth);
+    const L = lerp;
+
+    // Blade telegraph glints (unblockable red / perilous blue / standard)
+    if (tl.phase === 'windup') {
+      const p = tl.p;
       if (atk.flashType === 'blue') {
         this.bladeMat.emissive.setHex(0x0099ff);
         this.bladeMat.emissiveIntensity = 1.4 + p * 1.6;
@@ -2110,15 +3663,7 @@ export class Fighter {
         this.bladeMat.emissive.setHex(glintColor);
         this.bladeMat.emissiveIntensity = 0.55 + p * 0.9;
       }
-    } else if (atk.phase === 'active') {
-      const p = (atk.timer - atk.windup) / Math.max(0.01, atk.activeEnd - atk.windup);
-      // Hip snaps first, chest follows a split-second later, arm whips through last!
-      hipT = THREE.MathUtils.lerp(-0.35, 1.0, easeOutCubic(Math.min(1, p * 1.4)));
-      chestT = THREE.MathUtils.lerp(-0.5, 1.08, easeOutCubic(Math.min(1, p * 1.18)));
-      armT = THREE.MathUtils.lerp(-0.62, 1.12, easeOutCubic(Math.min(1, p * 1.05)));
-      wristLag = THREE.MathUtils.lerp(-0.32, 0.24, easeOutCubic(p));
-      lungeDepth = easeOutCubic(p);
-
+    } else if (tl.phase === 'active') {
       if (atk.flashType === 'blue') {
         this.bladeMat.emissive.setHex(0x0099ff);
         this.bladeMat.emissiveIntensity = 1.8;
@@ -2126,153 +3671,357 @@ export class Fighter {
         this.bladeMat.emissive.setHex(0xff1a24);
         this.bladeMat.emissiveIntensity = 1.9;
       }
-    } else {
-      // Follow-through absorb & settle
-      const p = (atk.timer - atk.activeEnd) / Math.max(0.01, atk.duration - atk.activeEnd);
-      const settle = easeOutCubic(p);
-      hipT = THREE.MathUtils.lerp(1.0, 0.35, settle);
-      chestT = THREE.MathUtils.lerp(1.08, 0.32, settle);
-      armT = THREE.MathUtils.lerp(1.12, 0.3, settle);
-      wristLag = THREE.MathUtils.lerp(0.24, 0, settle);
-      lungeDepth = THREE.MathUtils.lerp(1.0, 0.25, settle);
     }
 
-    const nHip = (hipT + 0.5) / 1.5;
-    const nChest = (chestT + 0.6) / 1.7;
-    const nArm = (armT + 0.65) / 1.8;
+    let stance = WIDE_STANCE_STYLES.has(style) ? 'kiba' : 'zenkutsu';
+    let legsDone = false;
+    let sink = 0;
+    this._strikeSide = this._comboCount % 2 ? 1 : -1;
 
-    // AUTHENTIC MARTIAL-ARTS FOOTWORK (ZERO CROSSED LEGS!):
-    // Wide Shiko-dachi / Kiba-dachi horse stance on heavy cleaves & spins;
-    // Zenkutsu-dachi front lunge stance on cuts, thrusts, sprint-slashes & dodge-counters!
-    const isWideStance =
-      atk.style === 'heavyCleave' ||
-      atk.style === 'redKiller' ||
-      atk.style === 'heavySpin' ||
-      atk.style === 'twinCross';
-
-    if (atk.style === 'aerialPlunge') {
-      // Diving downward ink-slam pose
-      this.pelvis.position.y = 0.88;
-      this.pelvis.rotation.set(0.32, 0, 0);
-      this.lowerSpine.rotation.set(0.28, 0, 0);
-      this.upperChest.rotation.set(0.36, 0, 0);
-      this.neck.rotation.set(-0.28, 0, 0);
-      this.leftLeg.hip.rotation.set(-0.85, 0, -0.22);
-      this.leftLeg.shin.rotation.x = 1.25;
-      this.rightLeg.hip.rotation.set(0.18, 0, 0.22);
-      this.rightLeg.shin.rotation.x = 0.82;
-      this.rightArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.85, -0.35, nArm), 0.1, -0.12);
-      this.rightArm.forearm.rotation.set(-0.22, 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.48, 0, 0);
-      this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.6, -0.35, nArm), -0.12, 0.14);
-      this.leftArm.forearm.rotation.set(-0.25, 0, 0);
-      return;
-    }
-
-    if (isWideStance) {
-      // Shiko-dachi / Kiba-dachi: wide planted horse stance (leftLeg.z = -0.24, rightLeg.z = +0.24)
-      this.pelvis.position.y = Math.max(0.79, 0.86 - Math.max(0, lungeDepth) * 0.07);
-      this.leftLeg.hip.rotation.set(-0.36 - Math.max(0, lungeDepth) * 0.16, 0, -0.24);
-      this.leftLeg.shin.rotation.x = 0.62 + Math.max(0, lungeDepth) * 0.22;
-      this.leftLeg.foot.rotation.set(-0.18, -0.22, 0);
-      this.rightLeg.hip.rotation.set(-0.32 - Math.max(0, lungeDepth) * 0.14, 0, 0.24);
-      this.rightLeg.shin.rotation.x = 0.58 + Math.max(0, lungeDepth) * 0.2;
-      this.rightLeg.foot.rotation.set(-0.18, 0.22, 0);
-    } else {
-      // Zenkutsu-dachi (Front Lunge Stance): front knee bent forward-outward, back leg planted straight behind!
-      this.pelvis.position.y = Math.max(0.79, 0.87 - Math.max(0, lungeDepth) * 0.08);
-      this.leftLeg.hip.rotation.set(-0.34 - Math.max(0, lungeDepth) * 0.44, 0, -0.15);
-      this.leftLeg.shin.rotation.x = 0.48 + Math.max(0, lungeDepth) * 0.52;
-      this.leftLeg.foot.rotation.set(-0.14, -0.1, 0);
-      this.rightLeg.hip.rotation.set(0.28 + Math.max(0, lungeDepth) * 0.38, 0, 0.15);
-      this.rightLeg.shin.rotation.x = 0.16 + Math.max(0, -lungeDepth) * 0.35;
-      this.rightLeg.foot.rotation.set(0.22 + Math.max(0, lungeDepth) * 0.22, 0.12, 0);
-    }
-
-    if (atk.style === 'slashRightToLeft' || atk.style === 'dodgeCounter') {
-      // Decoupled pelvis (±0.22) + dramatic upper-spine whip!
-      this.pelvis.rotation.set(0.08, THREE.MathUtils.lerp(-0.22, 0.22, nHip), 0);
-      this.lowerSpine.rotation.set(0.12, THREE.MathUtils.lerp(-0.38, 0.46, nChest), 0);
-      this.upperChest.rotation.set(0.18, THREE.MathUtils.lerp(-0.52, 0.64, nChest), 0);
-      this.neck.rotation.set(-0.14, -(this.pelvis.rotation.y + this.upperChest.rotation.y) * 0.72, 0);
-
-      this.rightArm.shoulder.rotation.set(-1.38, THREE.MathUtils.lerp(-1.2, 1.36, nArm), -0.55);
-      this.rightArm.forearm.rotation.set(-0.22, 0, 0);
-      this.rightArm.hand.rotation.y = wristLag;
-      this.weapon.rotation.set(Math.PI * 0.48, 0, -0.35);
-
-      this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-0.5, 0.45, nArm), -0.35, 0.55);
-      this.leftArm.forearm.rotation.set(-0.55, 0, 0);
-    } else if (atk.style === 'slashLeftToRight' || atk.style === 'sprintSlash') {
-      this.pelvis.rotation.set(0.1, THREE.MathUtils.lerp(0.22, -0.22, nHip), 0);
-      this.lowerSpine.rotation.set(0.16, THREE.MathUtils.lerp(0.38, -0.44, nChest), 0);
-      this.upperChest.rotation.set(
-        atk.style === 'sprintSlash' ? 0.34 : 0.16,
-        THREE.MathUtils.lerp(0.48, -0.6, nChest),
-        0
-      );
-      this.neck.rotation.set(-0.16, -(this.pelvis.rotation.y + this.upperChest.rotation.y) * 0.72, 0);
-
-      this.rightArm.shoulder.rotation.set(-1.26, THREE.MathUtils.lerp(1.28, -1.18, nArm), 0.35);
-      this.rightArm.forearm.rotation.set(-0.24, 0, 0);
-      this.rightArm.hand.rotation.y = -wristLag;
-      this.weapon.rotation.set(Math.PI * 0.48, 0, 0.45);
-
-      this.leftArm.shoulder.rotation.set(-1.2, THREE.MathUtils.lerp(-0.95, 1.15, nArm), 0.45);
-      this.leftArm.forearm.rotation.set(-0.25, 0, 0);
-    } else if (atk.style === 'twinCross') {
-      this.pelvis.rotation.set(0.14, 0, 0);
-      this.lowerSpine.rotation.set(0.16, 0, 0);
-      this.upperChest.rotation.set(0.22, 0, 0);
-      this.neck.rotation.set(-0.22, 0, 0);
-
-      this.rightArm.shoulder.rotation.set(-1.38, THREE.MathUtils.lerp(0.95, -1.15, nArm), -0.35);
+    if (style === 'aerialPlunge') {
+      if (this.airHeight > 0.02) {
+        // Diving ink-slam: blade raised overhead → body pitches into the dive
+        const dive = clamp01(a);
+        this.pelvis.position.y = 0.88;
+        this.pelvis.rotation.set(0.32 + 0.12 * dive, 0, 0);
+        this.lowerSpine.rotation.set(0.28 + 0.1 * dive, 0, 0);
+        this.upperChest.rotation.set(L(0.1, 0.42, dive), 0, 0);
+        this.neck.rotation.set(-0.28 - 0.12 * dive, 0, 0);
+        this.leftLeg.hip.rotation.set(L(-1.1, -0.85, dive), -0.08, -0.22);
+        this.leftLeg.shin.rotation.set(L(1.6, 1.25, dive), 0, 0);
+        this.rightLeg.hip.rotation.set(L(-0.4, 0.18, dive), 0.08, 0.22);
+        this.rightLeg.shin.rotation.set(L(1.3, 0.82, dive), 0, 0);
+        this._setFeetFK(0.3, 0.35);
+        this.rightArm.shoulder.rotation.set(L(-2.85, -0.35, a), 0.1, -0.12);
+        this.rightArm.forearm.rotation.set(L(-0.5, -0.18, a), 0, 0);
+        this.rightArm.hand.rotation.x = w * 0.6;
+        this.weapon.rotation.set(Math.PI * 0.48, 0, 0);
+        this.leftArm.shoulder.rotation.set(L(-2.6, -0.35, a), -0.12, 0.14);
+        this.leftArm.forearm.rotation.set(L(-0.55, -0.25, a), 0, 0);
+        legsDone = true;
+      } else {
+        // Landing shock: deep horse-stance crouch with the blade driven down, then a steady rise
+        const rise = tl.phase === 'recovery' ? smootherstep(tl.p) : 0;
+        this.pelvis.rotation.set(L(0.38, 0.12, rise), 0, 0);
+        this.lowerSpine.rotation.set(L(0.42, 0.14, rise), 0, 0);
+        this.upperChest.rotation.set(L(0.5, 0.18, rise), 0, 0);
+        this._focusNeck(0.8, 0.6);
+        this.rightArm.shoulder.rotation.set(L(-0.35, -0.7, rise), 0.1, -0.12);
+        this.rightArm.forearm.rotation.set(-0.2, 0, 0);
+        this.weapon.rotation.set(Math.PI * 0.48, 0, 0);
+        this.leftArm.shoulder.rotation.set(L(-0.35, -0.6, rise), -0.12, 0.3);
+        this.leftArm.forearm.rotation.set(-0.3, 0, 0);
+        stance = 'kiba';
+        sink = L(0.15, 0.02, rise);
+      }
+    } else if (style === 'bareJab') {
+      // Gyaku-zuki reverse punch: fist chambered at the ribs → corkscrews out as the hips snap; hikite pull-back
+      this.pelvis.rotation.set(0.08, L(-0.26, 0.26, h), 0);
+      this.lowerSpine.rotation.set(0.12, L(-0.36, 0.44, c), 0);
+      this.upperChest.rotation.set(0.14, L(-0.44, 0.58, c), 0);
+      this._focusNeck(0.75, 0.5);
+      this.rightArm.shoulder.rotation.set(L(-0.9, -1.56, a), L(-0.25, 0.12, a), -0.08);
+      this.rightArm.forearm.rotation.set(L(-1.7, -0.04, a), 0, 0);
+      this.rightArm.hand.rotation.y = L(-0.9, 0, clamp01(a));
+      this.leftArm.shoulder.rotation.set(L(-1.15, -0.6, a), -0.28, 0.25);
+      this.leftArm.forearm.rotation.set(L(-1.25, -1.75, a), 0, 0);
+      this._strikeSide = 1;
+    } else if (style === 'barePalm') {
+      // Snapping lead-hand open palm with right-hand hikite
+      this.pelvis.rotation.set(0.1, L(0.26, -0.26, h), 0);
+      this.lowerSpine.rotation.set(0.14, L(0.34, -0.46, c), 0);
+      this.upperChest.rotation.set(0.16, L(0.42, -0.6, c), 0);
+      this._focusNeck(0.75, 0.5);
+      this.leftArm.shoulder.rotation.set(L(-0.95, -1.58, a), L(0.28, -0.14, a), 0.12);
+      this.leftArm.forearm.rotation.set(L(-1.65, -0.06, a), 0, 0);
+      this.leftArm.hand.rotation.x = L(0, -0.5, clamp01(a));
+      this.rightArm.shoulder.rotation.set(L(-1.1, -0.62, a), 0.32, -0.32);
+      this.rightArm.forearm.rotation.set(L(-1.2, -1.7, a), 0, 0);
+      this._strikeSide = -1;
+    } else if (style === 'bareRoundhouse') {
+      // Mawashi-geri: chamber knee → pivot on the support foot → whip the shin through → re-chamber → set down
+      let hipX;
+      let knee;
+      let hipZ;
+      let hipY = 0;
+      let ext = 0;
+      if (tl.phase === 'windup') {
+        const ch = tl.coil;
+        hipX = L(-0.3, -1.3, ch);
+        knee = L(0.45, 2.1, ch);
+        hipZ = L(0.15, 0.55, ch);
+      } else if (tl.phase === 'active') {
+        ext = snapEase(tl.p * 1.15, 4);
+        hipX = L(-1.3, -1.66, ext);
+        knee = L(2.1, 0.06, ext);
+        hipZ = L(0.55, 0.85, ext);
+        hipY = 0.25 * ext;
+      } else {
+        const re = smoothstep(0, 0.4, tl.p);
+        const down = smoothstep(0.4, 1, tl.p);
+        ext = 1 - re;
+        hipX = L(L(-1.66, -1.35, re), 0.2, down);
+        knee = L(L(0.06, 1.9, re), 0.35, down);
+        hipZ = L(L(0.85, 0.5, re), 0.18, down);
+        hipY = 0.25 * ext;
+      }
+      const lean = Math.max(ext, tl.phase === 'windup' ? tl.coil * 0.3 : 0);
+      this.pelvis.rotation.set(-0.14 * lean, L(-0.24, 0.2, h), -0.42 * lean);
+      this.lowerSpine.rotation.set(-0.12 * lean, 0.24 * lean, -0.22 * lean);
+      this.upperChest.rotation.set(-0.08 * lean, 0.34 * lean, -0.2 * lean);
+      this._focusNeck(0.8, 0.5);
+      this.rightLeg.hip.rotation.set(hipX, hipY, hipZ);
+      this.rightLeg.shin.rotation.set(knee, 0, 0);
+      this.rightLeg.foot.rotation.set(0.55 * ext, 0, 0);
+      this.pelvis.position.y = 0.93;
+      this._solveLegIK(this.leftLeg, -1, -0.12, LEG_ANKLE_Y, 0.04, 0.35);
+      this.rightArm.shoulder.rotation.set(-0.72, 0.28, -0.68 - 0.2 * lean);
+      this.rightArm.forearm.rotation.set(-1.2, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.85, -0.25, 0.72 + 0.2 * lean);
+      this.leftArm.forearm.rotation.set(-1.1, 0, 0);
+      legsDone = true;
+      this._strikeSide = 1;
+    } else if (style === 'bareTornado') {
+      // Leaping 360° tornado kick
+      const ang = spinAngle(c, STRIKE_PROFILES.spin.rest);
+      const air = clamp01(ang / (Math.PI * 2));
+      this.body.rotation.y = ang;
+      this.body.position.y = this._baseBodyY() + bell(air) * 0.56;
+      this.pelvis.rotation.set(0.08, 0.16, -0.28 * bell(air));
+      this.lowerSpine.rotation.set(0.12, 0.18, -0.16);
+      this.upperChest.rotation.set(0.16, 0.24, -0.14);
+      this.neck.rotation.set(-0.1, -0.3, 0.1);
+      const kickExt = smoothstep(0.35, 0.75, air) * (1 - smoothstep(0.92, 1.0, air) * 0.6);
+      this.leftLeg.hip.rotation.set(L(-0.4, -0.98, bell(air)), 0, -0.2);
+      this.leftLeg.shin.rotation.set(L(0.5, 1.48, bell(air)), 0, 0);
+      this.rightLeg.hip.rotation.set(L(-0.6, -1.55, kickExt), 0.22 * kickExt, L(0.2, 0.45, kickExt));
+      this.rightLeg.shin.rotation.set(L(1.6, 0.12, kickExt), 0, 0);
+      this._setFeetFK(0.3, 0.5 * kickExt);
+      this.rightArm.shoulder.rotation.set(-1.1, 0.25, -0.85);
+      this.rightArm.forearm.rotation.set(-0.9, 0, 0);
+      this.leftArm.shoulder.rotation.set(-1.1, -0.25, 0.85);
+      this.leftArm.forearm.rotation.set(-0.9, 0, 0);
+      legsDone = true;
+    } else if (style === 'bareQiPalm') {
+      // Eight-Trigram Qi palm: sink into deep horse stance, gather at the hips, twin palms burst forward
+      const push = clamp01(a);
+      this.pelvis.rotation.set(0.16, 0, 0);
+      this.lowerSpine.rotation.set(L(-0.2, 0.24, c), 0, 0);
+      this.upperChest.rotation.set(L(-0.26, 0.3, c), 0, 0);
+      this._focusNeck(0.8, 0.55);
+      this.rightArm.shoulder.rotation.set(L(-0.4, -1.56, a), L(0.38, -0.14, push), -0.18);
+      this.rightArm.forearm.rotation.set(L(-1.68, -0.06, a), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-0.4, -1.56, a), L(-0.38, 0.14, push), 0.18);
+      this.leftArm.forearm.rotation.set(L(-1.68, -0.06, a), 0, 0);
+      this.rightArm.hand.rotation.x = -0.6 * push;
+      this.leftArm.hand.rotation.x = -0.6 * push;
+      stance = 'kiba';
+      sink = 0.06 + 0.04 * tl.impact;
+    } else if (style === 'bareFlyingKick') {
+      // Flying dragon jump-kick
+      const air = bell(clamp01((tl.global - 0.12) / 0.72));
+      const ext = clamp01(a);
+      this.body.position.y = this._baseBodyY() + air * 0.62 + 0.06 * air;
+      this.pelvis.rotation.set(-0.38 * air, 0, 0);
+      this.lowerSpine.rotation.set(-0.22 * air, 0, 0);
+      this.upperChest.rotation.set(-0.16 * air, 0, 0);
+      this.neck.rotation.set(0.32 * air, 0, 0);
+      this.rightLeg.hip.rotation.set(L(-0.9, -1.62, ext), 0, 0.14);
+      this.rightLeg.shin.rotation.set(L(1.7, 0.08, ext), 0, 0);
+      this.leftLeg.hip.rotation.set(L(-0.3, -0.62, air), 0, -0.18);
+      this.leftLeg.shin.rotation.set(L(0.6, 1.55, air), 0, 0);
+      this._setFeetFK(0.4 * air, 0.5 * ext);
+      this.rightArm.shoulder.rotation.set(L(-0.6, 0.55, ext), 0, -0.65);
+      this.rightArm.forearm.rotation.set(-0.6, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.85, 0, 0.52);
+      this.leftArm.forearm.rotation.set(-0.7, 0, 0);
+      legsDone = air > 0.05;
+      this._strikeSide = 1;
+    } else if (style === 'umbrellaThrust' || style === 'execution' || (!KNOWN_STYLES.has(style) && THRUST_WEAPONS.has(this.weaponType))) {
+      // Rapier / spear thrust & execution: hips square, chest drives, arm extends last in a straight line
+      const exec = style === 'execution';
+      this.pelvis.rotation.set(exec ? 0.16 : 0.12, L(-0.26, 0.2, h), 0);
+      this.lowerSpine.rotation.set(exec ? 0.18 : 0.16, L(-0.36, 0.38, c), 0);
+      this.upperChest.rotation.set((exec ? 0.24 : 0.2) + 0.06 * dPos, L(-0.46, 0.5, c), 0);
+      this._focusNeck(0.72, 0.5);
+      this.rightArm.shoulder.rotation.set(-1.54, L(-0.3, exec ? 0.85 : 0.1, a), exec ? -0.25 : -0.12);
+      this.rightArm.forearm.rotation.set(L(-1.3, -0.05, a), 0, 0);
+      this.weapon.rotation.set(Math.PI * (exec ? 0.52 : 0.5), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-0.5, exec ? -0.65 : 0.42, a), exec ? -0.35 : -0.25, exec ? 0.58 : 0.55);
+      this.leftArm.forearm.rotation.set(-0.5, 0, 0);
+      this._strikeSide = 1;
+    } else if (style === 'umbrellaWhirlwind') {
+      // Open spinning canopy rising petal whirlwind
+      const ang = spinAngle(c, STRIKE_PROFILES.spin.rest);
+      const spin = clamp01(ang / (Math.PI * 2));
+      this.body.rotation.y = ang;
+      this.body.position.y = this._baseBodyY() + bell(spin) * 0.32;
+      this.pelvis.rotation.set(0.08, 0.15, 0);
+      this.lowerSpine.rotation.set(0.1, 0.2, 0);
+      this.upperChest.rotation.set(0.12, 0.28, 0);
+      this._focusNeck(0.4, 0.5);
+      this.rightArm.shoulder.rotation.set(L(-1.4, -2.65, clamp01(a)), 0.15, -0.2);
       this.rightArm.forearm.rotation.set(-0.18, 0, 0);
-      this.leftArm.shoulder.rotation.set(-1.38, THREE.MathUtils.lerp(-0.95, 1.15, nArm), 0.35);
-      this.leftArm.forearm.rotation.set(-0.18, 0, 0);
+      this.weapon.rotation.set(Math.PI * 0.08, 0, 0);
+      this.leftArm.shoulder.rotation.set(-0.75, -0.3, 0.85);
+      this.leftArm.forearm.rotation.set(-0.4, 0, 0);
+    } else if (style === 'slashLeftToRight' || style === 'sprintSlash') {
+      // Backhand cut: chest coils right, hips snap, blade sweeps across with late wrist crack
+      const sprintCut = style === 'sprintSlash';
+      const twoHand =
+        this.weaponType === 'odachi' ||
+        this.weaponType === 'greatsword' ||
+        this.weaponType === 'ironStaff' ||
+        this.weaponType === 'staff';
+      this.pelvis.rotation.set(0.1 + 0.05 * dPos, L(0.3, -0.3, h), 0);
+      this.lowerSpine.rotation.set(0.16 + 0.05 * dPos, L(0.4, -0.46, c), L(-0.04, 0.06, c));
+      this.upperChest.rotation.set((sprintCut ? 0.34 : 0.16) + 0.08 * dPos, L(0.52, -0.66, c), L(-0.06, 0.08, c));
+      this._focusNeck(0.8, 0.55);
+      this.rightArm.shoulder.rotation.set(-1.26 + 0.1 * tl.coil, L(1.28, -1.18, a), 0.35);
+      this.rightArm.forearm.rotation.set(L(-0.8, -0.16, a), 0, 0);
+      this.rightArm.hand.rotation.y = -w;
+      this.weapon.rotation.set(Math.PI * 0.48, 0, 0.45);
+      if (twoHand) {
+        this.leftArm.shoulder.rotation.set(-1.22 + 0.08 * tl.coil, L(0.65, -0.85, a), 0.18);
+        this.leftArm.forearm.rotation.set(L(-0.85, -0.32, a), 0, 0);
+      } else {
+        this.leftArm.shoulder.rotation.set(-1.2, L(-0.95, 1.15, a), 0.45);
+        this.leftArm.forearm.rotation.set(L(-0.7, -0.25, a), 0, 0);
+        this.offhandWeapon.rotation.set(Math.PI * 0.5, 0, -0.3);
+      }
+      if (sprintCut) sink = 0.03;
+      this._strikeSide = -1;
+    } else if (style === 'twinCross') {
+      // X-cross: both blades raised & crossed → crunch down through the horse stance
+      this.pelvis.rotation.set(L(0.04, 0.16, h), 0, 0);
+      this.lowerSpine.rotation.set(L(-0.06, 0.2, c), 0, 0);
+      this.upperChest.rotation.set(L(-0.08, 0.34, c), 0, 0);
+      this._focusNeck(0.8, 0.6);
+      this.rightArm.shoulder.rotation.set(L(-1.9, -1.3, a), L(0.95, -1.15, a), -0.35);
+      this.rightArm.forearm.rotation.set(L(-0.65, -0.16, a), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-1.9, -1.3, a), L(-0.95, 1.15, a), 0.35);
+      this.leftArm.forearm.rotation.set(L(-0.65, -0.16, a), 0, 0);
       this.weapon.rotation.set(Math.PI * 0.48, 0, 0.25);
       this.offhandWeapon.rotation.set(Math.PI * 0.48, 0, -0.25);
-    } else if (atk.style === 'spinFinisher' || atk.style === 'heavySpin' || atk.style === 'blueBrutal') {
-      this.body.rotation.y = Math.max(0, nChest) * Math.PI * 2;
-      this.pelvis.rotation.set(0.12, 0.14, 0);
-      this.lowerSpine.rotation.set(0.16, 0.18, 0);
-      this.upperChest.rotation.set(0.22, 0.32, 0);
-      this.neck.rotation.set(-0.15, -0.25, 0);
-
-      this.rightArm.shoulder.rotation.set(-1.45, 0.4, -0.98);
-      this.rightArm.forearm.rotation.set(-0.15, 0, 0);
+      sink = 0.04 * tl.impact;
+    } else if (SPIN_STYLES.has(style)) {
+      // Spinning finishers: wind back → full-body 360° pivot with blades flung wide → plant
+      const ang = spinAngle(c, STRIKE_PROFILES.spin.rest);
+      const spin = clamp01(ang / (Math.PI * 2));
+      this.body.rotation.y = ang;
+      if (style === 'spinFinisher') this.body.position.y = this._baseBodyY() + bell(spin) * 0.1;
+      const wind = c < STRIKE_PROFILES.spin.rest ? (STRIKE_PROFILES.spin.rest - c) / STRIKE_PROFILES.spin.rest : 0;
+      this.pelvis.rotation.set(0.12, 0.14 - 0.2 * wind, 0);
+      this.lowerSpine.rotation.set(0.16, 0.18 - 0.3 * wind, 0);
+      this.upperChest.rotation.set(0.22, 0.32 - 0.45 * wind, 0);
+      this.neck.rotation.set(-0.15, -0.25 + 0.6 * wind, 0);
+      const fling = L(0.6, 0.98, smoothstep(0.05, 0.4, spin));
+      this.rightArm.shoulder.rotation.set(-1.45, 0.4, -fling);
+      this.rightArm.forearm.rotation.set(L(-0.5, -0.15, spin), 0, 0);
       this.weapon.rotation.set(Math.PI * 0.5, 0, -0.2);
-      this.leftArm.shoulder.rotation.set(-1.35, -0.4, 0.98);
-      this.leftArm.forearm.rotation.set(-0.15, 0, 0);
-    } else if (atk.style === 'heavyCleave' || atk.style === 'redKiller') {
-      this.pelvis.rotation.set(THREE.MathUtils.lerp(-0.12, 0.2, nHip), 0, 0);
-      this.lowerSpine.rotation.set(THREE.MathUtils.lerp(-0.18, 0.28, nChest), 0, 0);
-      this.upperChest.rotation.set(THREE.MathUtils.lerp(-0.24, 0.38, nChest), 0.12, 0);
-      this.neck.rotation.set(THREE.MathUtils.lerp(0.18, -0.26, nChest), 0, 0);
-
-      this.rightArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.95, -0.25, nArm), 0.1, -0.15);
-      this.rightArm.forearm.rotation.set(THREE.MathUtils.lerp(-0.55, -0.12, nArm), 0, 0);
-      this.rightArm.hand.rotation.x = wristLag;
+      this.leftArm.shoulder.rotation.set(-1.35, -0.4, fling);
+      this.leftArm.forearm.rotation.set(L(-0.5, -0.15, spin), 0, 0);
+      sink = style === 'spinFinisher' ? 0 : 0.03 * tl.impact;
+    } else if (style === 'heavyCleave' || style === 'redKiller') {
+      // Overhead cleave: arch back with the blade high → crunch the whole spine down through the cut
+      this.pelvis.rotation.set(L(-0.14, 0.22, h), 0, 0);
+      this.lowerSpine.rotation.set(L(-0.22, 0.32, c), 0, 0);
+      this.upperChest.rotation.set(L(-0.34, 0.46, c), 0.12, 0);
+      this.neck.rotation.set(L(0.24, -0.34, c), 0, 0);
+      this.rightArm.shoulder.rotation.set(L(-3.0, -0.22, a), 0.1, -0.15);
+      this.rightArm.forearm.rotation.set(L(-0.75, -0.1, a), 0, 0);
+      this.rightArm.hand.rotation.x = w;
       this.weapon.rotation.set(Math.PI * 0.46, 0, 0);
-      this.leftArm.shoulder.rotation.set(THREE.MathUtils.lerp(-2.65, -0.28, nArm), -0.2, 0.15);
-      this.leftArm.forearm.rotation.set(-0.35, 0, 0);
-    } else if (atk.style === 'switchStrike') {
-      this.pelvis.rotation.set(0.1, THREE.MathUtils.lerp(-0.22, 0.22, nHip), 0);
-      this.lowerSpine.rotation.set(0.14, THREE.MathUtils.lerp(-0.4, 0.5, nChest), 0);
-      this.upperChest.rotation.set(0.18, THREE.MathUtils.lerp(-0.5, 0.62, nChest), 0);
-      this.rightArm.shoulder.rotation.set(-1.42, THREE.MathUtils.lerp(-1.25, 1.4, nArm), -0.4);
-      this.rightArm.forearm.rotation.set(-0.18, 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-2.7, -0.26, a), -0.2, 0.15);
+      this.leftArm.forearm.rotation.set(L(-0.6, -0.32, a), 0, 0);
+      sink = 0.07 * tl.impact;
+      this._strikeSide = 0;
+    } else if (style === 'switchStrike') {
+      // Weapon-switch flourish cut: hop-step, blade twirls in the hand mid-swing
+      this.pelvis.rotation.set(0.1, L(-0.3, 0.3, h), 0);
+      this.lowerSpine.rotation.set(0.14, L(-0.42, 0.52, c), 0);
+      this.upperChest.rotation.set(0.18, L(-0.52, 0.66, c), 0);
+      this._focusNeck(0.8, 0.55);
+      this.rightArm.shoulder.rotation.set(-1.42, L(-1.25, 1.4, a), -0.4);
+      this.rightArm.forearm.rotation.set(L(-0.7, -0.18, a), 0, 0);
+      this.rightArm.hand.rotation.z = bell(clamp01(a)) * 0.6;
       this.weapon.rotation.set(Math.PI * 0.5, 0, -0.2);
-      this.leftArm.shoulder.rotation.set(-1.1, THREE.MathUtils.lerp(0.8, -0.8, nArm), 0.5);
-    } else if (atk.style === 'execution') {
-      this.pelvis.rotation.set(0.16, THREE.MathUtils.lerp(-0.2, 0.2, nHip), 0);
-      this.lowerSpine.rotation.set(0.18, THREE.MathUtils.lerp(-0.3, 0.38, nChest), 0);
-      this.upperChest.rotation.set(0.24, THREE.MathUtils.lerp(-0.4, 0.52, nChest), 0);
-      this.neck.rotation.set(-0.22, -(this.pelvis.rotation.y + this.upperChest.rotation.y) * 0.7, 0);
-      this.rightArm.shoulder.rotation.set(-1.52, THREE.MathUtils.lerp(-0.35, 0.85, nArm), -0.25);
-      this.rightArm.forearm.rotation.set(THREE.MathUtils.lerp(-1.1, -0.06, nArm), 0, 0);
-      this.weapon.rotation.set(Math.PI * 0.52, 0, 0);
-      this.leftArm.shoulder.rotation.set(-0.65, -0.35, 0.58);
+      this.leftArm.shoulder.rotation.set(-1.1, L(0.8, -0.8, a), 0.5);
+      this.leftArm.forearm.rotation.set(-0.5, 0, 0);
+      this.body.position.y = this._baseBodyY() + bell(tl.global * 1.4) * 0.06;
+      this._strikeSide = 1;
+    } else {
+      // slashRightToLeft / dodgeCounter / generic: forehand cut with torso coil-and-whip
+      const counter = style === 'dodgeCounter';
+      const twoHand =
+        this.weaponType === 'odachi' ||
+        this.weaponType === 'greatsword' ||
+        this.weaponType === 'ironStaff' ||
+        this.weaponType === 'staff';
+      const fanSnap = this.weaponType === 'ironFan' ? bell(clamp01(a)) * 0.35 : 0;
+      this.pelvis.rotation.set(0.08 + 0.06 * dPos, L(-0.3, 0.3, h), 0);
+      this.lowerSpine.rotation.set(0.12 + 0.05 * dPos, L(-0.4, 0.48, c), L(0.04, -0.06, c));
+      this.upperChest.rotation.set(0.16 + 0.08 * dPos, L(-0.58, 0.7, c), L(0.06, -0.08, c));
+      this._focusNeck(0.8, 0.55);
+      this.rightArm.shoulder.rotation.set(-1.38 + 0.12 * tl.coil, L(-1.2, 1.36, a), -0.55);
+      this.rightArm.forearm.rotation.set(L(-0.75, -0.14, a), 0, 0);
+      this.rightArm.hand.rotation.y = w + fanSnap;
+      this.weapon.rotation.set(Math.PI * 0.48, 0, -0.35);
+      if (twoHand) {
+        this.leftArm.shoulder.rotation.set(-1.32 + 0.1 * tl.coil, L(-0.95, 0.85, a), -0.16);
+        this.leftArm.forearm.rotation.set(L(-0.85, -0.28, a), 0, 0);
+      } else {
+        this.leftArm.shoulder.rotation.set(L(-0.5, 0.45, a), -0.35, 0.55);
+        this.leftArm.forearm.rotation.set(L(-0.9, -0.5, a), 0, 0);
+        this.offhandWeapon.rotation.set(Math.PI * 0.5, 0, 0.3);
+      }
+      if (counter) sink = 0.04;
+      this._strikeSide = 1;
+    }
+
+    if (!legsDone) this._applyAttackStance(stance, tl, dt, sink);
+  }
+
+  /**
+   * Grounded martial stances solved with leg IK:
+   *  • Zenkutsu-dachi – long front stance, front knee over the toes, rear leg driving; weight rocks
+   *    back during anticipation and surges forward on the strike.
+   *  • Kiba-dachi – wide horse stance for cleaves, spins & palm blasts; sinks on impact.
+   * The rear foot stays planted in world space during the lunge, then drags in during recovery
+   * (yori-ashi); the lead foot lifts into a step while the body travels — no foot sliding.
+   */
+  _applyAttackStance(stance, tl, dt, sink = 0) {
+    const sc = this.palette.scale || 1;
+    const fx = Math.sin(this.facingYaw);
+    const fz = Math.cos(this.facingYaw);
+    const travel = Math.max(
+      0,
+      ((this.root.position.x - this._atkStartPos.x) * fx + (this.root.position.z - this._atkStartPos.z) * fz) / sc
+    );
+    const lunge = Math.hypot(this.velocity.x, this.velocity.z);
+    const stepTarget = tl.phase === 'recovery' ? 0 : clamp01((lunge - 1.2) / 5);
+    this._frontStepLift = damp(this._frontStepLift, stepTarget, 20, dt);
+    const dragT = tl.phase === 'recovery' ? smoothstep(0.08, 0.7, tl.p) : 0;
+    const dPos = Math.max(0, tl.depth);
+    const dNeg = Math.max(0, -tl.depth);
+    const A = LEG_ANKLE_Y;
+
+    if (stance === 'kiba') {
+      const width = 0.29 + 0.04 * dPos;
+      this.pelvis.position.y = 0.845 - 0.05 * dPos - 0.02 * dNeg - sink;
+      this.pelvis.position.z = 0.02 * tl.depth;
+      const backComp = Math.min(0.28, travel) * (1 - dragT);
+      this._solveLegIK(this.leftLeg, -1, -width, A + this._frontStepLift * 0.07, 0.1, 0.24);
+      this._solveLegIK(this.rightLeg, 1, width, A + bell(dragT) * 0.035, -0.06 - backComp, 0.24);
+    } else {
+      const pz = 0.05 * tl.depth;
+      this.pelvis.position.y = 0.865 - 0.065 * dPos + 0.01 * dNeg - sink;
+      this.pelvis.position.z = pz;
+      const frontZ = Math.min(0.42, 0.27 + 0.13 * dPos - 0.05 * dNeg);
+      const backZ0 = -0.3 - 0.1 * dPos;
+      const backZ = Math.max(pz - 0.52, backZ0 - Math.min(0.4, travel) * (1 - dragT));
+      this._solveLegIK(this.leftLeg, -1, -0.17, A + this._frontStepLift * 0.09, frontZ, 0.1);
+      this._solveLegIK(this.rightLeg, 1, 0.19, A + bell(dragT) * 0.04, backZ, 0.28);
     }
   }
 

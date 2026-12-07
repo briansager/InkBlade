@@ -1,6 +1,8 @@
 import {
   WORLD_SIZE,
   WORLD_BOUND,
+  BIOME_LAKES,
+  CLIMBABLE_PLATEAUS,
   BRIDGES,
   SEAL_ALTAR_POS,
   getRiverCenterZ,
@@ -13,13 +15,13 @@ const FAST_TRAVEL_NODES = [
     id: 'sealAltar',
     name: 'Ancient Ink Seal Altar',
     x: SEAL_ALTAR_POS.x,
-    z: SEAL_ALTAR_POS.z + 4.5,
+    z: SEAL_ALTAR_POS.z + 5.5,
     alwaysOpen: true,
   },
-  { id: 'bossArena', name: 'Crimson Maple Ruins', x: 0, z: -72, bossId: 'kurogane' },
-  { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 70, z: 22, bossId: 'vermilion' },
-  { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -72, z: -14, bossId: 'zenko' },
-  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -52, z: 46, bossId: 'kageyama' },
+  { id: 'bossArena', name: 'Crimson Maple Ruins', x: 0, z: -132, bossId: 'kurogane' },
+  { id: 'bambooGrove', name: 'Emerald Bamboo Sea', x: 124, z: 28, bossId: 'vermilion' },
+  { id: 'mountainSummit', name: 'Golden Ginkgo Summit', x: -128, z: -32, bossId: 'zenko' },
+  { id: 'shadowGorge', name: 'Indigo Wisteria Gorge', x: -94, z: 74, bossId: 'kageyama' },
 ];
 
 const BESTIARY_ENTRIES = [
@@ -133,8 +135,8 @@ const BESTIARY_ENTRIES = [
 ];
 
 const MIN_ZOOM = 1.0;
-const MAX_ZOOM = 2.4;
-const DEFAULT_ZOOM = 1.3;
+const MAX_ZOOM = 2.8;
+const DEFAULT_ZOOM = 1.35;
 
 export class WorldMapUI {
   constructor({ onFastTravel, onClose }) {
@@ -450,16 +452,16 @@ export class WorldMapUI {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawMapBiome(0, 32, 74, 'rgba(255, 148, 196, 0.38)');
-    drawMapBiome(92, 22, 98, 'rgba(54, 174, 96, 0.36)');
-    drawMapBiome(0, -96, 98, 'rgba(224, 68, 48, 0.34)');
-    drawMapBiome(-96, -24, 94, 'rgba(238, 192, 52, 0.38)');
-    drawMapBiome(-78, 56, 92, 'rgba(136, 94, 228, 0.35)');
+    drawMapBiome(0, 32, 98, 'rgba(255, 148, 196, 0.38)');
+    drawMapBiome(152, 28, 142, 'rgba(54, 174, 96, 0.36)');
+    drawMapBiome(0, -162, 144, 'rgba(224, 68, 48, 0.34)');
+    drawMapBiome(-156, -42, 138, 'rgba(238, 192, 52, 0.38)');
+    drawMapBiome(-124, 92, 136, 'rgba(136, 94, 228, 0.35)');
 
-    // 2. World-Anchored Cartography Grid (pans & zooms smoothly)
+    // 2. World-Anchored Cartography Grid (640x640 realm — pans & zooms smoothly)
     ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
     ctx.lineWidth = 1;
-    for (let g = -200; g <= 200; g += 50) {
+    for (let g = -300; g <= 300; g += 50) {
       const px = this._worldToCanvas(g, 0, size).x;
       const py = this._worldToCanvas(0, g, size).y;
       ctx.beginPath();
@@ -490,19 +492,44 @@ export class WorldMapUI {
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     };
-    drawRoad(0, 40, 0, -96);
-    drawRoad(0, 26, 92, 22);
-    drawRoad(0, 42, -78, 56);
-    drawRoad(-4, -24, -96, -24);
+    drawRoad(0, 44, 0, -162);
+    drawRoad(0, 28, 152, 28);
+    drawRoad(0, 42, -124, 92);
+    drawRoad(-4, -36, -156, -42);
 
-    // 5. Winding Ink-Span River across 420x420 map
-    ctx.strokeStyle = 'rgba(42, 118, 138, 0.8)';
-    ctx.lineWidth = Math.max(10, 15.5 * scale);
+    // 4.5. Stepped Climbable Cliff Plateaus
+    ctx.fillStyle = 'rgba(92, 84, 72, 0.24)';
+    ctx.strokeStyle = 'rgba(54, 50, 46, 0.5)';
+    ctx.lineWidth = 1.6;
+    CLIMBABLE_PLATEAUS.forEach((p) => {
+      const pt = this._worldToCanvas(p.x, p.z, size);
+      const pr = p.radius * scale;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // 5. Winding Jade River & 3 Scenic Reflection Lakes across 640x640 map
+    ctx.fillStyle = 'rgba(42, 128, 148, 0.82)';
+    BIOME_LAKES.forEach((lk) => {
+      const lp = this._worldToCanvas(lk.x, lk.z, size);
+      const lr = lk.radius * scale;
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, lr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 252, 240, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    ctx.strokeStyle = 'rgba(42, 118, 138, 0.82)';
+    ctx.lineWidth = Math.max(10, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -205; wx <= 205; wx += 6) {
+    for (let wx = -316; wx <= 316; wx += 8) {
       const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
-      if (wx === -205) ctx.moveTo(pt.x, pt.y);
+      if (wx === -316) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

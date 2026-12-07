@@ -259,9 +259,12 @@ export class HUD {
     const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
     this.weaponName.textContent = def.shortName;
     if (this.weaponTierEl) {
-      this.weaponTierEl.textContent = `+${upgradeLevel}`;
+      this.weaponTierEl.textContent = weaponType === 'barehanded'
+        ? upgradeLevel > 0 ? `QI+${upgradeLevel}` : 'QI'
+        : `+${upgradeLevel}`;
     }
     this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 3);
+    this.weaponBadge.classList.toggle('barehanded', weaponType === 'barehanded');
   }
 
   flashSwitchStrike() {
@@ -272,7 +275,7 @@ export class HUD {
     this._switchFlashTimer = 0.45;
   }
 
-  update(dt, { player, boss, stats }) {
+  update(dt, { player, boss, stats, traversalStatus = null }) {
     // Transient timers
     if (this._calloutTimer > 0) {
       this._calloutTimer -= dt;
@@ -347,13 +350,15 @@ export class HUD {
     this.playerHud.classList.toggle('staggered', player.isStaggered);
     this.playerHud.classList.toggle('near-break', !player.isStaggered && pPosPct > 0 && pPosPct <= 30);
 
-    this.playerStatus.textContent = player.isStaggered
-      ? 'GUARD BROKEN'
-      : player.isAirborne
-        ? 'CLOUD-VAULT'
-        : player.isGuarding
-          ? 'GUARDING'
-          : 'SHA-CHI';
+    this.playerStatus.textContent = traversalStatus
+      ? traversalStatus
+      : player.isStaggered
+        ? 'GUARD BROKEN'
+        : player.isAirborne
+          ? 'CLOUD-VAULT'
+          : player.isGuarding
+            ? 'GUARDING'
+            : 'SHA-CHI';
 
     // Mobility Skill Cooldown Indicators (Cloud-Vault & Shadow-Blink)
     if (this.vaultPillEl) {

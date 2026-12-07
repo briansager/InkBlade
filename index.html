@@ -63,9 +63,11 @@
             <div class="bind-row"><span>Basic Attack Combo</span><span>LMB Tap</span></div>
             <div class="bind-row"><span>Heavy Attack</span><span>F / Shift+LMB / Hold LMB</span></div>
             <div class="bind-row"><span>Block / Deflect / Ghoststep</span><span>RMB Hold / Tap</span></div>
-            <div class="bind-row"><span>Dodge / Sprint / Slide</span><span>Space Tap / Hold / Sprint+Space</span></div>
+            <div class="bind-row"><span>Dodge Roll / Sprint / Slide</span><span>Space Tap / Hold / Sprint+Space</span></div>
             <div class="bind-row"><span>Cloud-Vault / Shadow-Blink</span><span>V (Double Jump) / C (Warp)</span></div>
-            <div class="bind-row"><span>Weapon Switch / Strike</span><span>Q / 1 / Mouse Wheel</span></div>
+            <div class="bind-row"><span>Cliff Climb / Ledge Mantle</span><span>Walk or V into Cliff · WASD · Space Wall-Jump</span></div>
+            <div class="bind-row"><span>River &amp; Lake Swimming</span><span>Enter Water · WASD · Shift Fast-Swim</span></div>
+            <div class="bind-row"><span>Barehanded / Weapon Switch</span><span>0 (Barehanded) / Q / Wheel</span></div>
             <div class="bind-row"><span>Cultivation / Armory / Map</span><span>K / I / M</span></div>
             <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
@@ -280,7 +282,7 @@
           </div>
           <div class="wm-ft-panel">
             <div class="st-section-label">SHRINE FAST TRAVEL</div>
-            <div class="wm-ft-hint">Drag map to pan &middot; Scroll to zoom (1x&ndash;2.4x) &middot; Click a landmark to travel &amp; refill your Ink Gourd.</div>
+            <div class="wm-ft-hint">Drag map to pan &middot; Scroll to zoom (1x&ndash;2.8x) &middot; Click a landmark to travel &amp; refill your Ink Gourd.</div>
             <div id="wm-ft-list" class="wm-ft-list"></div>
           </div>
         </div>
@@ -300,6 +302,62 @@
       </div>
     </div>
 
+    <!-- M14: Peaceful Pre-Fight Sparring Dojo & Tutorial Staging Lobby -->
+    <div id="dojo-lobby-overlay" class="dojo-lobby-overlay hidden">
+      <div class="dojo-lobby-card">
+        <div class="dojo-lobby-header">
+          <div>
+            <div class="armory-title">SPARRING DOJO &amp; MARTIAL TUTORIAL</div>
+            <div class="armory-sub">PEACEFUL STAGING &middot; CHOOSE MODE, OPPONENT, MURIM ARSENAL &amp; BIOME</div>
+          </div>
+          <span class="dojo-seal-stamp">道場</span>
+        </div>
+
+        <div class="dojo-section">
+          <div class="st-section-label">1. TRAINING MODE</div>
+          <div id="dojo-mode-grid" class="dojo-chip-grid cols-3">
+            <button type="button" class="dojo-chip active" data-dojo-mode="tutorial"><span>Guided Tutorial</span><small>6 STEPS</small></button>
+            <button type="button" class="dojo-chip" data-dojo-mode="dummy"><span>Practice Dummy</span><small>PASSIVE</small></button>
+            <button type="button" class="dojo-chip" data-dojo-mode="duel"><span>Live Duel</span><small>FULL AI</small></button>
+          </div>
+          <div id="dojo-mode-desc" class="dojo-mode-desc"></div>
+        </div>
+
+        <div class="dojo-section">
+          <div class="st-section-label">2. OPPONENT (5 BOSSES &amp; 6 ROAMING ARCHETYPES)</div>
+          <div id="dojo-opponent-grid" class="dojo-chip-grid cols-3"></div>
+        </div>
+
+        <div class="dojo-section">
+          <div class="st-section-label">3. MURIM WEAPON / BAREHANDED LOADOUT</div>
+          <div id="dojo-weapon-grid" class="dojo-chip-grid cols-3"></div>
+        </div>
+
+        <div class="dojo-section">
+          <div class="st-section-label">4. ENVIRONMENT / BIOME ARENA</div>
+          <div id="dojo-arena-grid" class="dojo-chip-grid cols-3"></div>
+        </div>
+
+        <div class="dojo-lobby-footer">
+          <button id="dojo-back-btn" class="secondary-btn" type="button">RETURN TO TITLE</button>
+          <button id="dojo-start-btn" class="primary-btn" type="button">START TRAINING</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- M14: Live Guided Combat Tutorial Checklist HUD (Top Left during Guided Tutorial) -->
+    <div id="tutorial-hud" class="tutorial-hud hidden" aria-live="polite">
+      <div class="tut-head">
+        <span class="tut-title">MARTIAL TUTORIAL</span>
+        <div class="tut-head-btns">
+          <button id="tutorial-skip-btn" type="button" class="tut-mini-btn">SKIP</button>
+          <button id="tutorial-reconfig-btn" type="button" class="tut-mini-btn">DOJO</button>
+        </div>
+      </div>
+      <div id="tutorial-step-list" class="tut-step-list"></div>
+      <div id="tutorial-active-hint" class="tut-hint"></div>
+    </div>
+
     <!-- Fast-Travel Ink-Brush Dissolve Transition Overlay -->
     <div id="ink-dissolve-overlay" class="ink-dissolve-overlay" aria-hidden="true"></div>
 
@@ -310,6 +368,7 @@
 
         <div class="pause-actions">
           <button id="pause-resume-btn" class="primary-btn" type="button">RESUME</button>
+          <button id="pause-dojo-btn" class="secondary-btn hidden" type="button">RECONFIGURE DOJO</button>
           <button id="pause-cultivate-btn" class="secondary-btn" type="button">CULTIVATION [K]</button>
           <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART DUEL</button>
           <button id="pause-title-btn" class="secondary-btn" type="button">RETURN TO TITLE</button>
@@ -542,18 +601,19 @@
 
     <!-- Bottom-Left Dynamic Control Hint (Swaps between Keyboard/Mouse & Gamepad) -->
     <div id="controls-hint" class="controls-hint hud-hidden">
-      <span>LMB</span> Basic Attack &middot;
+      <span>LMB</span> Attack &middot;
       <span>F / Hold LMB</span> Heavy &middot;
-      <span>RMB</span> Block / Deflect &middot;
-      <span>Space</span> Dodge / Slide &middot;
-      <span>V</span> Leap &middot;
+      <span>RMB</span> Deflect &middot;
+      <span>Space</span> Roll / Sprint / Wall-Jump &middot;
+      <span>V</span> Leap / Climb &middot;
       <span>C</span> Blink &middot;
+      <span>Shift</span> Fast Swim &middot;
+      <span>0</span> Barehanded &middot;
       <span>Q / Wheel</span> Switch &middot;
-      <span>R</span> Ink Gourd &middot;
+      <span>R</span> Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
       <span>M</span> Map &middot;
-      <span>MMB / Tab</span> Lock-On &middot;
       <span>E</span> Interact
     </div>
 

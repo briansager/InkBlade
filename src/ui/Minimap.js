@@ -1,13 +1,15 @@
 import {
   WORLD_BOUND,
   WORLD_LANDMARKS,
+  BIOME_LAKES,
+  CLIMBABLE_PLATEAUS,
   BRIDGES,
   SEAL_ALTAR_POS,
   getRiverCenterZ,
   getBiomeAt,
 } from '../world/OpenWorld.js';
 
-const RADAR_RADIUS_METERS = 95; // Crisp 95m player-centered radar radius
+const RADAR_RADIUS_METERS = 115; // Crisp 115m player-centered radar radius across the 640x640 world
 
 export class Minimap {
   constructor() {
@@ -63,7 +65,21 @@ export class Minimap {
     );
     if (dGorge < 36) return 'INDIGO WISTERIA GORGE';
 
-    if (Math.abs(pz - getRiverCenterZ(px)) < 12) return 'INK-SPAN RIVER';
+    for (let i = 0; i < BIOME_LAKES.length; i++) {
+      const lk = BIOME_LAKES[i];
+      if (Math.hypot(px - lk.x, pz - lk.z) < lk.radius + 3) {
+        return lk.name.toUpperCase();
+      }
+    }
+
+    for (let i = 0; i < CLIMBABLE_PLATEAUS.length; i++) {
+      const p = CLIMBABLE_PLATEAUS[i];
+      if (Math.hypot(px - p.x, pz - p.z) < p.radius + 3) {
+        return p.name.toUpperCase();
+      }
+    }
+
+    if (Math.abs(pz - getRiverCenterZ(px)) < 12) return 'JADE RIVER GORGE';
 
     const b = getBiomeAt(px, pz);
     if (b === 'bamboo') return 'EMERALD BAMBOO SEA';
@@ -104,11 +120,11 @@ export class Minimap {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawBiomeWash(0, 32, 68, 'rgba(255, 160, 200, 0.36)');
-    drawBiomeWash(92, 22, 92, 'rgba(58, 172, 96, 0.34)');
-    drawBiomeWash(0, -96, 92, 'rgba(222, 68, 54, 0.32)');
-    drawBiomeWash(-96, -24, 88, 'rgba(235, 190, 56, 0.36)');
-    drawBiomeWash(-78, 56, 86, 'rgba(136, 98, 224, 0.34)');
+    drawBiomeWash(0, 32, 92, 'rgba(255, 160, 200, 0.36)');
+    drawBiomeWash(152, 28, 132, 'rgba(58, 172, 96, 0.34)');
+    drawBiomeWash(0, -162, 134, 'rgba(222, 68, 54, 0.32)');
+    drawBiomeWash(-156, -42, 128, 'rgba(235, 190, 56, 0.36)');
+    drawBiomeWash(-124, 92, 126, 'rgba(136, 98, 224, 0.34)');
 
     // 2. Subtle world-anchored grid lines (scroll smoothly as the player moves!)
     ctx.strokeStyle = 'rgba(20, 24, 34, 0.075)';
@@ -145,10 +161,24 @@ export class Minimap {
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     };
-    drawRoad(0, 40, 0, -96);
-    drawRoad(0, 26, 92, 22);
-    drawRoad(0, 42, -78, 56);
-    drawRoad(-4, -24, -96, -24);
+    drawRoad(0, 44, 0, -162);
+    drawRoad(0, 28, 152, 28);
+    drawRoad(0, 42, -124, 92);
+    drawRoad(-4, -36, -156, -42);
+
+    // 3.5. Stepped Climbable Cliff Plateaus
+    ctx.fillStyle = 'rgba(92, 84, 74, 0.24)';
+    ctx.strokeStyle = 'rgba(56, 52, 48, 0.45)';
+    ctx.lineWidth = 1.2;
+    CLIMBABLE_PLATEAUS.forEach((p) => {
+      const pp = this._worldToRadar(p.x, p.z, playerPos, size);
+      const pr = p.radius * scale;
+      if (pp.x + pr < 0 || pp.x - pr > size || pp.y + pr < 0 || pp.y - pr > size) return;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
 
     // 4. World Boundary Outline (shows cleanly when approaching edges)
     const bTL = this._worldToRadar(-WORLD_BOUND, -WORLD_BOUND, playerPos, size);
@@ -159,13 +189,23 @@ export class Minimap {
     ctx.strokeRect(bTL.x, bTL.y, bSize, bSize);
     ctx.setLineDash([]);
 
-    // 5. Winding Ink-Span River
-    ctx.strokeStyle = 'rgba(42, 122, 142, 0.84)';
-    ctx.lineWidth = Math.max(6, 15.2 * scale);
+    // 5. Winding Ink-Span River & 3 Scenic Reflection Lakes
+    ctx.fillStyle = 'rgba(42, 128, 148, 0.82)';
+    BIOME_LAKES.forEach((lk) => {
+      const lp = this._worldToRadar(lk.x, lk.z, playerPos, size);
+      const lr = lk.radius * scale;
+      if (lp.x + lr < 0 || lp.x - lr > size || lp.y + lr < 0 || lp.y - lr > size) return;
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, lr, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.strokeStyle = 'rgba(42, 122, 142, 0.86)';
+    ctx.lineWidth = Math.max(6, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    const minRX = Math.max(-210, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
-    const maxRX = Math.min(210, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
+    const minRX = Math.max(-320, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
+    const maxRX = Math.min(320, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
     let startedRiver = false;
     for (let wx = minRX; wx <= maxRX; wx += 6) {
       const pt = this._worldToRadar(wx, getRiverCenterZ(wx), playerPos, size);

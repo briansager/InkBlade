@@ -130,7 +130,7 @@ export class TitleScreen {
             <span class="slot-tag">${clearTag}</span>
           </div>
           <div class="slot-class">${s.className}</div>
-          <div class="slot-meta">BOSSES ${Math.min(4, s.bossesSlain)}/4 · WEAPONS ${s.weaponsCount}/5</div>
+          <div class="slot-meta">BOSSES ${Math.min(4, s.bossesSlain)}/4 · WEAPONS ${Math.max(0, s.weaponsCount - 1)}/8</div>
           <div class="slot-time">${this._formatTimestamp(s.updatedAt)}</div>
           <div class="slot-actions">
             <button type="button" class="slot-act-btn" data-act="export">EXPORT</button>

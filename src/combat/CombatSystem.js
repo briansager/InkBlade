@@ -438,6 +438,363 @@ const ATTACKS = {
     shockwaveOnActive: true,
     flashType: null,
   },
+
+  // === M14: BAREHANDED MARTIAL ARTS (Shadow Fight 2 Punches, Kicks, Qi Palm Blast & Dragon Jump-Kick) ===
+  bare1: {
+    name: 'bare1',
+    style: 'bareJab',
+    windup: 0.08,
+    activeEnd: 0.17,
+    duration: 0.3,
+    hpDamage: 12,
+    postureDamage: 17,
+    range: 2.45,
+    lungeSpeed: 6.4,
+    hitstop: 0.03,
+    trauma: 0.16,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  bare2: {
+    name: 'bare2',
+    style: 'barePalm',
+    windup: 0.08,
+    activeEnd: 0.18,
+    duration: 0.32,
+    hpDamage: 15,
+    postureDamage: 22,
+    range: 2.55,
+    lungeSpeed: 6.8,
+    hitstop: 0.035,
+    trauma: 0.2,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  bare3: {
+    name: 'bare3',
+    style: 'bareRoundhouse',
+    windup: 0.12,
+    activeEnd: 0.24,
+    duration: 0.42,
+    hpDamage: 20,
+    postureDamage: 30,
+    range: 2.85,
+    lungeSpeed: 7.4,
+    hitstop: 0.048,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  bare4: {
+    name: 'bare4',
+    style: 'bareTornado',
+    windup: 0.14,
+    activeEnd: 0.3,
+    duration: 0.5,
+    hpDamage: 26,
+    postureDamage: 38,
+    range: 3.05,
+    lungeSpeed: 8.6,
+    hitstop: 0.065,
+    trauma: 0.38,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  bareHeavy: {
+    name: 'bareHeavy',
+    style: 'bareQiPalm',
+    windup: 0.25,
+    activeEnd: 0.4,
+    duration: 0.64,
+    hpDamage: 30,
+    postureDamage: 54,
+    range: 4.3,
+    lungeSpeed: 7.2,
+    hitstop: 0.075,
+    trauma: 0.48,
+    isHeavy: true,
+    isExecution: false,
+    qiPalmWave: true,
+    flashType: null,
+  },
+  bareSprint: {
+    name: 'bareSprint',
+    style: 'bareFlyingKick',
+    windup: 0.1,
+    activeEnd: 0.28,
+    duration: 0.48,
+    hpDamage: 23,
+    postureDamage: 34,
+    range: 3.2,
+    lungeSpeed: 11.4,
+    hitstop: 0.055,
+    trauma: 0.34,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+
+  // === M14: IRON-RIBBED FOLDING FAN (Tessen — Razor Wind Arcs & Boomerang Fan Toss) ===
+  fan1: {
+    name: 'fan1',
+    style: 'slashRightToLeft',
+    windup: 0.09,
+    activeEnd: 0.19,
+    duration: 0.34,
+    hpDamage: 14,
+    postureDamage: 18,
+    range: 2.8,
+    lungeSpeed: 6.8,
+    hitstop: 0.032,
+    trauma: 0.18,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  fan2: {
+    name: 'fan2',
+    style: 'slashLeftToRight',
+    windup: 0.09,
+    activeEnd: 0.19,
+    duration: 0.34,
+    hpDamage: 16,
+    postureDamage: 20,
+    range: 2.85,
+    lungeSpeed: 7.0,
+    hitstop: 0.035,
+    trauma: 0.2,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  fan3: {
+    name: 'fan3',
+    style: 'twinCross',
+    windup: 0.11,
+    activeEnd: 0.23,
+    duration: 0.4,
+    hpDamage: 20,
+    postureDamage: 26,
+    range: 3.05,
+    lungeSpeed: 7.6,
+    hitstop: 0.048,
+    trauma: 0.28,
+    isHeavy: false,
+    isExecution: false,
+    windWaveOnActive: true,
+    flashType: null,
+  },
+  fan4: {
+    name: 'fan4',
+    style: 'spinFinisher',
+    windup: 0.13,
+    activeEnd: 0.28,
+    duration: 0.48,
+    hpDamage: 26,
+    postureDamage: 34,
+    range: 3.25,
+    lungeSpeed: 8.4,
+    hitstop: 0.06,
+    trauma: 0.36,
+    isHeavy: false,
+    isExecution: false,
+    windWaveOnActive: true,
+    flashType: null,
+  },
+  fanHeavy: {
+    name: 'fanHeavy',
+    style: 'spinFinisher',
+    windup: 0.22,
+    activeEnd: 0.36,
+    duration: 0.6,
+    hpDamage: 26,
+    postureDamage: 42,
+    range: 3.4,
+    lungeSpeed: 6.4,
+    hitstop: 0.065,
+    trauma: 0.4,
+    isHeavy: true,
+    isExecution: false,
+    boomerangFan: true,
+    flashType: null,
+  },
+
+  // === M14: XUAN IRON GREATSWORD (Colossal Zhanmadao — High Hyper-Armor & Ground-Cracking Slam) ===
+  great1: {
+    name: 'great1',
+    style: 'slashRightToLeft',
+    windup: 0.24,
+    activeEnd: 0.4,
+    duration: 0.66,
+    hpDamage: 28,
+    postureDamage: 42,
+    range: 3.9,
+    lungeSpeed: 6.0,
+    hitstop: 0.065,
+    trauma: 0.4,
+    isHeavy: false,
+    isExecution: false,
+    hasHyperArmor: true,
+    flashType: null,
+  },
+  great2: {
+    name: 'great2',
+    style: 'slashLeftToRight',
+    windup: 0.23,
+    activeEnd: 0.39,
+    duration: 0.65,
+    hpDamage: 32,
+    postureDamage: 46,
+    range: 3.95,
+    lungeSpeed: 6.4,
+    hitstop: 0.07,
+    trauma: 0.44,
+    isHeavy: false,
+    isExecution: false,
+    hasHyperArmor: true,
+    flashType: null,
+  },
+  great3: {
+    name: 'great3',
+    style: 'heavySpin',
+    windup: 0.26,
+    activeEnd: 0.44,
+    duration: 0.72,
+    hpDamage: 38,
+    postureDamage: 56,
+    range: 4.15,
+    lungeSpeed: 7.4,
+    hitstop: 0.08,
+    trauma: 0.52,
+    isHeavy: true,
+    isExecution: false,
+    hasHyperArmor: true,
+    flashType: null,
+  },
+  great4: {
+    name: 'great4',
+    style: 'heavyCleave',
+    windup: 0.3,
+    activeEnd: 0.48,
+    duration: 0.8,
+    hpDamage: 46,
+    postureDamage: 68,
+    range: 4.3,
+    lungeSpeed: 8.2,
+    hitstop: 0.095,
+    trauma: 0.62,
+    isHeavy: true,
+    isExecution: false,
+    hasHyperArmor: true,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+  greatHeavy: {
+    name: 'greatHeavy',
+    style: 'heavyCleave',
+    windup: 0.38,
+    activeEnd: 0.56,
+    duration: 0.9,
+    hpDamage: 52,
+    postureDamage: 82,
+    range: 4.5,
+    lungeSpeed: 8.6,
+    hitstop: 0.105,
+    trauma: 0.7,
+    isHeavy: true,
+    isExecution: false,
+    hasHyperArmor: true,
+    shockwaveOnActive: true,
+    flashType: null,
+  },
+
+  // === M14: BLADED STEEL UMBRELLA (Jianghu Parasol — Razor Rapier Thrusts & Petal Whirlwind Heavy) ===
+  umb1: {
+    name: 'umb1',
+    style: 'umbrellaThrust',
+    windup: 0.11,
+    activeEnd: 0.22,
+    duration: 0.38,
+    hpDamage: 17,
+    postureDamage: 22,
+    range: 3.25,
+    lungeSpeed: 7.6,
+    hitstop: 0.038,
+    trauma: 0.22,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  umb2: {
+    name: 'umb2',
+    style: 'slashLeftToRight',
+    windup: 0.12,
+    activeEnd: 0.24,
+    duration: 0.4,
+    hpDamage: 19,
+    postureDamage: 25,
+    range: 3.15,
+    lungeSpeed: 6.8,
+    hitstop: 0.042,
+    trauma: 0.24,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  umb3: {
+    name: 'umb3',
+    style: 'umbrellaThrust',
+    windup: 0.12,
+    activeEnd: 0.24,
+    duration: 0.42,
+    hpDamage: 23,
+    postureDamage: 32,
+    range: 3.4,
+    lungeSpeed: 8.4,
+    hitstop: 0.052,
+    trauma: 0.3,
+    isHeavy: false,
+    isExecution: false,
+    flashType: null,
+  },
+  umb4: {
+    name: 'umb4',
+    style: 'umbrellaWhirlwind',
+    windup: 0.15,
+    activeEnd: 0.32,
+    duration: 0.56,
+    hpDamage: 28,
+    postureDamage: 40,
+    range: 3.55,
+    lungeSpeed: 7.8,
+    hitstop: 0.065,
+    trauma: 0.4,
+    isHeavy: false,
+    isExecution: false,
+    petalWhirlwind: true,
+    flashType: null,
+  },
+  umbHeavy: {
+    name: 'umbHeavy',
+    style: 'umbrellaWhirlwind',
+    windup: 0.24,
+    activeEnd: 0.44,
+    duration: 0.72,
+    hpDamage: 35,
+    postureDamage: 56,
+    range: 4.0,
+    lungeSpeed: 8.0,
+    hitstop: 0.075,
+    trauma: 0.5,
+    isHeavy: true,
+    isExecution: false,
+    petalWhirlwind: true,
+    flashType: null,
+  },
   sprintSlash: {
     name: 'sprintSlash',
     style: 'sprintSlash',
@@ -1325,6 +1682,137 @@ export class CombatSystem {
     this._tempHitPos = new THREE.Vector3();
     this.kunaiProjectiles = [];
     this._initKunaiPool();
+    this.fanBoomerang = null;
+    this._initFanBoomerang();
+    this.isPassiveDummy = false;
+    this.onCombatEvent = null;
+  }
+
+  _emitEvent(name, detail = null) {
+    if (this.onCombatEvent) this.onCombatEvent(name, detail);
+  }
+
+  _initFanBoomerang() {
+    const parentScene = this.impactVfx && this.impactVfx.scene;
+    if (!parentScene) return;
+    const grp = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.72, 16, 1, 0, Math.PI * 1.15),
+      new THREE.MeshBasicMaterial({
+        color: 0x52d4f0,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI * 0.5;
+    const edge = new THREE.Mesh(
+      new THREE.TorusGeometry(0.7, 0.032, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.92 })
+    );
+    edge.rotation.x = Math.PI * 0.5;
+    grp.add(ring, edge);
+    grp.visible = false;
+    parentScene.add(grp);
+
+    this.fanBoomerang = {
+      active: false,
+      root: grp,
+      pos: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
+      age: 0,
+      maxOut: 0.46,
+      totalDur: 0.96,
+      hitOut: new Set(),
+      hitBack: new Set(),
+    };
+  }
+
+  _launchFanBoomerang(attacker) {
+    const fb = this.fanBoomerang;
+    if (!fb) return;
+    fb.active = true;
+    fb.age = 0;
+    fb.hitOut.clear();
+    fb.hitBack.clear();
+    const fwdX = Math.sin(attacker.facingYaw);
+    const fwdZ = Math.cos(attacker.facingYaw);
+    fb.dir.set(fwdX, 0, fwdZ).normalize();
+    fb.pos.set(attacker.position.x + fwdX * 1.1, attacker.position.y + 1.25, attacker.position.z + fwdZ * 1.1);
+    fb.root.position.copy(fb.pos);
+    fb.root.visible = true;
+  }
+
+  _updateFanBoomerang(dt, roamingEnemies = [], onRoamingKilled = null) {
+    const fb = this.fanBoomerang;
+    if (!fb || !fb.active) return;
+    fb.age += dt;
+    if (fb.age >= fb.totalDur) {
+      fb.active = false;
+      fb.root.visible = false;
+      return;
+    }
+
+    const p = this.player;
+    const returning = fb.age >= fb.maxOut;
+    if (!returning) {
+      const t = fb.age / fb.maxOut;
+      const spd = 24 * (1 - t * 0.65);
+      fb.pos.addScaledVector(fb.dir, spd * dt);
+    } else {
+      const toP = new THREE.Vector3(
+        p.position.x - fb.pos.x,
+        p.position.y + 1.25 - fb.pos.y,
+        p.position.z - fb.pos.z
+      );
+      const distP = toP.length();
+      if (distP < 1.1) {
+        fb.active = false;
+        fb.root.visible = false;
+        return;
+      }
+      toP.divideScalar(Math.max(0.01, distP));
+      fb.pos.addScaledVector(toP, 26 * dt);
+    }
+
+    fb.root.position.copy(fb.pos);
+    fb.root.rotation.y += dt * 24;
+
+    const hitSet = returning ? fb.hitBack : fb.hitOut;
+    const dmgMult =
+      (this.inventory ? this.inventory.getDamageMultiplier('ironFan') : 1.0) *
+      (this.progression ? this.progression.getComputedModifiers().atkMult : 1.0);
+    const dmg = Math.max(1, Math.round(18 * (Number.isFinite(dmgMult) ? dmgMult : 1)));
+
+    const tryHitTarget = (t, key, isRoaming) => {
+      if (!t || t.isDead || hitSet.has(key) || (t.root && !t.root.visible)) return;
+      if (Math.hypot(t.position.x - fb.pos.x, t.position.z - fb.pos.z) <= (t.radius || 0.6) + 1.15) {
+        hitSet.add(key);
+        const dir = fb.dir.clone().multiplyScalar(returning ? -1 : 1);
+        if (isRoaming) {
+          const killed = t.takeDamage(dmg, 24, dir, 4.5);
+          if (killed && onRoamingKilled) onRoamingKilled(t);
+        } else if (!t.isTransitioning) {
+          t.hp = Math.max(0, t.hp - dmg);
+          t.posture = Math.max(0, t.posture - 24);
+          t.hitFlashTimer = 0.14;
+          if (t.hp <= 0) this._triggerDeath(t);
+          else if (t.posture <= 0 && !t.isStaggered) this._triggerPostureBreak(t);
+          else if (t === this.boss) this._checkPhase2Trigger();
+        }
+        if (this.onDamageNumber) {
+          this.onDamageNumber(dmg, t.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 'normal');
+        }
+        this.impactVfx.spawnInkHit(fb.pos.clone(), dir, false);
+        this.audio.playSlashHit(false, 'ironFan');
+      }
+    };
+
+    if (this.boss) tryHitTarget(this.boss, 'boss', false);
+    for (let i = 0; i < roamingEnemies.length; i++) {
+      tryHitTarget(roamingEnemies[i], roamingEnemies[i].id, true);
+    }
   }
 
   _initKunaiPool() {
@@ -1547,6 +2035,10 @@ export class CombatSystem {
     this._phase2BurstDone = false;
     this.currentSoftTarget = null;
     this._clearKunaiProjectiles();
+    if (this.fanBoomerang) {
+      this.fanBoomerang.active = false;
+      this.fanBoomerang.root.visible = false;
+    }
     this.stats = this._createEmptyStats();
     this.bossAI.reset();
     if (this.onWeaponChange) {
@@ -1686,10 +2178,14 @@ export class CombatSystem {
   }
 
   _getBaseWeaponRange(weaponType) {
+    if (weaponType === 'greatsword') return 4.1;
     if (weaponType === 'lotusSpear') return 4.1;
     if (weaponType === 'ironStaff') return 3.6;
     if (weaponType === 'odachi') return 3.5;
+    if (weaponType === 'steelUmbrella') return 3.35;
+    if (weaponType === 'ironFan') return 3.05;
     if (weaponType === 'shadowSickles') return 2.9;
+    if (weaponType === 'barehanded') return 2.8;
     return 3.0;
   }
 
@@ -1784,7 +2280,28 @@ export class CombatSystem {
       return target;
     };
 
-    // Weapon Switch / Mid-Combo Switch-Strike (toggles Primary <-> Secondary Inventory slots)
+    // Instant [0] Barehanded Martial Arts Toggle (sheathes/hides weapons for +22% Qinggong speed!)
+    if (input.consumeBarehandedToggle()) {
+      const newWeapon = this.inventory
+        ? this.inventory.toggleBarehanded()
+        : p.weaponType === 'barehanded'
+          ? 'twinBlades'
+          : 'barehanded';
+      const upgLvl = this.inventory ? this.inventory.getUpgradeLevel(newWeapon) : 0;
+      p.setWeapon(newWeapon, upgLvl);
+      this.audio.playWeaponSwitch(newWeapon);
+      if (this.onWeaponChange) this.onWeaponChange(newWeapon);
+      if (newWeapon === 'barehanded') {
+        p.triggerQiPulse(0.85, 0xf5cf64);
+        this._emitCallout('BAREHANDED · +22% QINGGONG SPEED', 'gold');
+        this._emitEvent('barehanded');
+      } else {
+        this._emitCallout('WEAPON DRAWN', 'neutral');
+      }
+      this._emitEvent('weaponSwitch', newWeapon);
+    }
+
+    // Weapon Switch / Mid-Combo Switch-Strike (cycles Slot I -> Slot II -> Barehanded)
     if (input.consumeWeaponSwitch()) {
       const midCombo = Boolean(
         p.attack &&
@@ -1800,9 +2317,14 @@ export class CombatSystem {
       const upgLvl = this.inventory ? this.inventory.getUpgradeLevel(newWeapon) : 0;
       p.setWeapon(newWeapon, upgLvl);
 
-      this.audio.playWeaponSwitch();
+      this.audio.playWeaponSwitch(newWeapon);
       if (this.onWeaponChange) {
         this.onWeaponChange(newWeapon);
+      }
+      this._emitEvent('weaponSwitch', newWeapon);
+      if (newWeapon === 'barehanded') {
+        p.triggerQiPulse(0.75, 0xf5cf64);
+        this._emitEvent('barehanded');
       }
 
       if (midCombo) {
@@ -1871,8 +2393,12 @@ export class CombatSystem {
     }
 
     const weaponPrefixMap = {
+      barehanded: { prefix: 'bare', steps: 4, heavy: 'bareHeavy' },
       twinBlades: { prefix: 'twin', steps: 4, heavy: 'twinHeavy' },
       odachi: { prefix: 'odachi', steps: 4, heavy: 'odachiHeavy' },
+      ironFan: { prefix: 'fan', steps: 4, heavy: 'fanHeavy' },
+      greatsword: { prefix: 'great', steps: 4, heavy: 'greatHeavy' },
+      steelUmbrella: { prefix: 'umb', steps: 4, heavy: 'umbHeavy' },
       lotusSpear: { prefix: 'spear', steps: 4, heavy: 'spearHeavy' },
       ironStaff: { prefix: 'staff', steps: 4, heavy: 'staffHeavy' },
       shadowSickles: { prefix: 'sickle', steps: 4, heavy: 'sickleHeavy' },
@@ -1889,12 +2415,14 @@ export class CombatSystem {
       p.verticalVel = Math.min(p.verticalVel, -14);
       this._startAttack(p, 'aerialPlunge');
       this._emitCallout('AERIAL PLUNGE', 'gold');
+      this._emitEvent('attack');
       return;
     }
 
     if (wantsLight) {
+      this._emitEvent('attack');
       // 2. Instant Dodge-Counter (LMB right after Dodge / Slide / Shadow-Blink / Ghoststep)
-      if (p.dodgeCounterTimer > 0 && this.playerComboStep === 0) {
+      if (p.dodgeCounterTimer > 0 && this.playerComboStep === 0 && p.weaponType !== 'barehanded') {
         p.dodgeCounterTimer = 0;
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
@@ -1903,37 +2431,57 @@ export class CombatSystem {
         return;
       }
 
-      // 3. Sprint-Attack (LMB while sprinting fast)
+      // 3. Sprint-Attack (LMB while sprinting fast — Flying Dragon Jump-Kick in Barehanded Mode!)
       const moveSpeed = Math.hypot(p.velocity.x, p.velocity.z);
-      if (input.isSprinting() && moveSpeed > p.walkSpeed * 1.15 && this.playerComboStep === 0) {
+      if (input.isSprinting() && moveSpeed > p.walkSpeed * 1.12 && this.playerComboStep === 0) {
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
-        this._startAttack(p, 'sprintSlash');
+        if (p.weaponType === 'barehanded') {
+          this._startAttack(p, 'bareFlyingKick');
+          this._emitCallout('FLYING DRAGON KICK', 'gold');
+        } else {
+          this._startAttack(p, 'sprintSlash');
+        }
         return;
       }
 
-      // 4. Full 4-Hit Weapon Combo Chain
+      // 4. Full 4-Hit Weapon / Barehanded Combo Chain
       const nextStep = (this.playerComboStep % wInfo.steps) + 1;
       this.playerComboStep = nextStep;
       this.comboResetTimer = 0.95;
       this._startAttack(p, `${wInfo.prefix}${nextStep}`);
     } else if (wantsHeavy) {
-      // 5. Two Heavy Attack Variations: Spinning Armor-Breaker when chained mid-combo, Standing Charged Heavy otherwise
-      const useSpinHeavy = this.playerComboStep >= 1;
+      this._emitEvent('attack');
+      // 5. Dedicated signature Heavy for Barehanded/Fan/Umbrella/Greatsword or mid-combo Spin!
+      const alwaysSignatureHeavy =
+        p.weaponType === 'barehanded' ||
+        p.weaponType === 'ironFan' ||
+        p.weaponType === 'steelUmbrella' ||
+        p.weaponType === 'greatsword';
+      const useSpinHeavy = !alwaysSignatureHeavy && this.playerComboStep >= 1;
       this.playerComboStep = 0;
       this.comboResetTimer = 0;
       this._startAttack(p, useSpinHeavy ? 'heavySpin' : wInfo.heavy);
+      if (p.weaponType === 'barehanded') {
+        this._emitCallout('EIGHT-TRIGRAM QI PALM', 'gold');
+      } else if (p.weaponType === 'ironFan') {
+        this._emitCallout('TEMPEST FAN TOSS', 'blue');
+      } else if (p.weaponType === 'steelUmbrella') {
+        this._emitCallout('PETAL WHIRLWIND', 'crimson');
+      }
     }
   }
 
   updateBossAI(dt) {
+    if (this.isPassiveDummy) return null;
     return this.bossAI.update(dt);
   }
 
-  updateAttacks(dt) {
+  updateAttacks(dt, roamingEnemies = [], onRoamingKilled = null) {
     this.updatePhaseTransition(dt);
     this._tickFighterAttack(this.player, this.boss, dt);
     this._tickFighterAttack(this.boss, this.player, dt);
+    this._updateFanBoomerang(dt, roamingEnemies, onRoamingKilled);
   }
 
   _hasSkill(id) {
@@ -2042,15 +2590,43 @@ export class CombatSystem {
       if (!atk.whooshPlayed) {
         atk.whooshPlayed = true;
         this.audio.playWhoosh(atk.isHeavy, attacker.weaponType);
+
+        // M14: Barehanded Eight-Trigram Qi Palm Blast
+        if (atk.qiPalmWave && attacker.role === 'player') {
+          attacker.triggerQiPulse(0.9, 0xf5cf64);
+          this.impactVfx.spawnQiPalmBurst(attacker.position, attacker.facingYaw);
+          this._firePlayerSlashWave(attacker, defender, 18, 28, 0xf2c95c);
+          this.camera.addTrauma(0.38);
+        }
+        // M14: Iron-Ribbed Folding Fan wind-razor gust & Boomerang Fan-Toss!
+        if (atk.windWaveOnActive && attacker.role === 'player') {
+          this._firePlayerSlashWave(attacker, defender, 12, 14, 0x52c8e8);
+        }
+        if (atk.boomerangFan && attacker.role === 'player') {
+          this._launchFanBoomerang(attacker);
+        }
+        // M14: Bladed Steel Umbrella Crimson Petal Whirlwind!
+        if (atk.petalWhirlwind && attacker.role === 'player') {
+          this.impactVfx.spawnPetalWhirlwind(attacker.position);
+          this.camera.addTrauma(0.36);
+        }
+
         if (
           atk.shockwaveOnActive ||
           (attacker.role === 'player' && atk.isHeavy && !atk.isExecution && this._hasTalisman('stoneHermitBead'))
         ) {
           this.impactVfx.spawnPostureBreak(
-            attacker.position.clone().setY(0.25),
-            this._hasTalisman('stoneHermitBead') ? 0xdba33b : 0x181c24
+            attacker.position.clone().setY(attacker.position.y + 0.25),
+            attacker.weaponType === 'greatsword'
+              ? 0xe85a28
+              : this._hasTalisman('stoneHermitBead')
+                ? 0xdba33b
+                : 0x181c24
           );
-          this.camera.addTrauma(0.42);
+          if (attacker.weaponType === 'greatsword') {
+            this.audio.playPostureBreak();
+          }
+          this.camera.addTrauma(0.46);
         }
         // Branch I - Flowing Switch & Sovereign Severance crescent waves
         if (attacker.role === 'player' && atk.name === 'switchStrike' && this._hasSkill('blade_switch')) {
@@ -2137,6 +2713,7 @@ export class CombatSystem {
     this.camera.addTrauma(0.55);
     this.camera.triggerFovPunch(-3.0, 0.24);
     this._emitCallout('GHOSTSTEP', 'blue');
+    this._emitEvent('ghoststep');
 
     if (attacker.posture <= 0) {
       this._triggerPostureBreak(attacker);
@@ -2276,6 +2853,7 @@ export class CombatSystem {
         this.camera.addTrauma(0.46);
         this.camera.addDirectionalRecoil(strikeDir.clone().negate(), 0.22);
         this._emitCallout('DEFLECT', 'gold');
+        if (defender.role === 'player') this._emitEvent('deflect');
 
         if (attacker.posture <= 0) {
           this._triggerPostureBreak(attacker);
@@ -2389,6 +2967,9 @@ export class CombatSystem {
 
     if (atk.isExecution) {
       this.stats.executions += 1;
+      if (attacker.role === 'player' && attacker.triggerQiPulse) {
+        attacker.triggerQiPulse(1.1, 0xffd25a);
+      }
       defender.isStaggered = false;
       defender.staggerTimer = 0;
       defender.posture = defender.maxPosture;
@@ -2418,15 +2999,21 @@ export class CombatSystem {
           )
       );
 
-      // Branch III - Mountain Resilience: Player gains poise during Heavy Attack windups vs light hits
-      const playerHasPoise =
+      // Branch III - Mountain Resilience & Xuan Iron Greatsword Hyper-Armor Poise
+      const greatswordPoise =
         defender.role === 'player' &&
-        this._hasSkill('iron_resilience') &&
         defender.attack &&
-        defender.attack.isHeavy &&
-        defender.attack.phase === 'windup' &&
-        !atk.isHeavy &&
+        defender.attack.hasHyperArmor &&
         !atk.flashType;
+      const playerHasPoise =
+        greatswordPoise ||
+        (defender.role === 'player' &&
+          this._hasSkill('iron_resilience') &&
+          defender.attack &&
+          defender.attack.isHeavy &&
+          defender.attack.phase === 'windup' &&
+          !atk.isHeavy &&
+          !atk.flashType);
 
       const hasHyperArmor =
         playerHasPoise ||
@@ -2444,7 +3031,7 @@ export class CombatSystem {
       defender.velocity.addScaledVector(strikeDir, atk.isHeavy ? 4.5 : 2.6);
 
       this.impactVfx.spawnInkHit(this._tempHitPos, strikeDir, atk.isHeavy);
-      this.audio.playSlashHit(atk.isHeavy);
+      this.audio.playSlashHit(atk.isHeavy, attacker.weaponType);
       const hitstopSec =
         atk.isHeavy || atk.name === 'switchStrike' ? 0.065 : 0.03;
       this.triggerHitstop(hitstopSec);
@@ -2590,7 +3177,7 @@ export class CombatSystem {
               hitDir,
               pAtk.isHeavy
             );
-            this.audio.playSlashHit(pAtk.isHeavy);
+            this.audio.playSlashHit(pAtk.isHeavy, p.weaponType);
             this.triggerHitstop(pAtk.isHeavy || pAtk.name === 'switchStrike' ? 0.065 : 0.03);
             this.camera.addTrauma(pAtk.trauma * 0.65);
             this.camera.addDirectionalRecoil(hitDir, pAtk.isHeavy ? 0.22 : 0.12);

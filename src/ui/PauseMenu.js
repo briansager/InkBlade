@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
 export class PauseMenu {
   constructor({
     onResume,
+    onReconfigureDojo = null,
     onOpenSkillTree,
     onRestart,
     onReturnTitle,
@@ -22,6 +23,7 @@ export class PauseMenu {
   }) {
     this.overlay = document.getElementById('pause-overlay');
     this.resumeBtn = document.getElementById('pause-resume-btn');
+    this.dojoBtn = document.getElementById('pause-dojo-btn');
     this.cultivateBtn = document.getElementById('pause-cultivate-btn');
     this.restartBtn = document.getElementById('pause-restart-btn');
     this.titleBtn = document.getElementById('pause-title-btn');
@@ -49,6 +51,9 @@ export class PauseMenu {
 
     if (this.resumeBtn && onResume) {
       this.resumeBtn.addEventListener('click', () => onResume());
+    }
+    if (this.dojoBtn && onReconfigureDojo) {
+      this.dojoBtn.addEventListener('click', () => onReconfigureDojo());
     }
     if (this.cultivateBtn && onOpenSkillTree) {
       this.cultivateBtn.addEventListener('click', () => onOpenSkillTree());
@@ -193,6 +198,12 @@ export class PauseMenu {
     }
     if (this.nowPlayingMode) {
       this.nowPlayingMode.textContent = isAuto ? 'AUTO' : 'PINNED';
+    }
+  }
+
+  setDojoModeVisible(isDojo) {
+    if (this.dojoBtn) {
+      this.dojoBtn.classList.toggle('hidden', !isDojo);
     }
   }
 

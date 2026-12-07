@@ -1,0 +1,4 @@
+{
+  "description": "Optional custom recorded SFX override map. Drop .mp3 files into public/media/sfx/ and list keys like 'deflect', 'hit_heavy', 'hit_barehanded', 'whoosh_fan', 'whoosh_greatsword', 'whoosh_umbrella', 'whoosh_barehanded', 'posture_break', 'roll' below.",
+  "files": {}
+}

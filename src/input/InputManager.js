@@ -31,6 +31,7 @@ export class InputManager {
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
     this.weaponSwitchBuffer = 0;
+    this.barehandedBuffer = 0;
     this._wheelCooldown = 0;
 
     // Left-Click Tap (<200ms) -> Light, Hold (>=200ms) -> Heavy
@@ -204,6 +205,11 @@ export class InputManager {
     // Q or 1: Weapon Switch / Mid-Combo Switch-Strike
     if ((code === 'KeyQ' || code === 'Digit1') && !event.repeat) {
       this.weaponSwitchBuffer = 0.22;
+    }
+
+    // 0 Key: Instant Barehanded Martial Arts Mode Toggle
+    if (code === 'Digit0' && !event.repeat) {
+      this.barehandedBuffer = 0.24;
     }
 
     if (code === 'Tab' && !event.repeat) {
@@ -610,6 +616,14 @@ export class InputManager {
     return false;
   }
 
+  consumeBarehandedToggle() {
+    if (this.barehandedBuffer > 0) {
+      this.barehandedBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+
   clearBuffers() {
     this.dodgeBuffer = 0;
     this.jumpBuffer = 0;
@@ -617,6 +631,7 @@ export class InputManager {
     this.lightBuffer = 0;
     this.heavyBuffer = 0;
     this.weaponSwitchBuffer = 0;
+    this.barehandedBuffer = 0;
   }
 
   update(dt) {
@@ -642,6 +657,9 @@ export class InputManager {
     if (this.heavyBuffer > 0) this.heavyBuffer = Math.max(0, this.heavyBuffer - dt);
     if (this.weaponSwitchBuffer > 0) {
       this.weaponSwitchBuffer = Math.max(0, this.weaponSwitchBuffer - dt);
+    }
+    if (this.barehandedBuffer > 0) {
+      this.barehandedBuffer = Math.max(0, this.barehandedBuffer - dt);
     }
     if (this._wheelCooldown > 0) {
       this._wheelCooldown = Math.max(0, this._wheelCooldown - dt);

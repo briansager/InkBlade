@@ -6,50 +6,54 @@ import {
   WORLD_LANDMARKS,
 } from '../world/OpenWorld.js';
 
-// 32 Roaming Open-World Enemies across all 5 vibrant biomes & 6 distinct archetypes
-// Spaced safely outside Shrine safe zone (r >= 22m), Boss arena interiors (r >= 26–32m), and river water.
+// 36 Roaming Open-World Enemies across the 640x640 multi-elevation realm (5 biomes & 6 archetypes)
+// Spaced safely outside Shrine safe zone (r >= 24m), Boss arenas (r >= 28-36m), deep river, and all 3 biome lakes.
 export const ROAMING_SPAWNS = [
-  // A. Wayfarer Sakura Sanctuary Outskirts & Pilgrimage Roads (5)
-  { id: 'ashigaru_sakura_west', archetype: 'ashigaru', x: -24, z: 24 },
-  { id: 'ashigaru_sakura_east', archetype: 'ashigaru', x: 25, z: 25 },
-  { id: 'ashigaru_sakura_south', archetype: 'ashigaru', x: -14, z: 58 },
-  { id: 'wolf_sakura_southeast', archetype: 'wolf', x: 28, z: 56 },
-  { id: 'ronin_inkspan_north', archetype: 'ronin', x: 4, z: -54 },
+  // A. Wayfarer Sakura Sanctuary Outskirts & Pilgrimage Roads (6)
+  { id: 'ashigaru_sakura_west', archetype: 'ashigaru', x: -26, z: 24 },
+  { id: 'ashigaru_sakura_east', archetype: 'ashigaru', x: 28, z: 26 },
+  { id: 'ashigaru_sakura_south', archetype: 'ashigaru', x: -8, z: 68 },
+  { id: 'wolf_sakura_southeast', archetype: 'wolf', x: 14, z: 96 },
+  { id: 'ronin_inkspan_north', archetype: 'ronin', x: 4, z: -64 },
+  { id: 'ashigaru_lakeshore_south', archetype: 'ashigaru', x: 52, z: 108 },
 
-  // B. Emerald Bamboo Sea — East (7)
-  { id: 'wolf_bamboo_entry_1', archetype: 'wolf', x: 52, z: 34 },
-  { id: 'wolf_bamboo_entry_2', archetype: 'wolf', x: 58, z: 22 },
-  { id: 'ronin_bamboo_bridge', archetype: 'ronin', x: 74, z: -22 },
-  { id: 'ronin_bamboo_south', archetype: 'ronin', x: 86, z: 56 },
-  { id: 'ashigaru_bamboo_north', archetype: 'ashigaru', x: 48, z: -36 },
-  { id: 'wolf_bamboo_deep_1', archetype: 'wolf', x: 126, z: 26 },
-  { id: 'ronin_bamboo_east', archetype: 'ronin', x: 124, z: 2 },
+  // B. Emerald Bamboo Sea & Canyons — East (8)
+  { id: 'wolf_bamboo_entry_1', archetype: 'wolf', x: 68, z: 32 },
+  { id: 'wolf_bamboo_entry_2', archetype: 'wolf', x: 86, z: 44 },
+  { id: 'ronin_bamboo_bridge', archetype: 'ronin', x: 108, z: -26 },
+  { id: 'ronin_bamboo_south', archetype: 'ronin', x: 138, z: 74 },
+  { id: 'ashigaru_bamboo_north', archetype: 'ashigaru', x: 76, z: -48 },
+  { id: 'wolf_bamboo_deep_1', archetype: 'wolf', x: 196, z: 32 },
+  { id: 'ronin_bamboo_east', archetype: 'ronin', x: 194, z: -8 },
+  { id: 'naginata_bamboo_crag', archetype: 'naginata', x: 112, z: 86 },
 
-  // C. Crimson Maple Ruins — North (7 — Crimson Naginata Sentinels)
-  { id: 'naginata_maple_gate', archetype: 'naginata', x: -4, z: -66 },
-  { id: 'naginata_maple_west', archetype: 'naginata', x: -34, z: -84 },
-  { id: 'naginata_maple_east', archetype: 'naginata', x: 34, z: -86 },
-  { id: 'naginata_maple_north', archetype: 'naginata', x: 0, z: -128 },
-  { id: 'ashigaru_maple_sw', archetype: 'ashigaru', x: -24, z: -56 },
-  { id: 'ashigaru_maple_se', archetype: 'ashigaru', x: 28, z: -58 },
-  { id: 'ronin_maple_ridge', archetype: 'ronin', x: 44, z: -108 },
+  // C. Crimson Maple Ruins & Terraced Foothills — North (8 — Crimson Naginata Sentinels)
+  { id: 'naginata_maple_gate', archetype: 'naginata', x: -4, z: -96 },
+  { id: 'naginata_maple_west', archetype: 'naginata', x: -44, z: -132 },
+  { id: 'naginata_maple_east', archetype: 'naginata', x: 46, z: -138 },
+  { id: 'naginata_maple_north', archetype: 'naginata', x: 0, z: -206 },
+  { id: 'ashigaru_maple_sw', archetype: 'ashigaru', x: -34, z: -84 },
+  { id: 'ashigaru_maple_se', archetype: 'ashigaru', x: 36, z: -88 },
+  { id: 'ronin_maple_ridge', archetype: 'ronin', x: 66, z: -124 },
+  { id: 'naginata_maple_nw', archetype: 'naginata', x: -58, z: -186 },
 
-  // D. Indigo Wisteria Gorge — West / South-West (7 — Wisteria Kunai Assassins)
-  { id: 'kunai_wisteria_arch', archetype: 'kunai', x: -44, z: 42 },
-  { id: 'kunai_wisteria_east', archetype: 'kunai', x: -42, z: 66 },
-  { id: 'kunai_wisteria_south', archetype: 'kunai', x: -74, z: 92 },
-  { id: 'kunai_wisteria_west', archetype: 'kunai', x: -114, z: 58 },
-  { id: 'wolf_wisteria_pack_1', archetype: 'wolf', x: -50, z: 78 },
-  { id: 'wolf_wisteria_pack_2', archetype: 'wolf', x: -104, z: 82 },
-  { id: 'ronin_wisteria_bridge', archetype: 'ronin', x: -68, z: -4 },
+  // D. Indigo Wisteria Gorge & Lake Shore — West / South-West (7 — Wisteria Kunai Assassins)
+  { id: 'kunai_wisteria_arch', archetype: 'kunai', x: -64, z: 54 },
+  { id: 'kunai_wisteria_east', archetype: 'kunai', x: -74, z: 96 },
+  { id: 'kunai_wisteria_south', archetype: 'kunai', x: -116, z: 142 },
+  { id: 'kunai_wisteria_west', archetype: 'kunai', x: -176, z: 74 },
+  { id: 'wolf_wisteria_pack_1', archetype: 'wolf', x: -78, z: 124 },
+  { id: 'wolf_wisteria_pack_2', archetype: 'wolf', x: -132, z: 162 },
+  { id: 'ronin_wisteria_bridge', archetype: 'ronin', x: -102, z: 4 },
 
-  // E. Golden Ginkgo & Pine Summit — West / North-West (6 — Ginkgo Stone-Fist Brutes)
-  { id: 'brute_ginkgo_pass', archetype: 'brute', x: -54, z: -8 },
-  { id: 'brute_ginkgo_north', archetype: 'brute', x: -84, z: -56 },
-  { id: 'brute_ginkgo_west', archetype: 'brute', x: -128, z: -32 },
-  { id: 'brute_ginkgo_south', archetype: 'brute', x: -108, z: 12 },
-  { id: 'ashigaru_ginkgo_ridge', archetype: 'ashigaru', x: -46, z: -54 },
-  { id: 'wolf_ginkgo_slope', archetype: 'wolf', x: -64, z: -54 },
+  // E. Golden Ginkgo & Pine Summit Switchbacks — West / North-West (7 — Ginkgo Stone-Fist Brutes)
+  { id: 'brute_ginkgo_pass', archetype: 'brute', x: -82, z: -12 },
+  { id: 'brute_ginkgo_north', archetype: 'brute', x: -132, z: -86 },
+  { id: 'brute_ginkgo_west', archetype: 'brute', x: -202, z: -48 },
+  { id: 'brute_ginkgo_south', archetype: 'brute', x: -158, z: 16 },
+  { id: 'ashigaru_ginkgo_ridge', archetype: 'ashigaru', x: -68, z: -72 },
+  { id: 'wolf_ginkgo_slope', archetype: 'wolf', x: -96, z: -82 },
+  { id: 'brute_ginkgo_terrace', archetype: 'brute', x: -108, z: -18 },
 ];
 
 const ARCHETYPE_CONFIG = {
