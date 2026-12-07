@@ -51,19 +51,24 @@ export class FlowMediaManager {
   }
 
   async init() {
-    const [hasVideo, hasAudio] = await Promise.all([
-      this._probeAsset(INTRO_VIDEO_URL, 'video/'),
-      this._probeAsset(THEME_AUDIO_URL, 'audio/'),
-    ]);
+    try {
+      const [hasVideo, hasAudio] = await Promise.all([
+        this._probeAsset(INTRO_VIDEO_URL, 'video/'),
+        this._probeAsset(THEME_AUDIO_URL, 'audio/'),
+      ]);
 
-    this.hasIntroVideo = hasVideo;
-    this.hasThemeAudio = hasAudio;
+      this.hasIntroVideo = hasVideo;
+      this.hasThemeAudio = hasAudio;
 
-    if (this.hasThemeAudio) {
-      this.themeEl = new Audio(THEME_AUDIO_URL);
-      this.themeEl.loop = true;
-      this.themeEl.volume = 0.42;
-      this.themeEl.muted = this.muted;
+      if (this.hasThemeAudio) {
+        this.themeEl = new Audio(THEME_AUDIO_URL);
+        this.themeEl.loop = true;
+        this.themeEl.volume = 0.42;
+        this.themeEl.muted = this.muted;
+      }
+    } catch {
+      this.hasIntroVideo = false;
+      this.hasThemeAudio = false;
     }
   }
 

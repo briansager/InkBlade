@@ -71,6 +71,8 @@ export class RoamingEnemy {
     this.cfg = ARCHETYPE_CONFIG[spawnDef.archetype] || ARCHETYPE_CONFIG.ashigaru;
     this.name = this.cfg.name;
     this.isRoaming = true;
+    this.isRoamingEnemy = true;
+    this.knockbackVel = new THREE.Vector3();
 
     const startY = getTerrainHeight(spawnDef.x, spawnDef.z);
     this.spawnPos = new THREE.Vector3(spawnDef.x, startY, spawnDef.z);
@@ -304,10 +306,13 @@ export class RoamingEnemy {
   }
 
   applyNgPlusScaling(cycle = 0) {
-    const c = Math.max(0, cycle);
+    const num = Number(cycle);
+    const c = Number.isFinite(num) && num >= 0 ? Math.floor(num) : 0;
     this.ngDamageMult = 1 + c * 0.25;
-    this.maxHp = Math.round(this.cfg.maxHp * (1 + c * 0.4));
-    this.maxPosture = Math.round(this.cfg.maxPosture * (1 + c * 0.3));
+    const baseHp = Number.isFinite(this.cfg.maxHp) ? this.cfg.maxHp : 95;
+    const basePos = Number.isFinite(this.cfg.maxPosture) ? this.cfg.maxPosture : 60;
+    this.maxHp = Math.max(40, Math.round(baseHp * (1 + c * 0.4)));
+    this.maxPosture = Math.max(30, Math.round(basePos * (1 + c * 0.3)));
     if (!this.isDead) {
       this.hp = this.maxHp;
       this.posture = this.maxPosture;
@@ -316,12 +321,14 @@ export class RoamingEnemy {
 
   respawn() {
     this.isDead = false;
-    this.hp = this.maxHp;
-    this.posture = this.maxPosture;
+    this.hp = Number.isFinite(this.maxHp) && this.maxHp > 0 ? this.maxHp : this.cfg.maxHp;
+    this.posture =
+      Number.isFinite(this.maxPosture) && this.maxPosture > 0 ? this.maxPosture : this.cfg.maxPosture;
     this.isStaggered = false;
     this.staggerTimer = 0;
     this.hurtTimer = 0;
     this.hitFlashTimer = 0;
+    this.knockbackVel.set(0, 0, 0);
     this.attack = null;
     this.aiState = 'patrol';
     this.aiCooldown = 0.5;
@@ -332,12 +339,22 @@ export class RoamingEnemy {
     this._redrawBar(false);
   }
 
-  takeDamage(hpLoss, postureLoss = 0) {
+  takeDamage(hpLoss, postureLoss = 0, knockbackDir = null, knockbackForce = 4.2) {
     if (this.isDead) return false;
-    this.hp = Math.max(0, this.hp - hpLoss);
-    this.posture = Math.max(0, this.posture - postureLoss);
-    this.hitFlashTimer = 0.14;
-    this.hurtTimer = 0.18;
+    const safeHp = Number.isFinite(hpLoss) ? Math.max(0, hpLoss) : 0;
+    const safePos = Number.isFinite(postureLoss) ? Math.max(0, postureLoss) : 0;
+    if (!Number.isFinite(this.hp)) this.hp = this.maxHp;
+    if (!Number.isFinite(this.posture)) this.posture = this.maxPosture;
+
+    this.hp = Math.max(0, this.hp - safeHp);
+    this.posture = Math.max(0, this.posture - safePos);
+    this.hitFlashTimer = 0.16;
+    this.hurtTimer = 0.22;
+    this.aiState = 'chase';
+
+    if (knockbackDir) {
+      this.knockbackVel.set(knockbackDir.x * knockbackForce, 0, knockbackDir.z * knockbackForce);
+    }
 
     if (this.hp <= 0) {
       this.isDead = true;
@@ -349,9 +366,11 @@ export class RoamingEnemy {
 
     if (this.posture <= 0 && !this.isStaggered) {
       this.isStaggered = true;
-      this.staggerTimer = 2.4;
+      this.staggerTimer = 2.6;
       this.attack = null;
     }
+    this.barSprite.visible = true;
+    this._redrawBar(false);
     return false;
   }
 
@@ -545,6 +564,22 @@ export class RoamingEnemy {
       }
     }
 
+    // Apply damped knockback impulse + player separation so hits feel physical
+    if (this.knockbackVel.lengthSq() > 0.001) {
+      this.position.addScaledVector(this.knockbackVel, dt);
+      this.knockbackVel.multiplyScalar(Math.exp(-10 * dt));
+    }
+
+    const sepDx = this.position.x - player.position.x;
+    const sepDz = this.position.z - player.position.z;
+    const sepDist = Math.hypot(sepDx, sepDz);
+    const minSep = this.radius + player.radius;
+    if (sepDist > 0.001 && sepDist < minSep) {
+      const push = (minSep - sepDist) * 0.5;
+      this.position.x += (sepDx / sepDist) * push;
+      this.position.z += (sepDz / sepDist) * push;
+    }
+
     resolveWorldCollision(this.position, this.radius);
     this.root.position.copy(this.position);
     this.root.rotation.y = this.facingYaw;
@@ -578,11 +613,11 @@ export class RoamingEnemy {
       }
     }
 
-    // Hit flash + stagger tilt
+    // Hit flash + hitstun recoil pitch + stagger tilt
     this.inkMat.emissive.setHex(
-      this.hitFlashTimer > 0 ? 0x661618 : this.isStaggered ? 0x3b2a08 : 0x000000
+      this.hitFlashTimer > 0 ? 0xb82428 : this.isStaggered ? 0x3b2a08 : 0x000000
     );
-    this.bodyGroup.rotation.x = this.isStaggered ? 0.24 : 0;
+    this.bodyGroup.rotation.x = this.hurtTimer > 0 ? -0.26 : this.isStaggered ? 0.24 : 0;
 
     // Flash tell ring
     if (this.attack && this.attack.phase === 'windup' && this.attack.flashType) {

@@ -1242,7 +1242,8 @@ export class CombatSystem {
   }
 
   triggerHitstop(seconds) {
-    this.hitstopTimer = Math.max(this.hitstopTimer, seconds);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    this.hitstopTimer = Math.min(0.15, Math.max(this.hitstopTimer, seconds));
   }
 
   triggerSlowMo(scale, realSeconds) {
@@ -1919,9 +1920,9 @@ export class CombatSystem {
     const bossNgDmgMult = attacker.role === 'boss' ? attacker.ngDamageMult || 1.0 : 1.0;
     const defenderMit =
       defender.role === 'player' && this._hasTalisman('stoneHermitBead') ? 0.85 : 1.0;
-    const finalHpDmg = Math.round(
-      atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * bossNgDmgMult * defenderMit
-    );
+    const rawDmg = atk.hpDamage * atkDmgMult * mightAtkMult * skillDmgMult * bossNgDmgMult * defenderMit;
+    const finalHpDmg = Number.isFinite(rawDmg) ? Math.max(1, Math.round(rawDmg)) : Math.max(1, Math.round(atk.hpDamage || 10));
+    if (!Number.isFinite(defender.hp)) defender.hp = defender.maxHp;
     defender.hp = Math.max(0, defender.hp - finalHpDmg);
     if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
@@ -2074,31 +2075,40 @@ export class CombatSystem {
 
       // 1. Player hitting Roaming Enemy
       if (pAtk && pAtk.phase === 'active' && pAtk._roamingHitSet && !pAtk._roamingHitSet.has(e.id)) {
-        if (dist <= pAtk.range + 0.35) {
+        if (dist <= pAtk.range + e.radius + 0.35) {
           const fwdX = Math.sin(p.facingYaw);
           const fwdZ = Math.cos(p.facingYaw);
           const dot = dist > 0.01 ? (fwdX * dx + fwdZ * dz) / dist : 1;
-          if (dot > 0.12) {
+          if (dist < 1.35 || dot > -0.05) {
             pAtk._roamingHitSet.add(e.id);
-            let dmg = Math.round(pAtk.hpDamage * pDmgMult);
+            const safeDmgMult = Number.isFinite(pDmgMult) ? pDmgMult : 1.0;
+            const safePosMult = Number.isFinite(pPosMult) ? pPosMult : 1.0;
+            let dmg = Math.max(1, Math.round((pAtk.hpDamage || 14) * safeDmgMult));
             if (p.phantomCritTimer > 0) {
               p.phantomCritTimer = 0;
               dmg = Math.round(dmg * (this._hasTalisman('mirageVeilFang') ? 1.92 : 1.6));
               this._emitCallout('PHANTOM CRIT', 'blue');
             }
-            const posDmg = Math.round(
-              pAtk.postureDamage * pPosMult * (e.isStaggered ? 1.5 : 1.0)
+            const posDmg = Math.max(
+              1,
+              Math.round((pAtk.postureDamage || 18) * safePosMult * (e.isStaggered ? 1.5 : 1.0))
             );
-            const killed = e.takeDamage(e.isStaggered ? Math.round(dmg * 1.45) : dmg, posDmg);
             const hitDir = new THREE.Vector3(dx, 0.25, dz).normalize();
+            const killed = e.takeDamage(
+              e.isStaggered ? Math.round(dmg * 1.45) : dmg,
+              posDmg,
+              hitDir,
+              pAtk.isHeavy ? 6.5 : 4.2
+            );
             this.impactVfx.spawnInkHit(
               e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
               hitDir,
               pAtk.isHeavy
             );
             this.audio.playSlashHit(pAtk.isHeavy);
-            this.triggerHitstop(pAtk.hitstop * 0.75);
+            this.triggerHitstop(pAtk.isHeavy || pAtk.name === 'switchStrike' ? 0.065 : 0.03);
             this.camera.addTrauma(pAtk.trauma * 0.65);
+            this.camera.addDirectionalRecoil(hitDir, pAtk.isHeavy ? 0.22 : 0.12);
 
             if (killed && onRoamingKilled) {
               this.impactVfx.spawnPostureBreak(e.position.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xd9262e);

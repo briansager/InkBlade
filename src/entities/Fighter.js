@@ -193,6 +193,8 @@ const sharedContactShadowTex = createContactShadowTexture();
 export class Fighter {
   constructor({ role = 'player', position = new THREE.Vector3(), bossConfig = null } = {}) {
     this.role = role;
+    this.isBoss = role === 'boss';
+    this.isPlayer = role === 'player';
     this.bossConfig = bossConfig;
     this.bossId = bossConfig ? bossConfig.id : role === 'boss' ? 'kurogane' : null;
     const basePalette = PALETTES[role] || PALETTES.player;
@@ -239,6 +241,9 @@ export class Fighter {
       reflexBonusSec: 0,
     };
     this.phantomCritTimer = 0;
+    this.healTimer = 0;
+    this.counterSpeedTimer = 0;
+    this.ngDamageMult = 1.0;
     this.accentColorHex = this.palette.accent;
     this.maxHp = this.palette.maxHp;
     this.hp = this.maxHp;
@@ -318,10 +323,13 @@ export class Fighter {
 
   applyNgPlusScaling(cycle = 0) {
     if (this.role !== 'boss' || !this.bossConfig) return;
-    const c = Math.max(0, cycle);
+    const num = Number(cycle);
+    const c = Number.isFinite(num) && num >= 0 ? Math.floor(num) : 0;
     this.ngDamageMult = 1 + c * 0.25;
-    this.maxHp = Math.round(this.bossConfig.maxHp * (1 + c * 0.4));
-    this.maxPosture = Math.round(this.bossConfig.maxPosture * (1 + c * 0.3));
+    const baseHp = Number.isFinite(this.bossConfig.maxHp) ? this.bossConfig.maxHp : 260;
+    const basePos = Number.isFinite(this.bossConfig.maxPosture) ? this.bossConfig.maxPosture : 120;
+    this.maxHp = Math.max(100, Math.round(baseHp * (1 + c * 0.4)));
+    this.maxPosture = Math.max(60, Math.round(basePos * (1 + c * 0.3)));
     if (!this.isDead) {
       this.hp = this.maxHp;
       this.posture = this.maxPosture;
@@ -1113,17 +1121,27 @@ export class Fighter {
 
   _recalculateDerivedStats(refillFull = false) {
     if (this.role !== 'player') return;
-    const hpRatio = this.maxHp > 0 ? this.hp / this.maxHp : 1;
-    const posRatio = this.maxPosture > 0 ? this.posture / this.maxPosture : 1;
+    const hpRatio =
+      Number.isFinite(this.hp) && Number.isFinite(this.maxHp) && this.maxHp > 0
+        ? this.hp / this.maxHp
+        : 1;
+    const posRatio =
+      Number.isFinite(this.posture) && Number.isFinite(this.maxPosture) && this.maxPosture > 0
+        ? this.posture / this.maxPosture
+        : 1;
 
-    const cls = this.classModifiers;
-    const pm = this.progModifiers;
+    const cls = this.classModifiers || CHARACTER_CLASSES.shadowRonin;
+    const pm = this.progModifiers || {};
+    const bonusHp = Number.isFinite(pm.bonusHp) ? pm.bonusHp : 0;
+    const bonusPosture = Number.isFinite(pm.bonusPosture) ? pm.bonusPosture : 0;
+    const bonusRegen = Number.isFinite(pm.bonusPostureRegen) ? pm.bonusPostureRegen : 0;
+    const speedMult = Number.isFinite(pm.speedMult) ? pm.speedMult : 1;
 
-    this.maxHp = Math.round(this.palette.maxHp * cls.hpMult) + pm.bonusHp;
-    this.maxPosture = Math.round(this.palette.maxPosture * cls.postureMult) + pm.bonusPosture;
-    this.postureRegenRate = 14 + pm.bonusPostureRegen;
-    this.walkSpeed = 5.3 * cls.speedMult * pm.speedMult;
-    this.sprintSpeed = 8.8 * cls.speedMult * pm.speedMult;
+    this.maxHp = Math.max(100, Math.round(this.palette.maxHp * (cls.hpMult || 1)) + bonusHp);
+    this.maxPosture = Math.max(60, Math.round(this.palette.maxPosture * (cls.postureMult || 1)) + bonusPosture);
+    this.postureRegenRate = 14 + bonusRegen;
+    this.walkSpeed = 5.3 * (cls.speedMult || 1) * speedMult;
+    this.sprintSpeed = 8.8 * (cls.speedMult || 1) * speedMult;
 
     if (refillFull) {
       this.hp = this.maxHp;

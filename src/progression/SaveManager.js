@@ -61,13 +61,25 @@ export class SaveManager {
   readSlot(slotNum) {
     try {
       const raw = localStorage.getItem(this._slotKey(slotNum));
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const cycle = Number(parsed.ngPlusCycle);
+      return {
+        ...parsed,
+        ngPlusCycle: Number.isFinite(cycle) && cycle >= 0 ? Math.floor(cycle) : 0,
+        sovereignDefeated: Boolean(parsed.sovereignDefeated),
+        slainBossIds: Array.isArray(parsed.slainBossIds) ? parsed.slainBossIds : [],
+        killCounts:
+          parsed.killCounts && typeof parsed.killCounts === 'object' ? parsed.killCounts : {},
+      };
     } catch {
       return null;
     }
   }
 
   saveSlot(slotNum, data) {
+    const cycle = Number(data?.ngPlusCycle);
     const payload = {
       version: 1,
       slot: slotNum,
@@ -76,7 +88,7 @@ export class SaveManager {
       progression: data.progression || null,
       inventory: data.inventory || null,
       slainBossIds: Array.isArray(data.slainBossIds) ? [...data.slainBossIds] : [],
-      ngPlusCycle: Math.max(0, Number(data.ngPlusCycle) || 0),
+      ngPlusCycle: Number.isFinite(cycle) && cycle >= 0 ? Math.floor(cycle) : 0,
       sovereignDefeated: Boolean(data.sovereignDefeated),
       killCounts: data.killCounts && typeof data.killCounts === 'object' ? { ...data.killCounts } : {},
     };

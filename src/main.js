@@ -150,49 +150,56 @@ function respawnAllRoamingEnemies() {
 const lockOnCamera = new LockOnCamera(window.innerWidth / window.innerHeight);
 lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
 
-// Post-Processing: EffectComposer + High-Threshold Selective Bloom + Rice-Paper Vignette
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(scene, lockOnCamera.camera);
-composer.addPass(renderPass);
+// Post-Processing: EffectComposer + High-Threshold Selective Bloom + Rice-Paper Vignette (safe fallback)
+let composer = null;
+let bloomPass = null;
+let ricePaperPass = null;
+try {
+  composer = new EffectComposer(renderer);
+  const renderPass = new RenderPass(scene, lockOnCamera.camera);
+  composer.addPass(renderPass);
 
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.32, // subtle bloom strength
-  0.42, // tight glow radius
-  0.92  // high threshold so rice-paper sky never washes out
-);
-composer.addPass(bloomPass);
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.32,
+    0.42,
+    0.92
+  );
+  composer.addPass(bloomPass);
 
-const ricePaperPass = new ShaderPass({
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    varying vec2 vUv;
-    void main() {
-      vec4 tex = texture2D(tDiffuse, vUv);
-      // Subtle sumi-e rice-paper fiber grain
-      float grain = sin(vUv.x * 420.0 + sin(vUv.y * 90.0)) * cos(vUv.y * 340.0);
-      vec3 col = tex.rgb + vec3(grain * 0.011);
-      // Soft calligraphic corner vignette
-      vec2 centered = vUv - 0.5;
-      float vig = 1.0 - dot(centered, centered) * 0.42;
-      col *= clamp(vig, 0.72, 1.0);
-      gl_FragColor = vec4(col, tex.a);
-    }
-  `,
-});
-composer.addPass(ricePaperPass);
+  ricePaperPass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec4 tex = texture2D(tDiffuse, vUv);
+        float grain = sin(vUv.x * 420.0 + sin(vUv.y * 90.0)) * cos(vUv.y * 340.0);
+        vec3 col = tex.rgb + vec3(grain * 0.011);
+        vec2 centered = vUv - 0.5;
+        float vig = 1.0 - dot(centered, centered) * 0.42;
+        col *= clamp(vig, 0.72, 1.0);
+        gl_FragColor = vec4(col, tex.a);
+      }
+    `,
+  });
+  composer.addPass(ricePaperPass);
+} catch {
+  composer = null;
+  bloomPass = null;
+  ricePaperPass = null;
+}
 
 const audio = new AudioEngine();
 const impactVfx = new ImpactVFX(scene);
@@ -203,7 +210,7 @@ world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
 const flowMedia = new FlowMediaManager({ audioEngine: audio });
-flowMedia.init();
+flowMedia.init().catch(() => {});
 
 let saveHydrated = false;
 function areAllRegionalBossesSlain() {
@@ -1242,8 +1249,8 @@ function onResize() {
     qualityMode === 'performance' ? 1 : Math.min(window.devicePixelRatio || 1, 2)
   );
   renderer.setSize(width, height);
-  composer.setSize(width, height);
-  bloomPass.setSize(width, height);
+  if (composer) composer.setSize(width, height);
+  if (bloomPass) bloomPass.setSize(width, height);
   lockOnCamera.resize(width / height);
 }
 window.addEventListener('resize', onResize);
@@ -1675,11 +1682,7 @@ function updateStatsUI(rawDt) {
 }
 
 function animate(now) {
-  // Hydrate active save slot at startup
-loadActiveSaveSlot();
-titleScreen.renderSaveSlots();
-
-requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
 
   const rawDt = Math.max(0, (now - lastTime) / 1000);
   lastTime = now;
@@ -1692,11 +1695,18 @@ requestAnimationFrame(animate);
     accumulator -= FIXED_DT;
   }
 
-  ricePaperPass.uniforms.uTime.value = elapsedTime;
-  if (qualityMode === 'performance') {
+  if (ricePaperPass) {
+    ricePaperPass.uniforms.uTime.value = elapsedTime;
+  }
+  if (qualityMode === 'performance' || !composer) {
     renderer.render(scene, lockOnCamera.camera);
   } else {
-    composer.render();
+    try {
+      composer.render();
+    } catch {
+      composer = null;
+      renderer.render(scene, lockOnCamera.camera);
+    }
   }
   updateStatsUI(rawDt);
 }
