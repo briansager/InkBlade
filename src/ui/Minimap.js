@@ -172,17 +172,29 @@ export class Minimap {
 
     ctx.restore();
 
-    // Outer ink border + North pip
+    // Hand-brushed circular Enso ink ring + 4 cardinal kanji (北 南 東 西)
     ctx.strokeStyle = '#14171e';
-    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
-    ctx.arc(half, half, half - 2, 0, Math.PI * 2);
+    ctx.arc(half, half, half - 3, 0.18, Math.PI * 1.94);
     ctx.stroke();
 
-    ctx.fillStyle = '#c9262e';
-    ctx.font = 'bold 9px sans-serif';
+    ctx.strokeStyle = 'rgba(20, 23, 30, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(half, half, half - 6, 0.35, Math.PI * 1.78);
+    ctx.stroke();
+
+    ctx.font = 'bold 10px serif';
     ctx.textAlign = 'center';
-    ctx.fillText('N', half, 12);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c9262e';
+    ctx.fillText('北', half, 12);
+    ctx.fillStyle = '#181c24';
+    ctx.fillText('南', half, size - 12);
+    ctx.fillText('東', size - 12, half);
+    ctx.fillText('西', 12, half);
 
     if (this.zoneLabel) {
       this.zoneLabel.textContent = this._getCurrentZoneName(playerPos.x, playerPos.z);

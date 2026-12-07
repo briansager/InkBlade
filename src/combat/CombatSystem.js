@@ -1152,6 +1152,7 @@ export class CombatSystem {
     impactVfx,
     camera,
     onCallout = null,
+    onDamageNumber = null,
     onWeaponChange = null,
     onSwitchStrike = null,
     onPhase2 = null,
@@ -1167,6 +1168,7 @@ export class CombatSystem {
     this.impactVfx = impactVfx;
     this.camera = camera;
     this.onCallout = onCallout;
+    this.onDamageNumber = onDamageNumber;
     this.onWeaponChange = onWeaponChange;
     this.onSwitchStrike = onSwitchStrike;
     this.onPhase2 = onPhase2;
@@ -1924,6 +1926,14 @@ export class CombatSystem {
     const finalHpDmg = Number.isFinite(rawDmg) ? Math.max(1, Math.round(rawDmg)) : Math.max(1, Math.round(atk.hpDamage || 10));
     if (!Number.isFinite(defender.hp)) defender.hp = defender.maxHp;
     defender.hp = Math.max(0, defender.hp - finalHpDmg);
+    if (attacker.role === 'player' && this.onDamageNumber) {
+      const dmgStyle = isPhantomCrit || atk.isExecution
+        ? 'crit'
+        : atk.isHeavy || atk.name === 'switchStrike'
+          ? 'heavy'
+          : 'normal';
+      this.onDamageNumber(finalHpDmg, defender.getCenterWorld(new THREE.Vector3()), dmgStyle);
+    }
     if (defender.role === 'player') this.stats.damageTaken += finalHpDmg;
     defender.hitFlashTimer = 0.12;
     defender.postureRegenDelay = 2.1;
@@ -2094,12 +2104,21 @@ export class CombatSystem {
               Math.round((pAtk.postureDamage || 18) * safePosMult * (e.isStaggered ? 1.5 : 1.0))
             );
             const hitDir = new THREE.Vector3(dx, 0.25, dz).normalize();
+            const dealtDmg = e.isStaggered ? Math.round(dmg * 1.45) : dmg;
             const killed = e.takeDamage(
-              e.isStaggered ? Math.round(dmg * 1.45) : dmg,
+              dealtDmg,
               posDmg,
               hitDir,
               pAtk.isHeavy ? 6.5 : 4.2
             );
+            if (this.onDamageNumber) {
+              const dmgStyle = pAtk.isHeavy || pAtk.name === 'switchStrike' ? 'heavy' : 'normal';
+              this.onDamageNumber(
+                dealtDmg,
+                e.position.clone().add(new THREE.Vector3(0, 1.35, 0)),
+                dmgStyle
+              );
+            }
             this.impactVfx.spawnInkHit(
               e.position.clone().add(new THREE.Vector3(0, 1.0, 0)),
               hitDir,

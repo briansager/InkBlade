@@ -778,6 +778,8 @@ const combat = new CombatSystem({
   impactVfx,
   camera: lockOnCamera,
   onCallout: (text, tone) => hud.showCallout(text, tone),
+  onDamageNumber: (amount, worldPos, style) =>
+    hud.spawnFloatingDamage(amount, worldPos, lockOnCamera.camera, style),
   onWeaponChange: updateWeaponVisuals,
   onSwitchStrike: () => hud.flashSwitchStrike(),
   onPhase2: (b) => {

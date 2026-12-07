@@ -2259,3 +2259,372 @@ body.victory-vignette::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   VISUAL OVERHAUL PASS 2: HAND-BRUSHED SUMI-E UI, INK-BLEED HUD & WASHI OVERLAYS
+   ========================================================================= */
+
+/* 1. Live 3D Wayfarer Shrine Diorama Title Screen (Translucent Washi Left Framing) */
+.title-screen-overlay {
+  justify-content: flex-start;
+  align-items: center;
+  padding-left: clamp(24px, 5vw, 68px);
+  background: linear-gradient(
+    90deg,
+    rgba(235, 228, 212, 0.92) 0%,
+    rgba(235, 228, 212, 0.68) 36%,
+    rgba(18, 20, 26, 0.08) 64%,
+    rgba(12, 14, 18, 0.24) 100%
+  );
+}
+
+.title-card {
+  align-items: flex-start;
+  text-align: left;
+  max-width: 470px;
+  width: min(470px, 90vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px 30px;
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgba(26, 24, 20, 0.024) 0px,
+      rgba(26, 24, 20, 0.024) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    rgba(241, 235, 221, 0.88);
+  border: 2px solid #1a1c22;
+  outline: 1px solid rgba(26, 28, 34, 0.45);
+  outline-offset: -6px;
+  border-top: 4px solid #c9262e;
+  color: #16181f;
+  box-shadow: 0 22px 60px rgba(10, 12, 16, 0.32);
+}
+
+.title-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.title-seal {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  border: 2.5px solid #c42028;
+  background: #c42028;
+  color: #f8f2e4;
+  font-family: 'Georgia', serif;
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 16px rgba(196, 32, 40, 0.35);
+}
+
+.title-logo {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: clamp(34px, 4.6vw, 52px);
+  letter-spacing: 0.28em;
+  text-indent: 0;
+  color: #14161c;
+  text-shadow: 0 2px 0 rgba(255, 252, 244, 0.7);
+}
+
+.title-tagline {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: #9e2228;
+  text-shadow: none;
+}
+
+.title-nav-tabs {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.title-tab {
+  width: 100%;
+  padding: 11px 18px;
+  text-align: left;
+  border: 1px solid rgba(20, 22, 28, 0.26);
+  border-left: 4px solid #1a1c22;
+  background: rgba(250, 246, 236, 0.74);
+  color: #16181f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.title-tab:hover,
+.title-tab.active {
+  transform: translateX(4px);
+  border-left-color: #c9262e;
+  background: #16181f;
+  color: #f6efe2;
+}
+
+.title-tab.primary-tab {
+  border-color: #c9262e;
+  border-left-width: 6px;
+  background: linear-gradient(90deg, #b81f28 0%, #8a151c 100%);
+  color: #fbf5e8;
+  box-shadow: 0 6px 20px rgba(184, 31, 40, 0.32);
+}
+
+.title-tab.primary-tab:hover {
+  background: linear-gradient(90deg, #d12630 0%, #9c1a22 100%);
+  color: #ffffff;
+}
+
+.title-card .save-slots-title {
+  color: #6b2024;
+}
+
+.title-card .save-slots-grid {
+  grid-template-columns: 1fr;
+}
+
+.title-card .controls-modal {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: rgba(18, 21, 28, 0.92);
+}
+
+.title-card .title-press-hint {
+  margin-top: 14px;
+  color: rgba(22, 24, 31, 0.62);
+}
+
+/* 2. Hand-Brushed Ink-Bleed HUD Bars, Scroll Weapon Tag & Miniature Gourd Vessels */
+.brush-track {
+  clip-path: url(#brush-bar-clip);
+  border-radius: 0 !important;
+  background: rgba(12, 14, 18, 0.78) !important;
+}
+
+.hp-trail {
+  background: linear-gradient(90deg, #e04238 0%, #f5c058 100%) !important;
+  opacity: 0.9;
+}
+
+.posture-trail {
+  background: #ffe08a !important;
+  opacity: 0.85;
+}
+
+.weapon-badge {
+  border-left: 3px solid #c9262e !important;
+  border-right: 1px solid rgba(230, 212, 180, 0.32);
+  padding: 3px 8px;
+  gap: 7px;
+  background: rgba(240, 234, 220, 0.14);
+}
+
+.weapon-tier-stamp {
+  padding: 1px 5px;
+  background: #c42028;
+  color: #fdf6e8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  border: 1px solid rgba(255, 222, 160, 0.55);
+}
+
+.gourd-vessel {
+  width: 10px;
+  height: 14px;
+  color: rgba(255, 255, 255, 0.18);
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.gourd-vessel.filled {
+  color: #36d892;
+  filter: drop-shadow(0 0 4px rgba(54, 216, 146, 0.72));
+}
+
+.gourd-vessel svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.controls-hint {
+  opacity: 0.72;
+}
+
+/* 3. Kinetic Kanji Precision Callouts & Floating Ink-Brush Damage Numbers */
+.kanji-callout {
+  position: fixed;
+  top: 22%;
+  right: clamp(28px, 11vw, 150px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.45) rotate(-4deg);
+  z-index: 26;
+  transition: opacity 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kanji-callout.visible {
+  opacity: 1;
+  transform: scale(1) rotate(-2deg);
+}
+
+.kanji-glyph {
+  font-family: 'Georgia', 'Yu Mincho', serif;
+  font-size: clamp(46px, 6.2vw, 76px);
+  font-weight: 900;
+  line-height: 1;
+  color: #f6efe2;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+}
+
+.kanji-sub {
+  margin-top: 4px;
+  padding: 2px 10px;
+  background: rgba(12, 14, 18, 0.84);
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+}
+
+.kanji-callout.gold {
+  color: #ffd778;
+}
+
+.kanji-callout.gold .kanji-glyph {
+  color: #ffe28a;
+  text-shadow: 0 0 28px rgba(255, 198, 72, 0.85), 0 4px 16px rgba(0, 0, 0, 0.9);
+}
+
+.kanji-callout.blue {
+  color: #5cd0ff;
+}
+
+.kanji-callout.blue .kanji-glyph {
+  color: #78dcff;
+  text-shadow: 0 0 28px rgba(46, 168, 255, 0.9), 0 4px 16px rgba(0, 0, 0, 0.9);
+}
+
+.kanji-callout.crimson-gold {
+  color: #ff9c5a;
+}
+
+.kanji-callout.crimson-gold .kanji-glyph {
+  color: #ff6259;
+  text-shadow: 0 0 26px rgba(255, 184, 72, 0.88), 0 4px 16px rgba(0, 0, 0, 0.9);
+}
+
+.kanji-callout.crimson {
+  color: #ff4c54;
+}
+
+.kanji-callout.crimson .kanji-glyph {
+  color: #ff3842;
+  text-shadow: 0 0 32px rgba(230, 38, 46, 0.92), 0 4px 16px rgba(0, 0, 0, 0.92);
+}
+
+.kanji-callout.sovereign {
+  color: #ffd778;
+}
+
+.kanji-callout.sovereign .kanji-glyph {
+  color: #14161c;
+  -webkit-text-stroke: 2px #ffd778;
+  text-shadow: 0 0 34px rgba(255, 200, 68, 0.95);
+}
+
+.floating-damage-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.float-dmg {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: 'Georgia', serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #faf6ed;
+  text-shadow: 0 2px 6px rgba(8, 10, 14, 0.95), 0 0 2px #0b0c10;
+  animation: floatDmgRise 740ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.float-dmg.heavy {
+  font-size: 22px;
+  color: #ffd778;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 12px rgba(235, 178, 62, 0.65);
+}
+
+.float-dmg.crit {
+  font-size: 26px;
+  color: #ff6259;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 16px rgba(255, 204, 78, 0.85);
+}
+
+@keyframes floatDmgRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -65%) scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -175%) scale(0.92);
+  }
+}
+
+/* 4. Aged Washi Rice-Paper Overlays & 180ms Ink-Wash Transitions */
+.pause-overlay {
+  transition: opacity 180ms ease;
+}
+
+.pause-card,
+.armory-card,
+.skilltree-card,
+.worldmap-card {
+  background:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 248, 232, 0.025) 0px,
+      rgba(255, 248, 232, 0.025) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, rgba(22, 23, 28, 0.95) 0%, rgba(14, 15, 20, 0.97) 100%) !important;
+  border: 2px solid rgba(232, 214, 178, 0.34) !important;
+  outline: 1px solid rgba(212, 50, 58, 0.42);
+  outline-offset: -7px;
+  animation: washiCardIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes washiCardIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

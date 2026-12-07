@@ -12,6 +12,8 @@ export class TitleScreen {
     this.enterBtn = document.getElementById('title-enter-btn');
     this.sparringBtn = document.getElementById('title-sparring-btn');
     this.customizeBtn = document.getElementById('title-customize-btn');
+    this.slotsTabBtn = document.getElementById('title-slots-btn');
+    this.slotsPanel = document.getElementById('save-slots-panel');
     this.controlsBtn = document.getElementById('title-controls-btn');
     this.controlsPanel = document.getElementById('title-controls-panel');
     this.slotsGrid = document.getElementById('save-slots-grid');
@@ -61,9 +63,27 @@ export class TitleScreen {
       });
     }
 
+    if (this.slotsTabBtn && this.slotsPanel) {
+      this.slotsTabBtn.addEventListener('click', () => {
+        const opening = this.slotsPanel.classList.contains('hidden');
+        this.slotsPanel.classList.toggle('hidden');
+        this.slotsTabBtn.classList.toggle('active', opening);
+        if (opening && this.controlsPanel) {
+          this.controlsPanel.classList.add('hidden');
+          if (this.controlsBtn) this.controlsBtn.classList.remove('active');
+        }
+      });
+    }
+
     if (this.controlsBtn && this.controlsPanel) {
       this.controlsBtn.addEventListener('click', () => {
+        const opening = this.controlsPanel.classList.contains('hidden');
         this.controlsPanel.classList.toggle('hidden');
+        this.controlsBtn.classList.toggle('active', opening);
+        if (opening && this.slotsPanel) {
+          this.slotsPanel.classList.add('hidden');
+          if (this.slotsTabBtn) this.slotsTabBtn.classList.remove('active');
+        }
       });
     }
 
@@ -171,18 +191,24 @@ export class TitleScreen {
   }
 
   /**
-   * Slow ambient camera orbit around the moonlit rain courtyard while on Title Screen.
+   * Slow cinematic 3D orbit framing the Wayfarer Shrine & customized Ink Warrior on the right-center.
    */
   updateAmbientCamera(dt, camera, focusPos = { x: 0, y: 0, z: 22 }) {
     if (!this.isVisible) return;
-    this.orbitAngle += dt * 0.14;
-    const radius = 12.5;
-    const height = focusPos.y + 4.4 + Math.sin(this.orbitAngle * 1.4) * 0.35;
-    camera.position.set(
-      focusPos.x + Math.sin(this.orbitAngle) * radius,
-      height,
-      focusPos.z + Math.cos(this.orbitAngle) * radius
+    this.orbitAngle += dt * 0.12;
+    const radius = 5.6;
+    const height = focusPos.y + 2.15 + Math.sin(this.orbitAngle * 1.3) * 0.18;
+    const camX = focusPos.x + Math.sin(this.orbitAngle) * radius;
+    const camZ = focusPos.z + Math.cos(this.orbitAngle) * radius;
+    camera.position.set(camX, height, camZ);
+
+    // Offset lookAt slightly left of the warrior so the 3D hero frames cleanly on the right of the Title card
+    const rightX = Math.cos(this.orbitAngle);
+    const rightZ = -Math.sin(this.orbitAngle);
+    camera.lookAt(
+      focusPos.x - rightX * 1.15,
+      focusPos.y + 1.35,
+      focusPos.z - rightZ * 1.15
     );
-    camera.lookAt(focusPos.x, focusPos.y + 1.55, focusPos.z);
   }
 }

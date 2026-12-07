@@ -39,6 +39,7 @@ export class HUD {
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponName = document.getElementById('weapon-name');
+    this.weaponTierEl = document.getElementById('weapon-tier-stamp');
 
     this.timerEl = document.getElementById('duel-timer');
     this.statDeflects = document.getElementById('counter-deflects');
@@ -46,6 +47,10 @@ export class HUD {
     this.statPerfectDodges = document.getElementById('counter-pdodges');
 
     this.calloutEl = document.getElementById('combat-callout');
+    this.kanjiCalloutEl = document.getElementById('kanji-callout');
+    this.kanjiGlyphEl = document.getElementById('kanji-glyph');
+    this.kanjiSubEl = document.getElementById('kanji-sub');
+    this.damageLayerEl = document.getElementById('floating-damage-layer');
 
     // Delayed white/gold damage-trail percentages
     this._bossHpTrailPct = 100;
@@ -54,6 +59,7 @@ export class HUD {
     this._playerPostureTrailPct = 100;
 
     this._calloutTimer = 0;
+    this._kanjiTimer = 0;
     this._phaseBannerTimer = 0;
     this._switchFlashTimer = 0;
   }
@@ -133,9 +139,70 @@ export class HUD {
   }
 
   showCallout(text, tone = 'neutral') {
+    // Check if this is a signature precision play -> trigger Kinetic Kanji Callout!
+    const upper = String(text || '').toUpperCase();
+    let kanji = null;
+    let sub = null;
+    let kTone = tone;
+
+    if (upper === 'DEFLECT') {
+      kanji = '弾';
+      sub = 'DEFLECT';
+      kTone = 'gold';
+    } else if (upper === 'GHOSTSTEP') {
+      kanji = '影歩';
+      sub = 'GHOSTSTEP';
+      kTone = 'blue';
+    } else if (upper === 'PERFECT DODGE') {
+      kanji = '見切';
+      sub = 'PERFECT DODGE';
+      kTone = 'crimson-gold';
+    } else if (upper.includes('POSTURE BROKEN')) {
+      kanji = '崩';
+      sub = 'POSTURE BROKEN';
+      kTone = 'crimson';
+    } else if (upper === 'EXECUTION') {
+      kanji = '斬';
+      sub = 'EXECUTE';
+      kTone = 'sovereign';
+    }
+
+    if (kanji && this.kanjiCalloutEl && this.kanjiGlyphEl && this.kanjiSubEl) {
+      this.kanjiGlyphEl.textContent = kanji;
+      this.kanjiSubEl.textContent = sub;
+      this.kanjiCalloutEl.className = `kanji-callout visible ${kTone}`;
+      void this.kanjiCalloutEl.offsetWidth;
+      this._kanjiTimer = 0.85;
+      return;
+    }
+
     this.calloutEl.textContent = text;
     this.calloutEl.className = `combat-callout visible ${tone}`;
     this._calloutTimer = 1.2;
+  }
+
+  /**
+   * Projects a crisp floating ink-brush damage number at a 3D world position.
+   */
+  spawnFloatingDamage(amount, worldPos, camera, style = 'normal') {
+    if (!this.damageLayerEl || !worldPos || !camera || !Number.isFinite(amount) || amount <= 0) {
+      return;
+    }
+    const proj = worldPos.clone().project(camera);
+    if (proj.z > 1) return;
+    const x = (proj.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 32;
+    const y = (-proj.y * 0.5 + 0.5) * window.innerHeight - 18;
+
+    const el = document.createElement('div');
+    el.className = `float-dmg ${style}`;
+    el.textContent = style === 'crit' ? `${amount}!` : String(amount);
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    this.damageLayerEl.appendChild(el);
+
+    setTimeout(() => {
+      el.remove();
+    }, 760);
   }
 
   updateProgression(progression) {
@@ -172,7 +239,9 @@ export class HUD {
       this.gourdPipsEl.innerHTML = '';
       for (let i = 0; i < max; i++) {
         const pip = document.createElement('span');
-        pip.className = `gourd-pip${i < cur ? ' filled' : ''}`;
+        pip.className = `gourd-vessel${i < cur ? ' filled' : ''}`;
+        pip.innerHTML =
+          '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M4.5 1h3v2c1.5 1 2 2.2 1 3.6 2 1.4 2.8 3.6 1.8 6-.7 1.6-2.3 2.4-4.3 2.4s-3.6-.8-4.3-2.4c-1-2.4-.2-4.6 1.8-6-1-1.4-.5-2.6 1-3.6z" fill="currentColor"/></svg>';
         this.gourdPipsEl.appendChild(pip);
       }
     }
@@ -180,8 +249,10 @@ export class HUD {
 
   updateWeapon(weaponType, upgradeLevel = 0) {
     const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
-    const suffix = upgradeLevel > 0 ? ` +${upgradeLevel}` : '';
-    this.weaponName.textContent = `${def.shortName}${suffix}`;
+    this.weaponName.textContent = def.shortName;
+    if (this.weaponTierEl) {
+      this.weaponTierEl.textContent = `+${upgradeLevel}`;
+    }
     this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 3);
   }
 
@@ -198,6 +269,12 @@ export class HUD {
     if (this._calloutTimer > 0) {
       this._calloutTimer -= dt;
       if (this._calloutTimer <= 0) this.calloutEl.classList.remove('visible');
+    }
+    if (this._kanjiTimer > 0) {
+      this._kanjiTimer -= dt;
+      if (this._kanjiTimer <= 0 && this.kanjiCalloutEl) {
+        this.kanjiCalloutEl.classList.remove('visible');
+      }
     }
     if (this._phaseBannerTimer > 0) {
       this._phaseBannerTimer -= dt;
