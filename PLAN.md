@@ -150,12 +150,20 @@
 
 ---
 
+### M22: `10000×10000` Open-World Scale, Vibrant Green Grass & Sandy Pathways, Spawn Lighting Fix, Rectangular 48-Building Villages With Active Walking NPCs & Decisive Mob AI ✅ Complete
+- **Cohesive Spawn Lighting Fix (`OpenWorld.js`)**: Removed floating/stray sunbeam light cones around the SW Broken-Hut clearing, fixed `lanternLights` intensity loop to respect each light's `baseIntensity`, and balanced natural directional sunlight, soft emerald bounce, and a subtle warm amber fireplace glow (`1.15`) inside the broken hut's stone hearth.
+- **Vibrant Green Grass & High-Contrast Light Sandy Pathways (`OpenWorld.js`, `Minimap.js`, `WorldMapUI.js`)**: Upgraded terrain vertex colors to lush natural green grasslands (`#3f7d3a`–`#5a9e48`) with bright high-contrast light sandy/packed-dirt roads (`#d8be94` center + `#bfa074` shoulder edges), scattered instanced roadside pebbles, timber milestone lantern posts, and crisp sandy road rendering on both Minimap & World Map.
+- **`10000×10000` Adaptive Terrain & Boosted Mounts (`OpenWorld.js`, `MountSystem.js`, `LockOnCamera.js`, `BossRoster.js`, `MobCatalog.js`, `Inventory.js`, `WorldMapUI.js`)**: Expanded realm bounds to `10000×10000` (`WORLD_BOUND = 4800`, camera `far = 2600`) powered by a two-tier adaptive player-centered terrain system (`900m × 900m` high-detail patch @ `5m` vertex density snapping seamlessly over a `10000×10000` horizon backdrop for rock-solid 60 FPS); boosted rideable mount speeds to `2.65x–3.80x` plus an automatic `+22%` stamina-free sandy highway gallop bonus, and rescaled the World Map with `1x–8x` multi-level zoom.
+- **Rectangular 48-Building Murim Towns & Active NPC Daily Routines (`OpenWorld.js`, `VillageNPC.js`)**: Rebuilt *Blossom-Creek Market Town* and *Cloud-Mist Ridge Outpost* as structured `112m × 96m` rectangular walled Murim towns with orthogonal `10.5m` sandy avenues, 4 cardinal timber gatehouses, 4 corner watchtowers, and **48 distinct architectural buildings** (`24` per town); gave all 30 Village NPCs articulated arm/leg walk cycles, multi-waypoint street patrol/shopping/guard loops, and station work animations (blacksmith hammering, alchemist grinding, martial katas, tea pouring, sweeping).
+- **Decisive, Aggressive Roaming Mob Combat AI (`RoamingEnemy.js`)**: Eliminated aimless circling by capping passive repositioning to `<= 0.62s`, sprinting directly into strike distance (`strikeRange * 0.94`), and committing immediately to 2–3 hit combo chains, lunging openers, and guard-breaking heavy strikes.
+
+---
+
 ## Upcoming Milestones (Queued)
 
-- **M22**: Icon-First "Gamey" UI Overhaul & 5 Varied Chest Designs
-- **M23**: Secret Martial Manuals & Cultivation Realm Breakthroughs
-- **M24**: Regressor Chronicle Quests & Dynamic World Events
-- **M25**: Day/Night Weather, Boss Intro Cinematics, Photo Mode & Portfolio Handoff
+- **Milestone 23**: Multi-Gate Faction Fortress Gauntlets (Defeat Outer & Inner Guards to Unseal Sect Leaders), 5-Tier High-Damage Murim Weapons & Martial Arts Manuals, Rebalanced High-HP Bosses & Hidden/Guarded Secret Chests.
+- **Milestone 24**: Icon-First "Gamey" SVG Grid UI Overhaul (Inventory, Armory, Skill Tree & Shops).
+- **Milestone 25**: Secret Martial Manuals (`[R]`), Cultivation Realm Breakthroughs, Jianghu Chronicle Quests (`[J]`), Day/Night Weather & Photo Mode (`[P]`).
 
 ---
 

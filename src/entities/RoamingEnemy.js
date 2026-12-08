@@ -60,7 +60,9 @@ export class RoamingEnemy {
 
     this.aiState = 'patrol'; // 'patrol' | 'chase' | 'attack' | 'leash'
     this.patrolAngle = Math.random() * Math.PI * 2;
-    this.aiCooldown = 0.4 + Math.random() * 0.5;
+    this.aiCooldown = 0.25 + Math.random() * 0.25;
+    this.repositionTimer = 0;
+    this.comboStepsLeft = 0;
     this.comboFollowup = false;
     this.animTime = Math.random() * 10;
 
@@ -1107,27 +1109,31 @@ export class RoamingEnemy {
           }
         } else if (atk.phase === 'recovery') {
           if (atk.timer >= atk.recovery) {
-            if (atk.chainFollowup && distToPlayer <= 3.1) {
-              this._startAttack('second');
+            // M22: Decisive committed 2-3 hit combo chains when player remains in strike range!
+            if ((atk.chainFollowup || this.comboStepsLeft > 0) && distToPlayer <= 3.55) {
+              this.comboStepsLeft = Math.max(0, (this.comboStepsLeft || 0) - 1);
+              this._startAttack(this.comboStepsLeft > 0 ? 'second' : Math.random() < 0.4 ? 'blue' : 'second');
             } else {
               this.attack = null;
-              // M19: Tactical post-combo evasive backstep / lateral weave for agile humans & beasts
+              this.comboStepsLeft = 0;
+              // Brief crisp post-combo backstep (<= 0.24s), never aimless orbiting!
               if (
-                (this.cfg.family === 'human' && cs !== 'brute' && Math.random() < 0.42) ||
-                (cs === 'wolf' && Math.random() < 0.35)
+                (this.cfg.family === 'human' && cs !== 'brute' && Math.random() < 0.34) ||
+                (cs === 'wolf' && Math.random() < 0.28)
               ) {
-                const sideYaw = this.facingYaw + Math.PI * (0.68 * (this.strafeSign || 1));
+                const sideYaw = this.facingYaw + Math.PI * (0.72 * (this.strafeSign || 1));
                 this.evadeDir.set(Math.sin(sideYaw), 0, Math.cos(sideYaw)).normalize();
-                this.evadeTimer = 0.24;
+                this.evadeTimer = 0.2;
               }
+              this.repositionTimer = 0;
               this.aiCooldown =
                 cs === 'wolf'
-                  ? 0.62 + Math.random() * 0.28
+                  ? 0.36 + Math.random() * 0.22
                   : cs === 'kunai'
-                    ? 0.95 + Math.random() * 0.42
+                    ? 0.62 + Math.random() * 0.28
                     : cs === 'brute'
-                      ? 1.15 + Math.random() * 0.38
-                      : 0.78 + Math.random() * 0.42;
+                      ? 0.68 + Math.random() * 0.26
+                      : 0.42 + Math.random() * 0.24;
             }
           }
         }
@@ -1183,31 +1189,52 @@ export class RoamingEnemy {
             moving = true;
           }
         } else {
-          const preferredRange =
-            cs === 'naginata' ? 3.05 : cs === 'brute' ? 2.85 : cs === 'ronin' ? 2.55 : 2.15;
-          if (distToPlayer > preferredRange + 0.35) {
-            // Angular flanking approach so packs fan out around the player instead of single-file stacking
-            const flankAngle =
-              cs === 'wolf'
-                ? Math.sin(this.animTime * 2.4) * 0.52
-                : this.cfg.family === 'human'
-                  ? (this.strafeSign || 1) * 0.24
-                  : 0.12 * (this.strafeSign || 1);
-            const moveYaw = this.facingYaw + flankAngle;
-            this.position.x += Math.sin(moveYaw) * this.cfg.moveSpeed * dt;
-            this.position.z += Math.cos(moveYaw) * this.cfg.moveSpeed * dt;
+          // M22: Decisive, Aggressive Engagement — Sprint/Lunge straight into strike range, <=0.62s max reposition!
+          const strikeRange =
+            cs === 'naginata' ? 3.25 : cs === 'brute' ? 3.05 : cs === 'ronin' ? 2.85 : 2.55;
+          const commitRange = strikeRange * 0.94;
+
+          if (distToPlayer > commitRange) {
+            // Sprint aggressively into strike distance with only a slight diagonal offset when peers are close
+            const hasClosePeer =
+              packPeers &&
+              packPeers.some(
+                (o) =>
+                  o &&
+                  o !== this &&
+                  !o.isDead &&
+                  Math.hypot(o.position.x - this.position.x, o.position.z - this.position.z) < 2.2
+              );
+            const diagOffset = hasClosePeer ? (this.strafeSign || 1) * 0.26 : 0;
+            const moveYaw = this.facingYaw + diagOffset;
+            const sprintMult = distToPlayer > strikeRange + 1.4 ? 1.24 : 1.1;
+            this.position.x += Math.sin(moveYaw) * (this.cfg.moveSpeed * sprintMult) * dt;
+            this.position.z += Math.cos(moveYaw) * (this.cfg.moveSpeed * sprintMult) * dt;
             moving = true;
-          } else if (this.aiCooldown <= 0) {
+            this.repositionTimer = 0;
+
+            // Aggressive lunging opener if just outside melee reach & cooldown ready!
+            if (this.aiCooldown <= 0 && distToPlayer <= strikeRange + 1.45) {
+              this.isGuarding = false;
+              this.comboStepsLeft = cs === 'brute' ? 0 : 1 + (Math.random() < 0.55 ? 1 : 0);
+              this._startAttack(cs === 'brute' || cs === 'ronin' ? 'red' : 'blue');
+            }
+          } else if (this.aiCooldown <= 0 || this.repositionTimer >= 0.62) {
+            // Committed 2-3 hit combo chains, feint-lunges, or guard-breaking heavy strikes!
             this.isGuarding = false;
+            this.repositionTimer = 0;
+            this.aiCooldown = 0;
+            this.comboStepsLeft = cs === 'brute' ? 0 : Math.random() < 0.68 ? 2 : 1;
             const r = Math.random();
-            if (cs === 'brute' && r < 0.42) this._startAttack('red');
-            else if (cs === 'ronin' && r < 0.35) this._startAttack('red');
-            else if (cs === 'naginata' && r < 0.4) this._startAttack('blue');
-            else if (cs === 'ashigaru' && r < 0.36) this._startAttack('blue');
-            else if (cs === 'wolf' && r < 0.3) this._startAttack('blue');
+            if (cs === 'brute' && r < 0.48) this._startAttack('red');
+            else if (cs === 'ronin' && r < 0.4) this._startAttack('red');
+            else if (cs === 'naginata' && r < 0.44) this._startAttack('blue');
+            else if (cs === 'ashigaru' && r < 0.38) this._startAttack('blue');
+            else if (cs === 'wolf' && r < 0.36) this._startAttack('blue');
             else this._startAttack('normal');
           } else {
-            // Tactical spacing orbit while waiting on cooldown (humanoids may briefly guard!)
+            // Strictly bounded <= 0.62s tactical micro-reposition / guard before striking!
+            this.repositionTimer = (this.repositionTimer || 0) + dt;
             if (
               this.cfg.family === 'human' &&
               cs !== 'brute' &&
@@ -1216,12 +1243,12 @@ export class RoamingEnemy {
               distToPlayer < 3.4
             ) {
               this.isGuarding = true;
-              this.guardTimer = 0.55;
+              this.guardTimer = 0.45;
             }
-            const orbitYaw = this.facingYaw + Math.PI * 0.5 * (this.strafeSign || 1);
-            const orbitSpd = this.cfg.moveSpeed * (this.isGuarding ? 0.28 : 0.52);
-            this.position.x += Math.sin(orbitYaw) * orbitSpd * dt;
-            this.position.z += Math.cos(orbitYaw) * orbitSpd * dt;
+            const stepYaw = this.facingYaw + Math.PI * 0.38 * (this.strafeSign || 1);
+            const stepSpd = this.cfg.moveSpeed * (this.isGuarding ? 0.25 : 0.48);
+            this.position.x += Math.sin(stepYaw) * stepSpd * dt;
+            this.position.z += Math.cos(stepYaw) * stepSpd * dt;
             moving = true;
           }
         }

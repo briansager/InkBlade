@@ -6,135 +6,146 @@ import waterFrag from '../shaders/water.frag.glsl?raw';
 import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
 import { TREASURE_CHESTS } from '../progression/Inventory.js';
 
-export const WORLD_SIZE = 1000;
-export const WORLD_BOUND = 468;
-export const RIVER_HALF_WIDTH = 10.2;
+export const WORLD_SIZE = 10000;
+export const WORLD_BOUND = 4800;
+export const RIVER_HALF_WIDTH = 14.0;
 export const WATER_LEVEL = -0.68;
-export const BLACKSMITH_POS = { x: 6.2, z: 53.0 };
-export const SEAL_ALTAR_POS = { x: 0, z: -68 };
-// M21: Non-central Dense Bamboo Forest Broken-Hut Regressor Start (SW foothills, facing NE toward Forkroad!)
-export const BROKEN_HUT_POS = { x: -240, z: 255 };
-export const FORKROAD_POS = { x: -216, z: 232 };
-export const SPAWN_TERRACE_POS = { x: -236, z: 251, yaw: Math.PI * 0.78 };
+export const BLACKSMITH_POS = { x: -513.8, z: 917.0 };
+export const SEAL_ALTAR_POS = { x: 0, z: -280 };
+// M22: Non-central Dense Bamboo Forest Broken-Hut Regressor Start in SW Foothills of the 10000x10000 realm!
+export const BROKEN_HUT_POS = { x: -1400, z: 1500 };
+export const FORKROAD_POS = { x: -1372, z: 1472 };
+export const SPAWN_TERRACE_POS = { x: -1396, z: 1496, yaw: Math.PI * 0.78 };
 
 export function getRiverCenterZ(x) {
-  return -24 + Math.sin(x * 0.013) * 24.0 + Math.cos(x * 0.007) * 8.0;
+  return -80 + Math.sin(x * 0.0022) * 140.0 + Math.cos(x * 0.0011) * 45.0;
 }
 
 export const WORLD_LANDMARKS = {
-  bambooHut: { name: 'Ruined Bamboo Hut (Regressor Awakening)', x: -240, z: 255, radius: 20 },
-  shrine: { name: 'Wayfarer Sakura Sanctuary', x: 0, z: 56, radius: 14 },
-  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -68, radius: 11 },
-  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -256, radius: 22 },
-  bambooGrove: { name: 'Emerald Bamboo Sea', x: 240, z: 48, radius: 22 },
-  mountainSummit: { name: 'Golden Ginkgo Summit', x: -258, z: -68, radius: 22 },
-  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -264, z: 118, radius: 25 },
-  // M17/M21: Spacious Boss Arenas scaled for towering bosses (flat radius >= 27–31m)
-  skyPavilion: { name: 'Orthodox Sky-Pavilion Terrace', x: 300, z: -278, radius: 28 },
-  crimsonRavine: { name: 'Unorthodox Crimson Ravine', x: 296, z: 272, radius: 28 },
-  lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 102, z: 224, radius: 27 },
-  dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -146, z: -310, radius: 31 },
-  demonAltar: { name: 'Obsidian Demon Altar', x: -312, z: -284, radius: 29 },
-  // M18/M19/M21: Two Living Murim Safe-Zone Villages (32 Architectural Buildings Total!)
-  blossomTown: { name: 'Blossom-Creek Market Town', x: -138, z: 148, radius: 35, safeRadius: 40 },
-  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -128, z: -96, radius: 35, safeRadius: 40 },
+  bambooHut: { name: 'Ruined Bamboo Hut (Regressor Awakening)', x: -1400, z: 1500, radius: 22 },
+  shrine: { name: 'Wayfarer Sakura Sanctuary', x: -520, z: 920, radius: 16 },
+  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -280, radius: 14 },
+  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -2250, radius: 24 },
+  bambooGrove: { name: 'Emerald Bamboo Sea', x: 1950, z: 420, radius: 24 },
+  mountainSummit: { name: 'Golden Ginkgo Summit', x: -2350, z: -560, radius: 24 },
+  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -2550, z: 1180, radius: 26 },
+  skyPavilion: { name: 'Orthodox Sky-Pavilion Terrace', x: 3150, z: -2850, radius: 29 },
+  crimsonRavine: { name: 'Unorthodox Crimson Ravine', x: 3050, z: 2750, radius: 29 },
+  lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 1250, z: 2050, radius: 28 },
+  dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -1350, z: -2950, radius: 32 },
+  demonAltar: { name: 'Obsidian Demon Altar', x: -3250, z: -2950, radius: 30 },
+  // M22: Two Structured Rectangular Grid-Planned Murim Towns (48 Distinct Buildings Total!)
+  blossomTown: { name: 'Blossom-Creek Market Town', x: -1180, z: 1290, radius: 66, safeRadius: 72, halfW: 58, halfD: 50 },
+  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -1280, z: -820, radius: 66, safeRadius: 72, halfW: 58, halfD: 50 },
 };
 
-// M21: Clear Natural Dirt & Stone Forkroads connecting the Broken Hut, Villages, Shrine & 3 Strongholds!
+// M22: Bright Sandy/Dirt Forkroads & Wide Regional Highways across the 10000x10000 realm!
 export const WORLD_ROADS = [
   // 1. Broken Hut Clearing -> Natural Forkroad Signpost
   {
     id: 'hut_exit',
-    width: 4.2,
+    width: 5.4,
     points: [
-      [-240, 255],
-      [-228, 244],
-      [-216, 232],
+      [-1400, 1500],
+      [-1386, 1486],
+      [-1372, 1472],
     ],
   },
-  // 2. Left / North-East Fork: Forkroad -> Blossom-Creek Market Town -> Wisteria Bridge -> Cloud-Mist Outpost -> Heavenly Demon Citadel
+  // 2. Left / North-East Fork: Forkroad -> Blossom-Creek Town -> Wisteria Bridge -> Cloud-Mist Town -> Heavenly Demon Citadel
   {
     id: 'left_fork_village',
-    width: 4.4,
+    width: 6.4,
     points: [
-      [-216, 232],
-      [-182, 198],
-      [-138, 148],
-      [-162, 62],
-      [-176, -10],
-      [-176, -64],
-      [-128, -96],
-      [-218, -162],
-      [-312, -226],
+      [-1372, 1472],
+      [-1295, 1396],
+      [-1180, 1344],
+      [-1180, 1290],
+      [-1180, 1236],
+      [-1240, 620],
+      [-1280, 60],
+      [-1280, -340],
+      [-1280, -820],
+      [-2150, -1720],
+      [-3250, -2892],
     ],
   },
-  // 3. Right / East Fork: Forkroad -> Sakura Mirror Lake -> Wayfarer Sakura Shrine
+  // 3. Right / East Fork: Forkroad -> Sakura Mirror Lake -> Wayfarer Sakura Sanctuary
   {
     id: 'right_fork_shrine',
-    width: 4.2,
+    width: 6.0,
     points: [
-      [-216, 232],
-      [-148, 232],
-      [-74, 176],
-      [-32, 114],
-      [0, 56],
+      [-1372, 1472],
+      [-1230, 1472],
+      [-1080, 1432],
+      [-820, 1210],
+      [-520, 920],
     ],
   },
   // 4. Central Pilgrimage Highway: Wayfarer Shrine -> Ink-Span Bridge -> Seal Altar -> Crimson Maple Ruins
   {
     id: 'central_highway',
-    width: 4.8,
+    width: 7.0,
     points: [
-      [0, 56],
-      [0, 6],
-      [0, -68],
-      [0, -162],
-      [0, -256],
+      [-520, 920],
+      [-220, 480],
+      [0, 60],
+      [0, -280],
+      [0, -1250],
+      [0, -2250],
     ],
   },
-  // 5. Eastern Bamboo & Orthodox Citadel Road: Shrine -> Emerald Bamboo Sea -> Emerald Bridge -> Orthodox Sky Citadel
+  // 5. Eastern Bamboo & Orthodox Sky Highway: Shrine -> Emerald Bamboo Sea -> Emerald Bridge -> Orthodox Citadel Gate
   {
     id: 'east_orthodox',
-    width: 4.4,
+    width: 6.6,
     points: [
-      [0, 56],
-      [118, 52],
-      [240, 48],
-      [182, 18],
-      [182, -52],
-      [238, -148],
-      [300, -222],
+      [-520, 920],
+      [680, 660],
+      [1950, 420],
+      [1850, 60],
+      [1850, -480],
+      [2520, -1620],
+      [3150, -2794],
     ],
   },
-  // 6. Southeastern Ravine Road: Sakura Mirror Lake -> Moonlit Lotus Pavilion -> Unorthodox Crimson Fortress
+  // 6. Southeastern Ravine Highway: Sakura Mirror Lake -> Moonlit Lotus Pavilion -> Unorthodox Fortress Gate
   {
     id: 'south_unorthodox',
-    width: 4.2,
+    width: 6.4,
     points: [
-      [-74, 176],
-      [22, 200],
-      [102, 224],
-      [198, 220],
-      [296, 216],
+      [-1080, 1432],
+      [-80, 1780],
+      [1250, 2050],
+      [2180, 2380],
+      [3050, 2694],
     ],
   },
-  // 7. Western Gorge & Golden Ginkgo Summit Spurs
+  // 7. Western Gorge, Golden Ginkgo Summit & Jade Dragon Spurs
   {
     id: 'west_gorge_spur',
-    width: 4.0,
+    width: 5.8,
     points: [
-      [-138, 148],
-      [-204, 132],
-      [-264, 118],
+      [-1238, 1290],
+      [-1880, 1235],
+      [-2550, 1180],
     ],
   },
   {
     id: 'west_summit_spur',
-    width: 4.0,
+    width: 5.8,
     points: [
-      [-128, -96],
-      [-194, -82],
-      [-258, -68],
+      [-1338, -820],
+      [-1860, -690],
+      [-2350, -560],
+    ],
+  },
+  {
+    id: 'north_dragon_spur',
+    width: 5.8,
+    points: [
+      [0, -2250],
+      [-720, -2620],
+      [-1350, -2950],
     ],
   },
 ];
@@ -175,38 +186,42 @@ export const VILLAGES = [
     name: 'Blossom-Creek Market Town',
     shortName: 'BLOSSOM-CREEK TOWN',
     seal: '花渓',
-    x: -138,
-    z: 148,
-    radius: 35,
-    safeRadius: 40,
+    x: -1180,
+    z: 1290,
+    radius: 66,
+    safeRadius: 72,
+    halfW: 58,
+    halfD: 50,
     elevation: 0.55,
-    fastTravelPos: { x: -138, z: 174 },
+    fastTravelPos: { x: -1180, z: 1338 },
   },
   {
     id: 'cloudMistOutpost',
     name: 'Cloud-Mist Ridge Outpost',
     shortName: 'CLOUD-MIST OUTPOST',
     seal: '雲霧',
-    x: -128,
-    z: -96,
-    radius: 35,
-    safeRadius: 40,
+    x: -1280,
+    z: -820,
+    radius: 66,
+    safeRadius: 72,
+    halfW: 58,
+    halfD: 50,
     elevation: 4.1,
-    fastTravelPos: { x: -128, z: -72 },
+    fastTravelPos: { x: -1280, z: -772 },
   },
 ];
 
 export function isInVillageSafeZone(x, z) {
   for (let i = 0; i < VILLAGES.length; i++) {
     const v = VILLAGES[i];
-    if (Math.hypot(x - v.x, z - v.z) <= v.safeRadius) {
+    if (Math.abs(x - v.x) <= (v.halfW || v.safeRadius) + 8 && Math.abs(z - v.z) <= (v.halfD || v.safeRadius) + 8) {
       return v;
     }
   }
   return null;
 }
 
-// M20/M21: The Three Great Murim Faction Strongholds across the 1000x1000 realm!
+// M20/M22: The Three Great Murim Faction Strongholds across the 10000x10000 realm!
 export const FACTION_STRONGHOLDS = [
   {
     id: 'demon',
@@ -216,11 +231,11 @@ export const FACTION_STRONGHOLDS = [
     seal: '天魔',
     leaderId: 'heavenly-demon',
     leaderName: 'Mo Tianxuan',
-    x: -312,
-    z: -284,
+    x: -3250,
+    z: -2950,
     radius: 58,
-    elevation: 8.2,
-    gatePos: { x: -312, z: -226 },
+    elevation: 8.4,
+    gatePos: { x: -3250, z: -2892 },
     mapColor: '#a836ff',
     fillColor: 'rgba(154, 48, 224, 0.24)',
     scenicTrack: 'scenic-10.mp3',
@@ -234,11 +249,11 @@ export const FACTION_STRONGHOLDS = [
     seal: '正派',
     leaderId: 'sword-saint',
     leaderName: 'Sword Saint Qingfeng',
-    x: 300,
-    z: -278,
+    x: 3150,
+    z: -2850,
     radius: 56,
-    elevation: 5.6,
-    gatePos: { x: 300, z: -222 },
+    elevation: 5.8,
+    gatePos: { x: 3150, z: -2794 },
     mapColor: '#48b8f0',
     fillColor: 'rgba(72, 184, 240, 0.22)',
     scenicTrack: 'scenic-8.mp3',
@@ -252,11 +267,11 @@ export const FACTION_STRONGHOLDS = [
     seal: '邪派',
     leaderId: 'blood-warlord',
     leaderName: 'Scarlet Cleaver Baoshan',
-    x: 296,
-    z: 272,
+    x: 3050,
+    z: 2750,
     radius: 56,
     elevation: 1.5,
-    gatePos: { x: 296, z: 216 },
+    gatePos: { x: 3050, z: 2694 },
     mapColor: '#e63238',
     fillColor: 'rgba(230, 50, 56, 0.22)',
     scenicTrack: 'scenic-9.mp3',
@@ -274,30 +289,30 @@ export function getFactionStrongholdAt(x, z) {
   return null;
 }
 
-// 3 Scenic Swimmable Reflection Lakes across the 1000x1000 realm (depth > 2.8m)
+// 3 Scenic Swimmable Reflection Lakes across the 10000x10000 realm (depth > 2.8m)
 export const BIOME_LAKES = [
   {
     id: 'sakuraLake',
     name: 'Sakura Mirror Lake',
-    x: -68,
-    z: 212,
-    radius: 26,
+    x: -1080,
+    z: 1490,
+    radius: 38,
     waterLevel: WATER_LEVEL,
   },
   {
     id: 'bambooLake',
     name: 'Jade Lotus Lake',
-    x: 246,
-    z: -104,
-    radius: 30,
+    x: 2150,
+    z: -960,
+    radius: 46,
     waterLevel: WATER_LEVEL,
   },
   {
     id: 'wisteriaLake',
     name: 'Wisteria Reflection Lake',
-    x: -344,
-    z: 168,
-    radius: 26,
+    x: -3150,
+    z: 1520,
+    radius: 42,
     waterLevel: WATER_LEVEL,
   },
 ];
@@ -307,38 +322,38 @@ export const CLIMBABLE_PLATEAUS = [
   {
     id: 'overlookCliff',
     name: 'Wayfarer Overlook Cliff',
-    x: -56,
-    z: 108,
-    radius: 15.0,
-    rimWidth: 4.4,
-    height: 6.8,
+    x: -820,
+    z: 1180,
+    radius: 22.0,
+    rimWidth: 5.0,
+    height: 7.5,
   },
   {
     id: 'bambooCrag',
     name: 'Emerald Canyon Bluff',
-    x: 176,
-    z: 136,
-    radius: 18.0,
-    rimWidth: 5.0,
-    height: 8.4,
+    x: 1450,
+    z: 1120,
+    radius: 24.0,
+    rimWidth: 5.5,
+    height: 9.0,
   },
   {
     id: 'mapleCrag',
     name: 'Scarlet Watchtower Crag',
-    x: 112,
-    z: -186,
-    radius: 17.0,
-    rimWidth: 5.0,
-    height: 9.0,
+    x: 980,
+    z: -1550,
+    radius: 24.0,
+    rimWidth: 5.5,
+    height: 9.8,
   },
   {
     id: 'ginkgoTerrace',
     name: 'Ginkgo Switchback Step',
-    x: -182,
-    z: -24,
-    radius: 19.0,
-    rimWidth: 5.4,
-    height: 6.8,
+    x: -1820,
+    z: -280,
+    radius: 26.0,
+    rimWidth: 5.8,
+    height: 7.8,
   },
 ];
 
@@ -347,25 +362,25 @@ export const BRIDGES = [
     name: 'Ink-Span Bridge',
     x: 0,
     zCenter: getRiverCenterZ(0),
-    halfWidth: 3.6,
-    halfLength: 14.0,
-    archHeight: 2.65,
+    halfWidth: 4.5,
+    halfLength: 18.0,
+    archHeight: 3.1,
   },
   {
     name: 'Emerald Crossing Bridge',
-    x: 182,
-    zCenter: getRiverCenterZ(182),
-    halfWidth: 3.4,
-    halfLength: 14.0,
-    archHeight: 2.5,
+    x: 1850,
+    zCenter: getRiverCenterZ(1850),
+    halfWidth: 4.2,
+    halfLength: 18.0,
+    archHeight: 2.9,
   },
   {
     name: 'Wisteria Span Bridge',
-    x: -176,
-    zCenter: getRiverCenterZ(-176),
-    halfWidth: 3.4,
-    halfLength: 14.0,
-    archHeight: 2.5,
+    x: -1280,
+    zCenter: getRiverCenterZ(-1280),
+    halfWidth: 4.2,
+    halfLength: 18.0,
+    archHeight: 2.9,
   },
 ];
 
@@ -490,11 +505,11 @@ function smoothstep(edge0, edge1, x) {
  */
 export function getBiomeWeights(x, z) {
   const centers = {
-    sakura: { x: 0, z: 56, r: 128 },
-    bamboo: { x: 242, z: 42, r: 176 },
-    maple: { x: 0, z: -256, r: 180 },
-    ginkgo: { x: -258, z: -68, r: 172 },
-    wisteria: { x: -258, z: 118, r: 140 },
+    sakura: { x: -520, z: 920, r: 960 },
+    bamboo: { x: 1950, z: 420, r: 1650 },
+    maple: { x: 0, z: -2250, r: 1750 },
+    ginkgo: { x: -2350, z: -560, r: 1650 },
+    wisteria: { x: -2550, z: 1180, r: 1450 },
   };
   const weights = {};
   let sum = 0;
@@ -504,14 +519,14 @@ export function getBiomeWeights(x, z) {
     weights[key] = w;
     sum += w;
   }
-  // M21: Add Emerald Bamboo foothill pocket around the Broken-Hut Regressor Starting Forest!
+  // M21/M22: Lush Emerald Bamboo Foothills around the Broken-Hut Regressor Starting Clearing!
   const dStartBamboo = Math.hypot(x - BROKEN_HUT_POS.x, z - BROKEN_HUT_POS.z);
-  const startBambooW = Math.exp(-(dStartBamboo * dStartBamboo) / (2 * 82 * 82)) * 1.45;
+  const startBambooW = Math.exp(-(dStartBamboo * dStartBamboo) / (2 * 260 * 260)) * 2.2;
   weights.bamboo += startBambooW;
   sum += startBambooW;
 
   if (sum < 0.0001) {
-    weights.sakura = 1;
+    weights.bamboo = 1;
     return weights;
   }
   for (const k of Object.keys(weights)) {
@@ -563,46 +578,51 @@ export function getGroundOnlyHeight(x, z) {
   const dLotus = Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z);
   const dDragon = Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z);
   const dDemon = Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z);
-  const dBlossom = Math.hypot(x - WORLD_LANDMARKS.blossomTown.x, z - WORLD_LANDMARKS.blossomTown.z);
-  const dCloudMist = Math.hypot(x - WORLD_LANDMARKS.cloudMistOutpost.x, z - WORLD_LANDMARKS.cloudMistOutpost.z);
 
-  // Guarantee ALL 10 boss arenas + Broken Hut + Wayfarer Shrine + 2 Villages + 3 Strongholds stay flat!
+  // Rectangular distance masks for the 2 structured rectangular Murim Towns (116x100m flat pads!)
+  const rectDist = (px, pz, lm) =>
+    Math.max(0, Math.abs(px - lm.x) - (lm.halfW || 56), Math.abs(pz - lm.z) - (lm.halfD || 48));
+  const dBlossomRect = rectDist(x, z, WORLD_LANDMARKS.blossomTown);
+  const dCloudMistRect = rectDist(x, z, WORLD_LANDMARKS.cloudMistOutpost);
+
   const flatMask =
-    smoothstep(22, 36, dHut) *
-    smoothstep(15, 28, dShrine) *
-    smoothstep(12, 22, dAltar) *
-    smoothstep(26, 42, dBoss) *
-    smoothstep(25, 40, dBamboo) *
-    smoothstep(25, 40, dSummit) *
-    smoothstep(28, 44, dGorge) *
-    smoothstep(57, 72, dSky) *
-    smoothstep(57, 72, dRavine) *
-    smoothstep(29, 46, dLotus) *
-    smoothstep(33, 50, dDragon) *
-    smoothstep(59, 74, dDemon) *
-    smoothstep(36, 48, dBlossom) *
-    smoothstep(36, 48, dCloudMist);
+    smoothstep(24, 42, dHut) *
+    smoothstep(18, 34, dShrine) *
+    smoothstep(16, 30, dAltar) *
+    smoothstep(28, 46, dBoss) *
+    smoothstep(28, 46, dBamboo) *
+    smoothstep(28, 46, dSummit) *
+    smoothstep(30, 48, dGorge) *
+    smoothstep(60, 78, dSky) *
+    smoothstep(60, 78, dRavine) *
+    smoothstep(32, 50, dLotus) *
+    smoothstep(36, 56, dDragon) *
+    smoothstep(62, 80, dDemon) *
+    smoothstep(6, 22, dBlossomRect) *
+    smoothstep(6, 22, dCloudMistRect);
 
-  // Broader winding valleys, foothill ridges & natural Murim terrain across 1000x1000
+  // Broad sweeping valleys, rolling foothills & distant mountain ridges across 10000x10000
   let h =
-    (Math.sin(x * 0.015) * Math.cos(z * 0.017) * 3.8 +
-      Math.sin((x + z) * 0.0095) * 2.6 +
-      Math.cos(x * 0.036 - z * 0.028) * 0.95) *
+    (Math.sin(x * 0.0038) * Math.cos(z * 0.0041) * 9.5 +
+      Math.sin((x + z) * 0.0021) * 6.5 +
+      Math.sin(x * 0.014) * Math.cos(z * 0.015) * 2.4 +
+      Math.cos(x * 0.032 - z * 0.025) * 0.72) *
     flatMask;
 
-  // Golden Ginkgo & Pine Summit — multi-tier terraced alpine peak (-258, -68)
-  const summitLift = (1 - smoothstep(24, 72, dSummit)) * 13.6;
-  const dRamp1 = Math.hypot(x - (-154), z - (-34));
-  const ramp1Lift = (1 - smoothstep(14, 42, dRamp1)) * 4.6;
-  const dRamp2 = Math.hypot(x - (-208), z - (-54));
-  const ramp2Lift = (1 - smoothstep(14, 42, dRamp2)) * 9.0;
-  h += Math.max(summitLift, ramp1Lift, ramp2Lift);
+  // Keep roads gently graded for smooth mount galloping!
+  const roadInfo = getRoadInfoAt(x, z);
+  if (roadInfo.dist < roadInfo.width + 10) {
+    const grade = 1 - smoothstep(roadInfo.width, roadInfo.width + 10, roadInfo.dist);
+    h = THREE.MathUtils.lerp(h, Math.max(0.8, Math.min(8.0, h * 0.52 + 1.1)), grade * 0.65);
+  }
 
-  // Elevated terraced northern fortress approach to Crimson Maple Ruins (0, -256)
-  const mapleLift = (1 - smoothstep(26, 68, dBoss)) * 4.8;
-  const dMapleStep = Math.hypot(x - 0, z - (-178));
-  const mapleStepLift = (1 - smoothstep(14, 42, dMapleStep)) * 2.4;
-  h += Math.max(mapleLift, mapleStepLift);
+  // Golden Ginkgo & Pine Summit — alpine peak (-2350, -560)
+  const summitLift = (1 - smoothstep(28, 120, dSummit)) * 16.5;
+  h += summitLift;
+
+  // Elevated terraced northern approach to Crimson Maple Ruins (0, -2250)
+  const mapleLift = (1 - smoothstep(28, 110, dBoss)) * 6.0;
+  h += mapleLift;
 
   // Stepped Climbable Cliff Plateaus
   for (let i = 0; i < CLIMBABLE_PLATEAUS.length; i++) {
@@ -614,49 +634,42 @@ export function getGroundOnlyHeight(x, z) {
     }
   }
 
-  // Indigo Wisteria Gorge sculpted climbable perimeter rim strictly outside 31m (open NE entry)
-  if (dGorge > 31 && dGorge < 72) {
-    const ang = Math.atan2(
-      z - WORLD_LANDMARKS.shadowGorge.z,
-      x - WORLD_LANDMARKS.shadowGorge.x
-    );
+  // Indigo Wisteria Gorge sculpted climbable perimeter rim strictly outside 32m (open NE entry)
+  if (dGorge > 32 && dGorge < 78) {
+    const ang = Math.atan2(z - WORLD_LANDMARKS.shadowGorge.z, x - WORLD_LANDMARKS.shadowGorge.x);
     let dAng = ang - (-0.42);
     while (dAng > Math.PI) dAng -= Math.PI * 2;
     while (dAng < -Math.PI) dAng += Math.PI * 2;
     const entryOpen = smoothstep(0.42, 0.95, Math.abs(dAng));
-    const rimRing = smoothstep(31, 38, dGorge) * (1 - smoothstep(52, 72, dGorge));
-    h += rimRing * entryOpen * 7.8;
+    const rimRing = smoothstep(32, 40, dGorge) * (1 - smoothstep(56, 78, dGorge));
+    h += rimRing * entryOpen * 8.4;
   }
+  if (dGorge < 44) h = THREE.MathUtils.lerp(0.35, h, smoothstep(29.0, 44.0, dGorge));
 
-  if (dGorge < 42) {
-    h = THREE.MathUtils.lerp(0.28, h, smoothstep(28.0, 42.0, dGorge));
-  }
+  // Flat clearing for the Regressor Broken Bamboo Hut (-1400, 1500) & Wayfarer Shrine (-520, 920)
+  if (dHut < 42) h = THREE.MathUtils.lerp(1.25, h, smoothstep(24.0, 42.0, dHut));
+  if (dShrine < 34) h = THREE.MathUtils.lerp(0.6, h, smoothstep(18.0, 34.0, dShrine));
 
-  // Flat clearing for the Regressor Broken Bamboo Hut (-240, 255)
-  if (dHut < 34) {
-    h = THREE.MathUtils.lerp(1.25, h, smoothstep(22.0, 34.0, dHut));
-  }
+  // Spacious flat stronghold plateaus, arenas & rectangular towns
+  if (dSky < 78) h = THREE.MathUtils.lerp(5.8, h, smoothstep(60.0, 78.0, dSky));
+  if (dRavine < 78) h = THREE.MathUtils.lerp(1.5, h, smoothstep(60.0, 78.0, dRavine));
+  if (dLotus < 50) h = THREE.MathUtils.lerp(0.85, h, smoothstep(32.0, 50.0, dLotus));
+  if (dDragon < 56) h = THREE.MathUtils.lerp(2.4, h, smoothstep(36.0, 56.0, dDragon));
+  if (dDemon < 80) h = THREE.MathUtils.lerp(8.4, h, smoothstep(62.0, 80.0, dDemon));
+  if (dBlossomRect < 22) h = THREE.MathUtils.lerp(0.55, h, smoothstep(6.0, 22.0, dBlossomRect));
+  if (dCloudMistRect < 22) h = THREE.MathUtils.lerp(4.1, h, smoothstep(6.0, 22.0, dCloudMistRect));
 
-  // Spacious flat stronghold plateaus & arenas
-  if (dSky < 72) h = THREE.MathUtils.lerp(5.6, h, smoothstep(57.0, 72.0, dSky));
-  if (dRavine < 72) h = THREE.MathUtils.lerp(1.5, h, smoothstep(57.0, 72.0, dRavine));
-  if (dLotus < 46) h = THREE.MathUtils.lerp(0.8, h, smoothstep(29.0, 46.0, dLotus));
-  if (dDragon < 50) h = THREE.MathUtils.lerp(2.4, h, smoothstep(33.0, 50.0, dDragon));
-  if (dDemon < 74) h = THREE.MathUtils.lerp(8.2, h, smoothstep(59.0, 74.0, dDemon));
-  if (dBlossom < 48) h = THREE.MathUtils.lerp(0.55, h, smoothstep(36.0, 48.0, dBlossom));
-  if (dCloudMist < 48) h = THREE.MathUtils.lerp(4.1, h, smoothstep(36.0, 48.0, dCloudMist));
-
-  // Perimeter Shan Shui rising mountain cliffs near 1000x1000 world edges
+  // Perimeter Shan Shui rising mountain cliffs near 10000x10000 world edges
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-  if (edgeDist > 428) {
-    h += smoothstep(428, 496, edgeDist) * 34.0;
+  if (edgeDist > 4550) {
+    h += smoothstep(4550, 4980, edgeDist) * 120.0;
   }
 
   // Carve deep swimmable winding Jade River Gorge
   const riverZ = getRiverCenterZ(x);
   const dRiver = Math.abs(z - riverZ);
-  if (dRiver < RIVER_HALF_WIDTH + 7.5) {
-    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.2, RIVER_HALF_WIDTH + 7.5, dRiver);
+  if (dRiver < RIVER_HALF_WIDTH + 9.0) {
+    const carve = 1 - smoothstep(RIVER_HALF_WIDTH - 1.4, RIVER_HALF_WIDTH + 9.0, dRiver);
     h = THREE.MathUtils.lerp(h, -3.6, carve);
   }
 
@@ -664,8 +677,8 @@ export function getGroundOnlyHeight(x, z) {
   for (let i = 0; i < BIOME_LAKES.length; i++) {
     const lk = BIOME_LAKES[i];
     const dl = Math.hypot(x - lk.x, z - lk.z);
-    if (dl < lk.radius + 8.0) {
-      const lakeCarve = 1 - smoothstep(lk.radius - 3.5, lk.radius + 8.0, dl);
+    if (dl < lk.radius + 9.0) {
+      const lakeCarve = 1 - smoothstep(lk.radius - 4.0, lk.radius + 9.0, dl);
       h = THREE.MathUtils.lerp(h, -3.7, lakeCarve);
     }
   }
@@ -907,9 +920,9 @@ export class OpenWorld {
     this._buildMurimVillages();
     this._buildFactionStrongholds();
     this._buildRegressorBrokenHutAndForkroad();
+    this._buildRoadsideMilestones();
     this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
-    this._buildEmeraldSunbeams();
     this._buildWisteriaArchesAndWisps();
     this._buildWindFoliage();
     this._buildWaterfalls();
@@ -986,18 +999,19 @@ export class OpenWorld {
 
   _setupAtmosphereAndSky() {
     this.scene.background = this._curFog.clone();
-    this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.0038);
+    // M22: Clean atmospheric horizon fog scaled for the 10000x10000 realm
+    this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.00085);
 
-    this.hemiLight = new THREE.HemisphereLight(0xfff4ea, 0x88a47c, 1.35);
+    this.hemiLight = new THREE.HemisphereLight(0xf6faee, 0x5c8c4c, 1.38);
     this.group.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffdfa8, 1.85);
-    this.keyLight.position.set(-28, 52, -32);
+    this.keyLight = new THREE.DirectionalLight(0xffe6b8, 1.88);
+    this.keyLight.position.set(-28, 56, -32);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 200;
-    const d = 48;
+    this.keyLight.shadow.camera.far = 220;
+    const d = 56;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
@@ -1042,93 +1056,70 @@ export class OpenWorld {
         }
       `,
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(920, 28, 18), skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(2350, 28, 18), skyMat);
     this.group.add(this.skyDome);
   }
 
-  _buildTerrainMesh() {
-    const segs = 248;
-    const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
-    geo.rotateX(-Math.PI / 2);
+  _sampleTerrainColor(x, z, y, slope, outCol) {
+    // M22: Lush Vibrant Green Grasslands (#3f7d3a -> #5a9e48) + High-Contrast Light Sandy Pathways (#d8be94 / #bfa074)!
+    const w = getBiomeWeights(x, z);
+    const grassVar = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 0.5 + 0.5;
+    // Biome-tinted vibrant natural greens
+    const r =
+      0.34 * w.sakura +
+      0.26 * w.bamboo +
+      0.46 * w.maple +
+      0.42 * w.ginkgo +
+      0.28 * w.wisteria +
+      grassVar * 0.045;
+    const g =
+      0.62 * w.sakura +
+      0.56 * w.bamboo +
+      0.48 * w.maple +
+      0.58 * w.ginkgo +
+      0.49 * w.wisteria +
+      grassVar * 0.075;
+    const b =
+      0.27 * w.sakura +
+      0.24 * w.bamboo +
+      0.24 * w.maple +
+      0.24 * w.ginkgo +
+      0.34 * w.wisteria +
+      grassVar * 0.02;
+    outCol.setRGB(r, g, b);
 
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-
-    const colSakura = new THREE.Color(0xdbd2be);
-    const colBamboo = new THREE.Color(0x527d58);
-    const colMaple = new THREE.Color(0x9c5646);
-    const colGinkgo = new THREE.Color(0x8c8770);
-    const colWisteria = new THREE.Color(0x565470);
-
-    const colRoad = new THREE.Color(0x88847c);
-    const colMossBank = new THREE.Color(0x4b6e56);
-    const colCliffRock = new THREE.Color(0x444854);
-    const colLakeBed = new THREE.Color(0x284a56);
-    const tmp = new THREE.Color();
-
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      const y = getGroundOnlyHeight(x, z);
-      pos.setY(i, y);
-
-      const hx = getGroundOnlyHeight(x + 2.0, z) - y;
-      const hz = getGroundOnlyHeight(x, z + 2.0) - y;
-      const slope = Math.hypot(hx, hz) / 2.0;
-
-      const w = getBiomeWeights(x, z);
-      tmp.setRGB(
-        colSakura.r * w.sakura +
-          colBamboo.r * w.bamboo +
-          colMaple.r * w.maple +
-          colGinkgo.r * w.ginkgo +
-          colWisteria.r * w.wisteria,
-        colSakura.g * w.sakura +
-          colBamboo.g * w.bamboo +
-          colMaple.g * w.maple +
-          colGinkgo.g * w.ginkgo +
-          colWisteria.g * w.wisteria,
-        colSakura.b * w.sakura +
-          colBamboo.b * w.bamboo +
-          colMaple.b * w.maple +
-          colGinkgo.b * w.ginkgo +
-          colWisteria.b * w.wisteria
-      );
-
-      const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
-      if (dShrine > 13 && dShrine < 38) {
-        tmp.lerp(colBamboo, 0.22);
-      }
-
-      // M21: Crisp textured natural dirt & cobblestone forkroads across the entire 1000x1000 realm!
-      const roadInfo = getRoadInfoAt(x, z);
-      if (roadInfo.dist < roadInfo.width + 2.4 && y > WATER_LEVEL + 0.15) {
-        const rMask = 1 - smoothstep(roadInfo.width * 0.52, roadInfo.width + 2.4, roadInfo.dist);
-        tmp.lerp(colRoad, rMask * 0.68);
-      }
-
-      // Riverbanks & Lake Shorelines
-      const dRiver = Math.abs(z - getRiverCenterZ(x));
-      if (dRiver < RIVER_HALF_WIDTH + 7.0) {
-        const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.5, RIVER_HALF_WIDTH + 7.0, dRiver);
-        tmp.lerp(colMossBank, bankMask * 0.58);
-      }
-      if (y < WATER_LEVEL - 0.25) {
-        tmp.lerp(colLakeBed, smoothstep(WATER_LEVEL - 0.25, WATER_LEVEL - 2.4, y) * 0.8);
-      }
-
-      // Steep climbable cliff faces painted crisp painterly dark slate
-      if (slope > 0.26) {
-        tmp.lerp(colCliffRock, smoothstep(0.26, 0.78, slope) * 0.8);
-      }
-
-      colors[i * 3] = tmp.r;
-      colors[i * 3 + 1] = tmp.g;
-      colors[i * 3 + 2] = tmp.b;
+    // High-Contrast Bright Sandy / Packed-Dirt Roads & Forkroads (#d8be94 center, #bfa074 shoulder edges)
+    const roadInfo = getRoadInfoAt(x, z);
+    if (roadInfo.dist < roadInfo.width + 3.2 && y > WATER_LEVEL + 0.15) {
+      const shoulderMask = 1 - smoothstep(roadInfo.width * 0.8, roadInfo.width + 3.2, roadInfo.dist);
+      const centerMask = 1 - smoothstep(roadInfo.width * 0.35, roadInfo.width * 0.95, roadInfo.dist);
+      outCol.lerp(this._colRoadShoulder, shoulderMask * 0.88);
+      outCol.lerp(this._colRoadCenter, centerMask * 0.94);
     }
 
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
+    // Riverbanks & Lake Shorelines (warm sandy-moss banks)
+    const dRiver = Math.abs(z - getRiverCenterZ(x));
+    if (dRiver < RIVER_HALF_WIDTH + 8.5) {
+      const bankMask = 1 - smoothstep(RIVER_HALF_WIDTH - 0.6, RIVER_HALF_WIDTH + 8.5, dRiver);
+      outCol.lerp(this._colMossBank, bankMask * 0.52);
+    }
+    if (y < WATER_LEVEL - 0.25) {
+      outCol.lerp(this._colLakeBed, smoothstep(WATER_LEVEL - 0.25, WATER_LEVEL - 2.4, y) * 0.82);
+    }
+
+    // Steep climbable cliff faces painted painterly warm slate rock
+    if (slope > 0.28) {
+      outCol.lerp(this._colCliffRock, smoothstep(0.28, 0.78, slope) * 0.78);
+    }
+  }
+
+  _buildTerrainMesh() {
+    this._colRoadCenter = new THREE.Color(0xd8be94);
+    this._colRoadShoulder = new THREE.Color(0xbfa074);
+    this._colMossBank = new THREE.Color(0x52884c);
+    this._colCliffRock = new THREE.Color(0x4c525e);
+    this._colLakeBed = new THREE.Color(0x284e5a);
+    this._terrainColorTmp = new THREE.Color();
 
     const grainCanvas = document.createElement('canvas');
     grainCanvas.width = 256;
@@ -1139,8 +1130,8 @@ export class OpenWorld {
     for (let i = 0; i < 900; i++) {
       const gx = Math.random() * 256;
       const gy = Math.random() * 256;
-      const len = 6 + Math.random() * 20;
-      gctx.strokeStyle = i % 3 === 0 ? 'rgba(30, 34, 42, 0.055)' : 'rgba(130, 122, 108, 0.07)';
+      const len = 6 + Math.random() * 18;
+      gctx.strokeStyle = i % 3 === 0 ? 'rgba(30, 44, 24, 0.055)' : 'rgba(130, 122, 98, 0.065)';
       gctx.lineWidth = 0.7 + Math.random() * 0.9;
       gctx.beginPath();
       gctx.moveTo(gx, gy);
@@ -1150,18 +1141,109 @@ export class OpenWorld {
     const grainTex = new THREE.CanvasTexture(grainCanvas);
     grainTex.wrapS = THREE.RepeatWrapping;
     grainTex.wrapT = THREE.RepeatWrapping;
-    grainTex.repeat.set(96, 96);
+    grainTex.repeat.set(90, 90);
 
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      map: grainTex,
-      roughness: 0.88,
-      metalness: 0.03,
-    });
+    const outerTex = grainTex.clone();
+    outerTex.needsUpdate = true;
+    outerTex.repeat.set(420, 420);
 
-    const terrain = new THREE.Mesh(geo, mat);
-    terrain.receiveShadow = true;
-    this.group.add(terrain);
+    // 1. OUTER HORIZON TERRAIN (full 10000x10000 backdrop for distant mountains & valleys)
+    const outerGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 140, 140);
+    outerGeo.rotateX(-Math.PI / 2);
+    const oPos = outerGeo.attributes.position;
+    const oCols = new Float32Array(oPos.count * 3);
+    for (let i = 0; i < oPos.count; i++) {
+      const x = oPos.getX(i);
+      const z = oPos.getZ(i);
+      const y = getGroundOnlyHeight(x, z);
+      oPos.setY(i, y - 0.65); // Sits smoothly underneath the crisp player-centered detail patch!
+      const hx = getGroundOnlyHeight(x + 6.0, z) - y;
+      const hz = getGroundOnlyHeight(x, z + 6.0) - y;
+      const slope = Math.hypot(hx, hz) / 6.0;
+      this._sampleTerrainColor(x, z, y, slope, this._terrainColorTmp);
+      oCols[i * 3] = this._terrainColorTmp.r;
+      oCols[i * 3 + 1] = this._terrainColorTmp.g;
+      oCols[i * 3 + 2] = this._terrainColorTmp.b;
+    }
+    outerGeo.setAttribute('color', new THREE.BufferAttribute(oCols, 3));
+    outerGeo.computeVertexNormals();
+    const outerMesh = new THREE.Mesh(
+      outerGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: outerTex,
+        roughness: 0.9,
+        metalness: 0.02,
+      })
+    );
+    outerMesh.receiveShadow = false;
+    this.group.add(outerMesh);
+
+    // 2. INNER PLAYER-CENTERED HIGH-DETAIL TERRAIN PATCH (900m x 900m @ 5m vertex spacing -> crisp roads & cliffs!)
+    this._detailSize = 900;
+    this._detailSegs = 180;
+    this._detailCenterX = Infinity;
+    this._detailCenterZ = Infinity;
+    this._detailGeo = new THREE.PlaneGeometry(this._detailSize, this._detailSize, this._detailSegs, this._detailSegs);
+    this._detailGeo.rotateX(-Math.PI / 2);
+    const dCount = this._detailGeo.attributes.position.count;
+    this._detailGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dCount * 3), 3));
+    this._detailMesh = new THREE.Mesh(
+      this._detailGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: grainTex,
+        roughness: 0.86,
+        metalness: 0.02,
+      })
+    );
+    this._detailMesh.receiveShadow = true;
+    this.group.add(this._detailMesh);
+
+    // Snap initial detail patch directly onto the Broken-Hut Starting Clearing!
+    this._recenterDetailTerrain(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z, true);
+  }
+
+  _recenterDetailTerrain(targetX, targetZ, force = false) {
+    if (!this._detailGeo || !this._detailMesh) return;
+    const snap = 20; // Exact multiple of 5m vertex step -> zero vertex swimming!
+    const cx = Math.round(targetX / snap) * snap;
+    const cz = Math.round(targetZ / snap) * snap;
+    if (!force && Math.hypot(cx - this._detailCenterX, cz - this._detailCenterZ) < 60) {
+      return;
+    }
+    this._detailCenterX = cx;
+    this._detailCenterZ = cz;
+    this._detailMesh.position.set(cx, 0, cz);
+
+    const pos = this._detailGeo.attributes.position;
+    const colAttr = this._detailGeo.attributes.color;
+    const cols = colAttr.array;
+    const half = this._detailSize * 0.5;
+    const tmp = this._terrainColorTmp;
+
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      const wx = cx + lx;
+      const wz = cz + lz;
+      const y = getGroundOnlyHeight(wx, wz);
+      // Smoothly taper outer 30m skirt down into the outer horizon mesh for zero seam cracks
+      const edge = Math.max(Math.abs(lx), Math.abs(lz));
+      const skirtDrop = edge > half - 30 ? smoothstep(half - 30, half, edge) * 0.72 : 0;
+      pos.setY(i, y - skirtDrop);
+
+      const hx = getGroundOnlyHeight(wx + 2.5, wz) - y;
+      const hz = getGroundOnlyHeight(wx, wz + 2.5) - y;
+      const slope = Math.hypot(hx, hz) / 2.5;
+      this._sampleTerrainColor(wx, wz, y, slope, tmp);
+      cols[i * 3] = tmp.r;
+      cols[i * 3 + 1] = tmp.g;
+      cols[i * 3 + 2] = tmp.b;
+    }
+    pos.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    this._detailGeo.computeVertexNormals();
   }
 
   _buildRiverAndLakeWater() {
@@ -1180,8 +1262,8 @@ export class OpenWorld {
       depthWrite: false,
     });
 
-    // 1. Deep Winding Jade River Gorge surface spanning full 640m width
-    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 48, 160, 20);
+    // 1. Deep Winding Jade River Gorge surface spanning full 10000m width
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, 64, 280, 14);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -1969,247 +2051,204 @@ export class OpenWorld {
       parent.add(g);
     };
 
-    // -----------------------------------------------------------------------
-    // 1. BLOSSOM-CREEK MARKET TOWN (46, 78)
-    // -----------------------------------------------------------------------
-    {
-      const cx = WORLD_LANDMARKS.blossomTown.x;
-      const cz = WORLD_LANDMARKS.blossomTown.z;
+    const buildRectangularTown = ({ cx, cz, isHighland }) => {
       const cy = getGroundOnlyHeight(cx, cz);
       const grp = new THREE.Group();
+      const halfW = 56;
+      const halfD = 48;
 
-      // Flagstone plaza floor (expanded to 33.5m for 17 architectural town buildings!)
-      const plaza = new THREE.Mesh(
-        new THREE.CircleGeometry(33.5, 48),
-        new THREE.MeshStandardMaterial({ color: 0xc9beaa, roughness: 0.88 })
-      );
-      plaza.rotation.x = -Math.PI * 0.5;
-      plaza.position.set(cx, cy + 0.04, cz);
-      plaza.receiveShadow = true;
-      plaza.userData.skipInkOutline = true;
-      grp.add(plaza);
+      // 1. Rectangular Warm Sandy Street Foundation & Orthogonal Avenues
+      const sandBaseMat = new THREE.MeshStandardMaterial({
+        color: isHighland ? 0xcab999 : 0xd6c096,
+        roughness: 0.88,
+      });
+      const avenueMat = new THREE.MeshStandardMaterial({
+        color: 0xdec89f,
+        roughness: 0.84,
+      });
+      const baseFloor = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, 0.14, halfD * 2), sandBaseMat);
+      baseFloor.position.set(cx, cy - 0.02, cz);
+      baseFloor.receiveShadow = true;
+      baseFloor.userData.skipInkOutline = true;
+      grp.add(baseFloor);
 
-      // Central stone well with timber roof
+      // North-South Main Avenue & East-West Market Street (10m wide!)
+      const nsAve = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.16, halfD * 2 + 4), avenueMat);
+      nsAve.position.set(cx, cy, cz);
+      nsAve.receiveShadow = true;
+      nsAve.userData.skipInkOutline = true;
+      const ewAve = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 4, 0.16, 10.5), avenueMat);
+      ewAve.position.set(cx, cy, cz);
+      ewAve.receiveShadow = true;
+      ewAve.userData.skipInkOutline = true;
+      grp.add(nsAve, ewAve);
+
+      // Central Crossroads Stone Well (Blossom-Creek) or Martial Monument Stone (Cloud-Mist)
       const well = new THREE.Group();
       well.position.set(cx, cy, cz);
-      const wellRim = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.48, 0.92, 12), stoneMat);
-      wellRim.position.y = 0.46;
+      const wellRim = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.58, 0.94, 12), stoneMat);
+      wellRim.position.y = 0.47;
       wellRim.castShadow = true;
       const wellWater = new THREE.Mesh(
-        new THREE.CircleGeometry(1.08, 12),
-        new THREE.MeshBasicMaterial({ color: 0x26748c })
+        new THREE.CircleGeometry(1.16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x2a7a92 })
       );
       wellWater.rotation.x = -Math.PI * 0.5;
-      wellWater.position.y = 0.72;
+      wellWater.position.y = 0.74;
       wellWater.userData.skipInkOutline = true;
-      [-1.15, 1.15].forEach((px) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), darkWoodMat);
-        post.position.set(px, 1.5, 0);
+      [-1.2, 1.2].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.5, 6), darkWoodMat);
+        post.position.set(px, 1.52, 0);
         well.add(post);
       });
-      const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.1, 4), roofCrimsonMat);
-      wellRoof.position.y = 3.05;
+      const wellRoof = new THREE.Mesh(
+        new THREE.ConeGeometry(2.15, 1.15, 4),
+        isHighland ? roofSlateMat : roofCrimsonMat
+      );
+      wellRoof.position.y = 3.1;
       wellRoof.rotation.y = Math.PI * 0.25;
       well.add(wellRim, wellWater, wellRoof);
       grp.add(well);
-      this._registerCylinderCollider(cx, cz, 1.6, 3.2, { baseY: cy, tag: 'villageWell' });
+      this._registerCylinderCollider(cx, cz, 1.7, 3.2, { baseY: cy, tag: 'villageWell' });
 
-      // Lantern-lit Wooden Teahouse (NW)
-      addBuilding(grp, cx - 13, cz - 10, cy, 7.2, 5.4, 3.4, roofCrimsonMat, 0.42, true);
-      // Forge Pavilion (NE) + glowing anvil
-      addBuilding(grp, cx + 13, cz - 7, cy, 6.2, 4.8, 3.2, roofSlateMat, -0.55, false);
-      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.82, 0.62), stoneMat);
-      anvil.position.set(cx + 9.2, cy + 0.41, cz - 4.2);
+      // 2. Rectangular Walled Town Perimeter + 4 Cardinal Timber Gatehouses (N/S/E/W!)
+      const addWallSeg = (wx, wz, wLen, dLen) => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(wLen, 3.1, dLen), stoneMat);
+        wall.position.set(wx, cy + 1.55, wz);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(wLen + 0.35, 0.32, dLen + 0.35),
+          isHighland ? roofSlateMat : roofCrimsonMat
+        );
+        cap.position.set(wx, cy + 3.2, wz);
+        grp.add(wall, cap);
+        this._registerBoxCollider(wx, wz, wLen * 0.5 + 0.15, dLen * 0.5 + 0.15, 3.4, {
+          baseY: cy,
+          tag: 'townWall',
+        });
+      };
+      // North & South walls split cleanly around the 10.5m wide N-S Main Avenue gates
+      const segW = halfW - 5.8;
+      [-1, 1].forEach((sz) => {
+        addWallSeg(cx - (5.8 + segW * 0.5), cz + sz * halfD, segW, 1.4);
+        addWallSeg(cx + (5.8 + segW * 0.5), cz + sz * halfD, segW, 1.4);
+      });
+      // West & East walls split cleanly around the 10.5m wide E-W Market Street gates
+      const segD = halfD - 5.8;
+      [-1, 1].forEach((sx) => {
+        addWallSeg(cx + sx * halfW, cz - (5.8 + segD * 0.5), 1.4, segD);
+        addWallSeg(cx + sx * halfW, cz + (5.8 + segD * 0.5), 1.4, segD);
+      });
+
+      const gateMat = isHighland ? darkWoodMat : roofCrimsonMat;
+      addVillageGate(grp, cx, cz - halfD, cy, 0, gateMat);
+      addVillageGate(grp, cx, cz + halfD, cy, Math.PI, gateMat);
+      addVillageGate(grp, cx - halfW, cz, cy, Math.PI * 0.5, gateMat);
+      addVillageGate(grp, cx + halfW, cz, cy, -Math.PI * 0.5, gateMat);
+
+      // 3. 24 Distinct Architectural Buildings Laid Out in 4 Clean Rectangular City Blocks!
+      const primaryRoof = isHighland ? roofSlateMat : roofCrimsonMat;
+      const altRoof = isHighland ? roofCrimsonMat : roofSlateMat;
+
+      // === BLOCK 1 (NW — Teahouse / Mountain Inn & Artisan Studios, 6 Buildings) ===
+      addBuilding(grp, cx - 16, cz - 14, cy, 8.4, 6.2, 3.6, primaryRoof, 0, true);      // 1. Two-Story Grand Teahouse / Inn
+      addBuilding(grp, cx - 30, cz - 14, cy, 7.0, 5.4, 3.2, roofJadeMat, 0, false);     // 2. Silk & Brocade Shop
+      addBuilding(grp, cx - 43, cz - 14, cy, 6.2, 5.2, 3.0, woodMat, 0, false);         // 3. Scroll & Calligraphy Studio
+      addBuilding(grp, cx - 16, cz - 30, cy, 7.2, 5.4, 3.2, altRoof, 0, false);         // 4. Lantern & Paper Workshop
+      addBuilding(grp, cx - 30, cz - 30, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 5. NW Timber Residence I
+      addBuilding(grp, cx - 43, cz - 30, cy, 6.2, 5.0, 3.0, altRoof, 0, false);         // 6. NW Timber Residence II
+
+      // === BLOCK 2 (NE — Artisan Forge Row & Martial Garrison, 6 Buildings) ===
+      addBuilding(grp, cx + 16, cz - 14, cy, 7.8, 5.8, 3.4, roofSlateMat, 0, false);    // 7. Master Blacksmith Forge Hall
+      addBuilding(grp, cx + 30, cz - 14, cy, 7.0, 5.4, 3.2, primaryRoof, 0, true);      // 8. Two-Story Weapon & Armor Guild
+      addBuilding(grp, cx + 43, cz - 14, cy, 6.2, 5.2, 3.0, roofSlateMat, 0, false);    // 9. Martial Disciple Dojo Hall
+      addBuilding(grp, cx + 16, cz - 30, cy, 7.2, 5.2, 3.2, altRoof, 0, false);         // 10. Town Guard Barracks
+      addBuilding(grp, cx + 30, cz - 30, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 11. NE Timber Residence I
+      addBuilding(grp, cx + 43, cz - 30, cy, 6.2, 5.0, 3.0, roofJadeMat, 0, false);     // 12. NE Timber Residence II
+
+      // Glowing Blacksmith Anvil & Forge Brazier on the NE Forge Frontage
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.84, 0.64), stoneMat);
+      anvil.position.set(cx + 12.4, cy + 0.42, cz - 9.2);
       const forgeEmber = new THREE.Mesh(
         new THREE.SphereGeometry(0.42, 8, 8),
         new THREE.MeshBasicMaterial({ color: 0xff6224 })
       );
-      forgeEmber.position.set(cx + 10.6, cy + 0.65, cz - 3.6);
+      forgeEmber.position.set(cx + 14.0, cy + 0.66, cz - 9.2);
       forgeEmber.userData.skipInkOutline = true;
       grp.add(anvil, forgeEmber);
-      this._registerCylinderCollider(cx + 9.8, cz - 3.9, 1.1, 1.4, { baseY: cy, tag: 'anvil' });
+      this._registerCylinderCollider(cx + 13.2, cz - 9.2, 1.15, 1.4, { baseY: cy, tag: 'anvil' });
 
-      // Apothecary Herb Pavilion (SE) + herb drying racks
-      addBuilding(grp, cx + 12, cz + 9, cy, 6.4, 4.8, 3.2, roofJadeMat, -2.4, false);
-      [-1, 1].forEach((side) => {
-        const rack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.45, 0.35), woodMat);
-        rack.position.set(cx + 7.2, cy + 0.72, cz + 11.4 + side * 1.4);
-        grp.add(rack);
-      });
+      // === BLOCK 3 (SW — Caravan Stables, Granary & Residential Block, 6 Buildings) ===
+      addBuilding(grp, cx - 16, cz + 14, cy, 8.2, 5.6, 3.2, woodMat, Math.PI, false);   // 13. Caravan Mount Stables
+      addBuilding(grp, cx - 30, cz + 14, cy, 6.8, 5.2, 3.0, primaryRoof, Math.PI, false); // 14. Steamed Bun Bakery
+      addBuilding(grp, cx - 43, cz + 14, cy, 6.2, 5.2, 3.1, roofSlateMat, Math.PI, false); // 15. Pathfinder Courier Lodge
+      addBuilding(grp, cx - 16, cz + 30, cy, 7.4, 5.4, 3.2, woodMat, Math.PI, true);    // 16. Two-Story Grain Storehouse
+      addBuilding(grp, cx - 30, cz + 30, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);   // 17. SW Timber Residence I
+      addBuilding(grp, cx - 43, cz + 30, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);   // 18. SW Timber Residence II
 
-      // Caravan Stables (SW) + timber trough & hay bales
-      addBuilding(grp, cx - 12, cz + 10, cy, 7.0, 4.6, 3.0, woodMat, 2.35, false);
-      const hay = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.3), hayMat);
-      hay.position.set(cx - 8.2, cy + 0.5, cz + 12.2);
+      // Hay bales beside Caravan Stables
+      const hay = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 1.3), hayMat);
+      hay.position.set(cx - 12.5, cy + 0.5, cz + 9.2);
       grp.add(hay);
-      this._registerBoxCollider(cx - 8.2, cz + 12.2, 0.95, 0.7, 1.2, { baseY: cy, tag: 'hay' });
+      this._registerBoxCollider(cx - 12.5, cz + 9.2, 1.0, 0.7, 1.2, { baseY: cy, tag: 'hay' });
 
-      // 3 Colorful Arched Market Stalls framing the central well
-      addMarketStall(grp, cx + 2, cz - 12.5, cy, 0xc82e36, 0.12);
-      addMarketStall(grp, cx + 12.5, cz + 1.5, cy, 0x26629c, -Math.PI * 0.48);
-      addMarketStall(grp, cx - 1.5, cz + 13.5, cy, 0xd4962c, Math.PI - 0.08);
+      // === BLOCK 4 (SE — Apothecary, Village Council Hall & Residences, 6 Buildings) ===
+      addBuilding(grp, cx + 16, cz + 14, cy, 7.8, 5.6, 3.4, roofJadeMat, Math.PI, false); // 19. Murim Apothecary Herb Hall
+      addBuilding(grp, cx + 30, cz + 14, cy, 7.8, 5.8, 3.6, primaryRoof, Math.PI, true);  // 20. Two-Story Village Council Hall
+      addBuilding(grp, cx + 43, cz + 14, cy, 6.2, 5.2, 3.0, roofJadeMat, Math.PI, false); // 21. Herbalist Drying House
+      addBuilding(grp, cx + 16, cz + 30, cy, 7.2, 5.2, 3.2, woodMat, Math.PI, false);     // 22. Merchant Guild Warehouse
+      addBuilding(grp, cx + 30, cz + 30, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);     // 23. SE Timber Residence I
+      addBuilding(grp, cx + 43, cz + 30, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);     // 24. SE Timber Residence II
 
-      // M19: 13 Additional Distinct Town Buildings (Total = 17 Buildings in Blossom-Creek Market Town!)
-      // 5. Village Elder's Two-Story Council Hall (South Center)
-      addBuilding(grp, cx, cz + 22, cy, 7.8, 5.6, 3.6, roofCrimsonMat, Math.PI, true);
-      // 6. Silk & Brocade Emporium (East)
-      addBuilding(grp, cx + 22, cz + 1, cy, 6.2, 4.8, 3.2, roofJadeMat, -Math.PI * 0.5, false);
-      // 7. Calligraphy & Scroll Studio (NE Outer)
-      addBuilding(grp, cx + 20, cz - 14, cy, 5.8, 4.6, 3.0, roofSlateMat, -0.75, false);
-      // 8. Steamed Bun Bakery Cottage (SSW)
-      addBuilding(grp, cx - 10, cz + 22, cy, 5.4, 4.4, 2.8, woodMat, Math.PI - 0.2, false);
-      // 9. Fisherman's Boathouse Cottage (West)
-      addBuilding(grp, cx - 22, cz + 1, cy, 6.0, 4.6, 2.9, roofSlateMat, Math.PI * 0.5, false);
-      // 10. Lantern-Maker's Workshop (SW Outer)
-      addBuilding(grp, cx - 19, cz + 18, cy, 5.6, 4.4, 2.9, roofCrimsonMat, 2.25, false);
-      // 11. Martial Disciple Training Hall (SSE)
-      addBuilding(grp, cx + 11, cz + 22, cy, 6.6, 4.8, 3.3, roofSlateMat, Math.PI + 0.22, false);
-      // 12. Herbalist Drying House (SE Outer)
-      addBuilding(grp, cx + 21, cz + 16, cy, 5.6, 4.4, 2.9, roofJadeMat, -2.3, false);
-      // 13. North-West Gatehouse Watchtower (2-Story)
-      addBuilding(grp, cx - 10, cz - 23, cy, 4.2, 4.2, 3.6, roofSlateMat, 0.1, true);
-      // 14. North-East Gatehouse Watchtower (2-Story)
-      addBuilding(grp, cx + 8, cz - 23, cy, 4.2, 4.2, 3.6, roofSlateMat, -0.1, true);
-      // 15. Riverbank Tea Gazebo Cottage (NW Outer)
-      addBuilding(grp, cx - 21, cz - 14, cy, 5.2, 4.8, 3.0, roofCrimsonMat, 0.85, false);
-      // 16. Merchant Guild Warehouse (ENE)
-      addBuilding(grp, cx + 25, cz - 7, cy, 6.4, 4.6, 3.2, woodMat, -1.25, false);
-      // 17. Town Guard Barracks (WSW)
-      addBuilding(grp, cx - 24, cz + 10, cy, 6.2, 4.6, 3.2, roofSlateMat, 1.85, false);
+      // Open-front Market Stalls lining the central E-W Market Street
+      addMarketStall(grp, cx - 9.2, cz - 7.8, cy, 0xc82e36, 0);
+      addMarketStall(grp, cx + 9.2, cz + 7.8, cy, 0x26629c, Math.PI);
+      addMarketStall(grp, cx - 23.0, cz + 7.8, cy, 0xd4962c, Math.PI);
+      addMarketStall(grp, cx + 23.0, cz - 7.8, cy, 0x288462, 0);
 
-      // North-West Entry Arch facing Wayfarer Sanctuary
-      addVillageGate(grp, cx - 1, cz - 24.5, cy, 0.04, roofCrimsonMat);
-
-      // Warm village amber point light
-      const townLight = new THREE.PointLight(0xffbe6b, 2.4, 48, 1.6);
-      townLight.position.set(cx, cy + 6.5, cz);
-      grp.add(townLight);
-      this.lanternLights.push({ light: townLight, baseIntensity: 2.4, phase: 0.7 });
-
-      applyInkOutline(grp, { thickness: 0.02 });
-      this.group.add(grp);
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. CLOUD-MIST RIDGE OUTPOST (-78, -54)
-    // -----------------------------------------------------------------------
-    {
-      const cx = WORLD_LANDMARKS.cloudMistOutpost.x;
-      const cz = WORLD_LANDMARKS.cloudMistOutpost.z;
-      const cy = getGroundOnlyHeight(cx, cz);
-      const grp = new THREE.Group();
-
-      // Cobblestone highland courtyard (expanded to 33.5m for 15 architectural outpost buildings!)
-      const plaza = new THREE.Mesh(
-        new THREE.CircleGeometry(33.5, 48),
-        new THREE.MeshStandardMaterial({ color: 0xb4afa2, roughness: 0.88 })
-      );
-      plaza.rotation.x = -Math.PI * 0.5;
-      plaza.position.set(cx, cy + 0.04, cz);
-      plaza.receiveShadow = true;
-      plaza.userData.skipInkOutline = true;
-      grp.add(plaza);
-
-      // Perimeter stone parapet walls expanded cleanly around 32.5m perimeter (leaving 3 wide gateways)
-      const wallSegments = 16;
-      for (let i = 0; i < wallSegments; i++) {
-        if (i === 0 || i === 4 || i === 12) continue; // Open East/South/North gates!
-        const ang = (i / wallSegments) * Math.PI * 2;
-        const wx = cx + Math.cos(ang) * 32.6;
-        const wz = cz + Math.sin(ang) * 32.6;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.35, 9.6), stoneMat);
-        seg.position.set(wx, cy + 1.15, wz);
-        seg.rotation.y = -ang;
-        seg.castShadow = true;
-        seg.receiveShadow = true;
-        grp.add(seg);
-        const hw = (Math.abs(Math.cos(ang)) * 1.15 + Math.abs(Math.sin(ang)) * 9.6) * 0.5;
-        const hd = (Math.abs(Math.sin(ang)) * 1.15 + Math.abs(Math.cos(ang)) * 9.6) * 0.5;
-        this._registerBoxCollider(wx, wz, hw, hd, 2.5, { baseY: cy, tag: 'outpostWall' });
-      }
-
-      // Two-Story Mountain Inn (NW)
-      addBuilding(grp, cx - 12, cz - 10, cy, 7.6, 5.4, 3.5, roofSlateMat, 0.52, true);
-      // Scroll & Alchemy Pavilion (SE)
-      addBuilding(grp, cx + 11.5, cz + 9.5, cy, 6.6, 4.8, 3.2, roofJadeMat, -2.35, false);
-      // Highland Caravan Stables (SW)
-      addBuilding(grp, cx - 11.5, cz + 10.5, cy, 6.8, 4.6, 3.0, woodMat, 2.4, false);
-      const hay2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.2), hayMat);
-      hay2.position.set(cx - 7.4, cy + 0.5, cz + 12.6);
-      grp.add(hay2);
-      this._registerBoxCollider(cx - 7.4, cz + 12.6, 0.95, 0.65, 1.2, { baseY: cy, tag: 'hay' });
-
-      // Martial-Arts Practice Yard (NE) — wooden Wing Chun training dummies & weapon rack
-      const yardRing = new THREE.Mesh(
-        new THREE.RingGeometry(4.4, 4.75, 28),
-        new THREE.MeshBasicMaterial({ color: 0xc29238, side: THREE.DoubleSide })
-      );
-      yardRing.rotation.x = -Math.PI * 0.5;
-      yardRing.position.set(cx + 10.5, cy + 0.07, cz - 9.5);
-      yardRing.userData.skipInkOutline = true;
-      grp.add(yardRing);
-
-      [
-        { dx: 8.4, dz: -11.4 },
-        { dx: 12.4, dz: -11.4 },
-        { dx: 12.8, dz: -7.5 },
-      ].forEach(({ dx, dz }) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 1.9, 8), woodMat);
-        post.position.set(cx + dx, cy + 0.95, cz + dz);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.1), darkWoodMat);
-        arm.position.set(cx + dx, cy + 1.32, cz + dz);
-        grp.add(post, arm);
-        this._registerCylinderCollider(cx + dx, cz + dz, 0.35, 2.0, { baseY: cy, tag: 'dummy' });
+      // 4 Corner Perimeter Timber Watchtowers
+      [[-49, -41], [49, -41], [-49, 41], [49, 41]].forEach(([tx, tz]) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 6.6, 4.2), woodMat);
+        tower.position.set(cx + tx, cy + 3.3, cz + tz);
+        tower.castShadow = true;
+        const tRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), primaryRoof);
+        tRoof.position.set(cx + tx, cy + 7.5, cz + tz);
+        tRoof.rotation.y = Math.PI * 0.25;
+        grp.add(tower, tRoof);
+        this._registerBoxCollider(cx + tx, cz + tz, 2.3, 2.3, 7.5, { baseY: cy, tag: 'watchtower' });
       });
 
-      // Highland Blacksmith & Supply Stalls
-      addMarketStall(grp, cx + 1.5, cz - 13.5, cy, 0x3b4860, 0.08);
-      addMarketStall(grp, cx - 0.5, cz + 13.5, cy, 0x8f2c2e, Math.PI);
-
-      // M19: 12 Additional Distinct Outpost Buildings (Total = 15 Buildings in Cloud-Mist Ridge Outpost -> 32 Combined!)
-      // 4. Highland Smithy Forge Hall (North-Center)
-      addBuilding(grp, cx + 1, cz - 21, cy, 6.4, 4.8, 3.2, roofSlateMat, 0.06, false);
-      // 5. Mountain Elder's Two-Story Retreat Hall (NNW)
-      addBuilding(grp, cx - 10, cz - 22, cy, 7.0, 5.2, 3.5, roofCrimsonMat, 0.28, true);
-      // 6. Orthodox Envoy Lodge (East)
-      addBuilding(grp, cx + 21, cz - 1, cy, 6.2, 4.8, 3.2, roofJadeMat, -Math.PI * 0.5, false);
-      // 7. Martial Practice Dojo Pavilion (NE Outer)
-      addBuilding(grp, cx + 21, cz - 14, cy, 6.6, 5.0, 3.4, roofCrimsonMat, -0.78, false);
-      // 8. Quartermaster Supply House (SSW)
-      addBuilding(grp, cx - 11, cz + 21, cy, 6.0, 4.6, 3.0, woodMat, Math.PI - 0.25, false);
-      // 9. Alpine Forager's Hut (SSE)
-      addBuilding(grp, cx + 13, cz + 20, cy, 5.4, 4.4, 2.8, woodMat, Math.PI + 0.3, false);
-      // 10. Herb Mortar Apothecary Annex (ESE)
-      addBuilding(grp, cx + 22, cz + 12, cy, 5.6, 4.6, 3.0, roofJadeMat, -2.2, false);
-      // 11. Pathfinder Courier Lodge (West)
-      addBuilding(grp, cx - 22, cz + 1, cy, 6.0, 4.6, 3.0, roofSlateMat, Math.PI * 0.5, false);
-      // 12. Chan Pilgrim Meditation Hall (NNE)
-      addBuilding(grp, cx + 12, cz - 22, cy, 6.0, 4.8, 3.3, roofJadeMat, -0.3, false);
-      // 13. South Gatehouse Watchtower West (2-Story)
-      addBuilding(grp, cx - 8, cz + 27, cy, 4.2, 4.2, 3.6, roofSlateMat, Math.PI, true);
-      // 14. South Gatehouse Watchtower East (2-Story)
-      addBuilding(grp, cx + 8, cz + 27, cy, 4.2, 4.2, 3.6, roofSlateMat, Math.PI, true);
-      // 15. Highland Garrison Barracks (WNW)
-      addBuilding(grp, cx - 23, cz - 12, cy, 6.6, 4.8, 3.2, roofSlateMat, 1.1, false);
-
-      // South Entry Gate facing Central Road
-      addVillageGate(grp, cx, cz + 29.5, cy, 0, darkWoodMat);
-
-      const outpostLight = new THREE.PointLight(0xffcb78, 2.3, 48, 1.6);
-      outpostLight.position.set(cx, cy + 6.8, cz);
-      grp.add(outpostLight);
-      this.lanternLights.push({ light: outpostLight, baseIntensity: 2.3, phase: 2.1 });
+      // Subtle warm crossroads town ambiance light
+      const townLight = new THREE.PointLight(0xffcb78, 1.8, 42, 1.8);
+      townLight.position.set(cx, cy + 7.0, cz);
+      grp.add(townLight);
+      this.lanternLights.push({ light: townLight, baseIntensity: 1.8, phase: isHighland ? 2.1 : 0.7 });
 
       applyInkOutline(grp, { thickness: 0.02 });
       this.group.add(grp);
-    }
+    };
+
+    // 1. Blossom-Creek Market Town (24 Buildings + 4 Watchtowers + 4 Stalls)
+    buildRectangularTown({
+      cx: WORLD_LANDMARKS.blossomTown.x,
+      cz: WORLD_LANDMARKS.blossomTown.z,
+      isHighland: false,
+    });
+
+    // 2. Cloud-Mist Ridge Outpost (24 Buildings + 4 Watchtowers + 4 Stalls -> 48 Buildings Total!)
+    buildRectangularTown({
+      cx: WORLD_LANDMARKS.cloudMistOutpost.x,
+      cz: WORLD_LANDMARKS.cloudMistOutpost.z,
+      isHighland: true,
+    });
 
     // -----------------------------------------------------------------------
-    // 3. WAYFARER SHRINE APOTHECARY CHEST (-5.4, 29.0) — Quick Pill Access!
+    // 3. WAYFARER SHRINE APOTHECARY CHEST (opposite the Shrine Blacksmith!)
     // -----------------------------------------------------------------------
     {
-      const ax = -5.4;
-      const az = 53.0;
+      const ax = WORLD_LANDMARKS.shrine.x - 5.4;
+      const az = WORLD_LANDMARKS.shrine.z - 3.0;
       const ay = getGroundOnlyHeight(ax, az);
       const apoth = new THREE.Group();
       apoth.position.set(ax, ay, az);
@@ -2719,18 +2758,18 @@ export class OpenWorld {
       hut.add(beam);
     }
 
-    // Dim Stone Hearth with Glowing Coals inside/beside the hut entrance
+    // Dim Stone Hearth with Subtle Warm Amber Fireplace Glow (M22: clean cohesive spawn lighting!)
     const hearthRim = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.14, 6, 10), stoneMat);
     hearthRim.rotation.x = Math.PI * 0.5;
     hearthRim.position.set(0.4, 0.44, -0.6);
-    const embers = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), emberMat);
-    embers.scale.set(1.2, 0.45, 1.2);
+    const embers = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), emberMat);
+    embers.scale.set(1.15, 0.42, 1.15);
     embers.position.set(0.4, 0.44, -0.6);
     embers.userData.skipInkOutline = true;
-    const hearthLight = new THREE.PointLight(0xff7836, 1.8, 16, 1.7);
-    hearthLight.position.set(0.4, 1.25, -0.6);
+    const hearthLight = new THREE.PointLight(0xff8e42, 1.15, 11, 2.0);
+    hearthLight.position.set(0.4, 1.05, -0.6);
     hut.add(hearthRim, embers, hearthLight);
-    this.lanternLights.push({ light: hearthLight, baseIntensity: 1.8, phase: 0.3 });
+    this.lanternLights.push({ light: hearthLight, baseIntensity: 1.15, phase: 0.3 });
 
     // Wooden sleeping bench & leaning bamboo staff outside doorway
     const bench = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.44, 0.65), oldWoodMat);
@@ -2869,9 +2908,10 @@ export class OpenWorld {
 
     // Trail guide stone lanterns lining the Left Fork (to Blossom-Creek) & mossy waystones along Right Fork
     const leftLanternPts = [
-      [-202, 218],
-      [-186, 200],
-      [-168, 180],
+      [-1348, 1448],
+      [-1312, 1412],
+      [-1264, 1372],
+      [-1220, 1348],
     ];
     leftLanternPts.forEach(([lx, lz], idx) => {
       const ly = getGroundOnlyHeight(lx, lz);
@@ -2892,9 +2932,10 @@ export class OpenWorld {
     });
 
     const rightWaystonePts = [
-      [-186, 232],
-      [-152, 230],
-      [-116, 208],
+      [-1334, 1474],
+      [-1282, 1474],
+      [-1218, 1468],
+      [-1146, 1446],
     ];
     rightWaystonePts.forEach(([wx, wz]) => {
       const wy = getGroundOnlyHeight(wx, wz);
@@ -2908,6 +2949,89 @@ export class OpenWorld {
 
     applyInkOutline(grp, { thickness: 0.02 });
     this.group.add(grp);
+  }
+
+  /**
+   * M22: Scattered roadside pebbles & wooden milestone lantern posts along all sandy highways
+   * so pathways read vividly across the 10000x10000 realm!
+   */
+  _buildRoadsideMilestones() {
+    const pebblePts = [];
+    const postPts = [];
+    WORLD_ROADS.forEach((road) => {
+      const pts = road.points;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, az] = pts[i];
+        const [bx, bz] = pts[i + 1];
+        const segLen = Math.hypot(bx - ax, bz - az);
+        const dirX = (bx - ax) / Math.max(0.01, segLen);
+        const dirZ = (bz - az) / Math.max(0.01, segLen);
+        const perpX = -dirZ;
+        const perpZ = dirX;
+
+        // Roadside pebbles every ~18m along shoulders (skipped on bridges/water)
+        const pCount = Math.min(24, Math.max(2, Math.floor(segLen / 32)));
+        for (let k = 1; k < pCount; k++) {
+          const t = k / pCount;
+          const side = k % 2 === 0 ? 1 : -1;
+          const off = road.width * 0.92 + 0.6;
+          const px = ax + (bx - ax) * t + perpX * side * off;
+          const pz = az + (bz - az) * t + perpZ * side * off;
+          const py = getGroundOnlyHeight(px, pz);
+          if (py > WATER_LEVEL + 0.3) pebblePts.push({ x: px, y: py, z: pz, s: 0.22 + (k % 3) * 0.09 });
+        }
+
+        // Timber milestone lantern posts every ~260m along highways
+        const mCount = Math.min(6, Math.floor(segLen / 260));
+        for (let m = 1; m <= mCount; m++) {
+          const t = m / (mCount + 1);
+          const off = road.width + 1.8;
+          const mx = ax + (bx - ax) * t + perpX * off;
+          const mz = az + (bz - az) * t + perpZ * off;
+          const my = getGroundOnlyHeight(mx, mz);
+          if (my > WATER_LEVEL + 0.4) postPts.push({ x: mx, y: my, z: mz });
+        }
+      }
+    });
+
+    const dummy = new THREE.Object3D();
+    if (pebblePts.length > 0) {
+      const pGeo = new THREE.DodecahedronGeometry(1, 0);
+      const pMat = new THREE.MeshStandardMaterial({ color: 0x9c8b70, roughness: 0.92 });
+      const pMesh = new THREE.InstancedMesh(pGeo, pMat, pebblePts.length);
+      pebblePts.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y + 0.06, p.z);
+        dummy.rotation.set(idx * 0.4, idx * 1.1, 0);
+        dummy.scale.set(p.s * 1.4, p.s * 0.55, p.s * 1.1);
+        dummy.updateMatrix();
+        pMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      pMesh.instanceMatrix.needsUpdate = true;
+      this.group.add(pMesh);
+    }
+
+    if (postPts.length > 0) {
+      const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 2.7, 6);
+      postGeo.translate(0, 1.35, 0);
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x4b3624, roughness: 0.88 });
+      const postMesh = new THREE.InstancedMesh(postGeo, postMat, postPts.length);
+      const capGeo = new THREE.SphereGeometry(0.22, 7, 7);
+      const capMat = new THREE.MeshBasicMaterial({ color: 0xffcc70 });
+      const capMesh = new THREE.InstancedMesh(capGeo, capMat, postPts.length);
+      postPts.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        postMesh.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(p.x, p.y + 2.75, p.z);
+        dummy.updateMatrix();
+        capMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      postMesh.instanceMatrix.needsUpdate = true;
+      capMesh.instanceMatrix.needsUpdate = true;
+      this.group.add(postMesh, capMesh);
+    }
   }
 
   _buildFiveBiomeForests() {
@@ -2929,8 +3053,8 @@ export class OpenWorld {
       if (Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z) < 34.0) return false;
       if (Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z) < 38.0) return false;
       if (Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z) < 66.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.blossomTown.x, z - WORLD_LANDMARKS.blossomTown.z) < 42.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.cloudMistOutpost.x, z - WORLD_LANDMARKS.cloudMistOutpost.z) < 42.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.blossomTown.x, z - WORLD_LANDMARKS.blossomTown.z) < 74.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.cloudMistOutpost.x, z - WORLD_LANDMARKS.cloudMistOutpost.z) < 74.0) return false;
       // Keep ALL natural dirt/stone forkroads & highways clear!
       if (getRoadInfoAt(x, z).dist < 6.8) return false;
       // Keep river & all 3 reflection lakes clear
@@ -3011,51 +3135,61 @@ export class OpenWorld {
       }
     };
 
-    // 1. Sakura Sanctuary Trees (Center & Sakura Lake)
+    // 1. Sakura Sanctuary Trees (around Wayfarer Shrine & Sakura Mirror Lake)
     const sakuraColors = [0xff9ec4, 0xffb8d4, 0xff7eb3, 0xffe0ec];
-    for (let i = 0; i < 58; i++) {
-      const ang = (i / 58) * Math.PI * 2 + Math.random() * 0.3;
-      const rad = 20 + Math.random() * 115;
+    for (let i = 0; i < 68; i++) {
+      const ang = (i / 68) * Math.PI * 2 + Math.random() * 0.3;
+      const rad = 22 + Math.random() * 240;
       const x = WORLD_LANDMARKS.shrine.x + Math.cos(ang) * rad;
       const z = WORLD_LANDMARKS.shrine.z + Math.sin(ang) * rad;
-      if (isClearForTree(x, z)) addBroadleafTree(x, z, sakuraColors, 0.95 + Math.random() * 0.45);
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, sakuraColors, 0.95 + Math.random() * 0.5);
     }
 
-    // 2. Crimson Maple Ruins Forest (North across 1000x1000)
+    // 2. Crimson Maple Ruins Forest (around North & Kurogane)
     const mapleColors = [0xd92a24, 0xe84824, 0xf26b26, 0xb81c20, 0xff9436];
-    for (let i = 0; i < 92; i++) {
-      const x = (Math.random() - 0.5) * 420;
-      const z = -90 - Math.random() * 315;
-      if (isClearForTree(x, z)) addBroadleafTree(x, z, mapleColors, 1.0 + Math.random() * 0.55);
-    }
-
-    // 3. Golden Ginkgo & Evergreen Pine Summit (West & North-West)
-    const ginkgoColors = [0xf5be28, 0xffd645, 0xe59c1c, 0xffe678];
     for (let i = 0; i < 96; i++) {
-      const x = -80 - Math.random() * 335;
-      const z = -260 + Math.random() * 285;
+      const x = (Math.random() - 0.5) * 1800;
+      const z = -620 - Math.random() * 2400;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, mapleColors, 1.05 + Math.random() * 0.6);
+    }
+
+    // 3. Golden Ginkgo & Evergreen Pine Summit (West & Cloud-Mist Highlands)
+    const ginkgoColors = [0xf5be28, 0xffd645, 0xe59c1c, 0xffe678];
+    for (let i = 0; i < 104; i++) {
+      const x = -980 - Math.random() * 2200;
+      const z = -2200 + Math.random() * 2400;
       if (!isClearForTree(x, z)) continue;
-      if (i % 2 === 0) addBroadleafTree(x, z, ginkgoColors, 0.95 + Math.random() * 0.5);
-      else addPineTree(x, z, 1.0 + Math.random() * 0.55);
+      if (i % 2 === 0) addBroadleafTree(x, z, ginkgoColors, 1.0 + Math.random() * 0.55);
+      else addPineTree(x, z, 1.05 + Math.random() * 0.6);
     }
 
-    // 4. Indigo Wisteria Gorge Trees (South-West & West)
+    // 4. Indigo Wisteria & Foothill Trees (SW around Blossom-Creek, Broken Hut & Gorge)
     const wisteriaColors = [0x9262f5, 0xb28aff, 0x7344d8, 0xd4baff];
-    for (let i = 0; i < 82; i++) {
-      const x = -72 - Math.random() * 340;
-      const z = 42 + Math.random() * 335;
-      if (isClearForTree(x, z)) addBroadleafTree(x, z, wisteriaColors, 0.95 + Math.random() * 0.5);
+    for (let i = 0; i < 92; i++) {
+      const x = -850 - Math.random() * 2200;
+      const z = 520 + Math.random() * 1450;
+      if (isClearForTree(x, z)) addBroadleafTree(x, z, wisteriaColors, 0.95 + Math.random() * 0.55);
     }
 
-    // 5. Emerald Bamboo Sea & Canyons (East across 1000x1000)
+    // 5. Emerald Bamboo Sea & Foothill Groves (East + Lush Bamboo Belt around Starting Clearing!)
     const bambooStalkMat = new THREE.MeshStandardMaterial({ color: 0x267542, roughness: 0.52 });
     const bambooLeafColors = [0x2ea652, 0x3dc462, 0x1e803e, 0x56d474];
     const bambooPositions = [];
-    for (let i = 0; i < 240; i++) {
-      const x = 78 + Math.random() * 340;
-      const z = -205 + Math.random() * 440;
+    for (let i = 0; i < 180; i++) {
+      const x = 680 + Math.random() * 2200;
+      const z = -1250 + Math.random() * 2800;
       if (isClearForTree(x, z)) {
-        bambooPositions.push({ x, z, h: 10.0 + Math.random() * 7.5 });
+        bambooPositions.push({ x, z, h: 10.5 + Math.random() * 7.5 });
+      }
+    }
+    // Extra dense bamboo forest ring between Broken Hut (-1400, 1500) and Blossom-Creek / Sakura Lake!
+    for (let i = 0; i < 120; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 46 + Math.random() * 195;
+      const x = BROKEN_HUT_POS.x + Math.cos(ang) * rad;
+      const z = BROKEN_HUT_POS.z + Math.sin(ang) * rad;
+      if (isClearForTree(x, z)) {
+        bambooPositions.push({ x, z, h: 10.0 + Math.random() * 7.0 });
       }
     }
     const bambooGeo = new THREE.CylinderGeometry(0.11, 0.16, 1, 7);
@@ -3473,10 +3607,9 @@ export class OpenWorld {
     });
 
     const falls = [
-      { x: -146, z: -344, w: 12.0, h: 28, rotY: 0.0 },
-      { x: -292, z: -102, w: 9.0, h: 25, rotY: 0.45 },
-      { x: -310, z: -26, w: 9.5, h: 26, rotY: 1.15 },
-      { x: 288, z: -134, w: 8.5, h: 22, rotY: -0.65 },
+      { x: -1350, z: -2992, w: 14.0, h: 32, rotY: 0.0 },
+      { x: -2420, z: -610, w: 10.0, h: 28, rotY: 0.45 },
+      { x: 2210, z: -990, w: 10.0, h: 26, rotY: -0.65 },
     ];
     falls.forEach((f) => {
       const y = getGroundOnlyHeight(f.x, f.z);
@@ -3506,13 +3639,13 @@ export class OpenWorld {
       roughness: 0.95,
       flatShading: true,
     });
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
-      const r = 496 + (i % 3) * 32;
-      const h = 76 + (i % 4) * 28;
-      const w = 64 + (i % 3) * 22;
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * Math.PI * 2;
+      const r = 4920 + (i % 3) * 140;
+      const h = 360 + (i % 4) * 130;
+      const w = 320 + (i % 3) * 110;
       const cone = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5), peakMat);
-      cone.position.set(Math.cos(a) * r, h * 0.38 - 4, Math.sin(a) * r);
+      cone.position.set(Math.cos(a) * r, h * 0.36 - 10, Math.sin(a) * r);
       cone.rotation.y = i * 0.7;
       this.group.add(cone);
     }
@@ -3532,9 +3665,9 @@ export class OpenWorld {
         puff.position.set((p - 1) * 10.5, p === 1 ? 1.8 : 0, (p - 1) * 2.5);
         cGroup.add(puff);
       }
-      const bx = (Math.random() - 0.5) * 880;
-      const by = 88 + Math.random() * 40;
-      const bz = (Math.random() - 0.5) * 880;
+      const bx = (Math.random() - 0.5) * 6400;
+      const by = 180 + Math.random() * 120;
+      const bz = (Math.random() - 0.5) * 6400;
       cGroup.position.set(bx, by, bz);
       this.group.add(cGroup);
       this.clouds.push({ group: cGroup, speed: 1.8 + Math.random() * 2.0 });
@@ -3693,10 +3826,12 @@ export class OpenWorld {
       this.phase3Blend = THREE.MathUtils.lerp(this.phase3Blend, this.targetPhase3, 1 - Math.exp(-2.2 * dt));
     }
 
-    const fx = focusPos ? focusPos.x : 0;
-    const fz = focusPos ? focusPos.z : 32;
+    const fx = focusPos ? focusPos.x : SPAWN_TERRACE_POS.x;
+    const fz = focusPos ? focusPos.z : SPAWN_TERRACE_POS.z;
 
     this._updateBiomeAtmosphere(dt, fx, fz);
+    // M22: Keep high-detail 900x900m terrain patch smoothly centered on the player across 10000x10000!
+    this._recenterDetailTerrain(fx, fz, false);
 
     if (this.skyDome) {
       this.skyDome.position.set(fx, 0, fz);
@@ -3740,7 +3875,8 @@ export class OpenWorld {
 
     for (let i = 0; i < this.lanternLights.length; i++) {
       const ll = this.lanternLights[i];
-      ll.light.intensity = 4.8 + Math.sin(elapsedTime * 7.2 + ll.phase) * 0.8;
+      const base = ll.baseIntensity || 1.8;
+      ll.light.intensity = base * (0.9 + Math.sin(elapsedTime * 6.5 + ll.phase) * 0.12);
     }
 
     for (let i = 0; i < this.clothBanners.length; i++) {
@@ -3753,7 +3889,7 @@ export class OpenWorld {
       for (let i = 0; i < this.clouds.length; i++) {
         const c = this.clouds[i];
         c.group.position.x += c.speed * dt;
-        if (c.group.position.x > 320) c.group.position.x = -320;
+        if (c.group.position.x > 3400) c.group.position.x = -3400;
       }
     }
 

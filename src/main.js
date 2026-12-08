@@ -101,8 +101,11 @@ player.facingYaw = SPAWN_TERRACE_POS.yaw;
 player.pillBuffs = { cuiti: 0, xuesha: 0, qingfeng: 0 };
 scene.add(player.root);
 
-// M18/M21: Wayfarer Shrine Apothecary Chest position (opposite the Shrine Blacksmith at (0, 56))
-const SHRINE_APOTHECARY_POS = { x: -5.4, z: 53.0 };
+// M18/M22: Wayfarer Shrine Apothecary Chest position (opposite the Shrine Blacksmith!)
+const SHRINE_APOTHECARY_POS = {
+  x: WORLD_LANDMARKS.shrine.x - 5.4,
+  z: WORLD_LANDMARKS.shrine.z - 3.0,
+};
 
 // Persistent World Boss Slain State
 function loadSlainSet() {

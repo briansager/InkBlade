@@ -99,8 +99,8 @@ const BESTIARY_ENTRIES = [
 ];
 
 const MIN_ZOOM = 1.0;
-const MAX_ZOOM = 2.8;
-const DEFAULT_ZOOM = 1.35;
+const MAX_ZOOM = 8.0;
+const DEFAULT_ZOOM = 2.0;
 
 export class WorldMapUI {
   constructor({ onFastTravel, onClose, onOpenFactions = null }) {
@@ -439,17 +439,17 @@ export class WorldMapUI {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawMapBiome(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 145, 'rgba(255, 148, 196, 0.38)');
-    drawMapBiome(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 108, 'rgba(54, 174, 96, 0.36)');
-    drawMapBiome(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 200, 'rgba(54, 174, 96, 0.36)');
-    drawMapBiome(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 210, 'rgba(224, 68, 48, 0.34)');
-    drawMapBiome(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 195, 'rgba(238, 192, 52, 0.38)');
-    drawMapBiome(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 180, 'rgba(136, 94, 228, 0.35)');
+    drawMapBiome(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 1100, 'rgba(130, 198, 116, 0.36)');
+    drawMapBiome(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 520, 'rgba(60, 174, 88, 0.42)');
+    drawMapBiome(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 1850, 'rgba(54, 174, 92, 0.36)');
+    drawMapBiome(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 1950, 'rgba(224, 84, 58, 0.3)');
+    drawMapBiome(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 1800, 'rgba(228, 190, 56, 0.34)');
+    drawMapBiome(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 1650, 'rgba(128, 102, 224, 0.32)');
 
-    // 2. World-Anchored Cartography Grid (1000x1000 realm — pans & zooms smoothly)
+    // 2. World-Anchored Cartography Grid (10000x10000 realm — pans & zooms smoothly 1x-8x!)
     ctx.strokeStyle = 'rgba(24, 28, 36, 0.08)';
     ctx.lineWidth = 1;
-    for (let g = -480; g <= 480; g += 60) {
+    for (let g = -4800; g <= 4800; g += 600) {
       const px = this._worldToCanvas(g, 0, size).x;
       const py = this._worldToCanvas(0, g, size).y;
       ctx.beginPath();
@@ -468,18 +468,21 @@ export class WorldMapUI {
     ctx.strokeRect(tl.x, tl.y, WORLD_BOUND * 2 * scale, WORLD_BOUND * 2 * scale);
     ctx.setLineDash([]);
 
-    // 4. Natural Dirt/Stone Forkroads & Pilgrimage Highways across 1000x1000
-    ctx.strokeStyle = 'rgba(108, 96, 78, 0.56)';
+    // 4. High-Contrast Bright Sandy Forkroads & Highways across 10000x10000
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     WORLD_ROADS.forEach((road) => {
-      ctx.lineWidth = Math.max(2.6, road.width * 1.1 * scale);
       ctx.beginPath();
       road.points.forEach(([rx, rz], idx) => {
         const pt = this._worldToCanvas(rx, rz, size);
         if (idx === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       });
+      ctx.strokeStyle = 'rgba(144, 114, 72, 0.85)';
+      ctx.lineWidth = Math.max(4.4, road.width * 1.4 * scale);
+      ctx.stroke();
+      ctx.strokeStyle = '#e6d2aa';
+      ctx.lineWidth = Math.max(2.6, road.width * 0.9 * scale);
       ctx.stroke();
     });
 
@@ -523,9 +526,9 @@ export class WorldMapUI {
     ctx.lineWidth = Math.max(10, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    for (let wx = -496; wx <= 496; wx += 10) {
+    for (let wx = -4960; wx <= 4960; wx += 80) {
       const pt = this._worldToCanvas(wx, getRiverCenterZ(wx), size);
-      if (wx === -496) ctx.moveTo(pt.x, pt.y);
+      if (wx === -4960) ctx.moveTo(pt.x, pt.y);
       else ctx.lineTo(pt.x, pt.y);
     }
     ctx.stroke();

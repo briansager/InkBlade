@@ -13,7 +13,7 @@ import {
   getBiomeAt,
 } from '../world/OpenWorld.js';
 
-const RADAR_RADIUS_METERS = 135; // Crisp 135m player-centered radar radius across the 1000x1000 world
+const RADAR_RADIUS_METERS = 240; // Crisp 240m player-centered radar radius across the 10000x10000 world
 
 export class Minimap {
   constructor() {
@@ -56,7 +56,7 @@ export class Minimap {
 
     for (let i = 0; i < VILLAGES.length; i++) {
       const v = VILLAGES[i];
-      if (Math.hypot(px - v.x, pz - v.z) < v.safeRadius) {
+      if (Math.abs(px - v.x) <= (v.halfW || v.safeRadius) + 6 && Math.abs(pz - v.z) <= (v.halfD || v.safeRadius) + 6) {
         return v.shortName;
       }
     }
@@ -152,12 +152,12 @@ export class Minimap {
       ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
       ctx.fill();
     };
-    drawBiomeWash(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 130, 'rgba(255, 160, 200, 0.36)');
-    drawBiomeWash(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 92, 'rgba(58, 172, 96, 0.36)');
-    drawBiomeWash(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 175, 'rgba(58, 172, 96, 0.34)');
-    drawBiomeWash(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 185, 'rgba(222, 68, 54, 0.32)');
-    drawBiomeWash(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 175, 'rgba(235, 190, 56, 0.36)');
-    drawBiomeWash(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 155, 'rgba(136, 98, 224, 0.34)');
+    drawBiomeWash(WORLD_LANDMARKS.shrine.x, WORLD_LANDMARKS.shrine.z, 920, 'rgba(130, 200, 118, 0.34)');
+    drawBiomeWash(BROKEN_HUT_POS.x, BROKEN_HUT_POS.z, 380, 'rgba(64, 174, 88, 0.4)');
+    drawBiomeWash(WORLD_LANDMARKS.bambooGrove.x, WORLD_LANDMARKS.bambooGrove.z, 1550, 'rgba(58, 172, 92, 0.34)');
+    drawBiomeWash(WORLD_LANDMARKS.bossArena.x, WORLD_LANDMARKS.bossArena.z, 1650, 'rgba(222, 88, 64, 0.3)');
+    drawBiomeWash(WORLD_LANDMARKS.mountainSummit.x, WORLD_LANDMARKS.mountainSummit.z, 1550, 'rgba(225, 190, 62, 0.34)');
+    drawBiomeWash(WORLD_LANDMARKS.shadowGorge.x, WORLD_LANDMARKS.shadowGorge.z, 1350, 'rgba(126, 108, 214, 0.3)');
 
     // 2. Subtle world-anchored grid lines (scroll smoothly as the player moves!)
     ctx.strokeStyle = 'rgba(20, 24, 34, 0.075)';
@@ -182,18 +182,21 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // 3. Natural Dirt/Stone Forkroads & Pilgrimage Highways across 1000x1000
-    ctx.strokeStyle = 'rgba(116, 104, 86, 0.56)';
+    // 3. High-Contrast Bright Sandy Forkroads & Highways across 10000x10000
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     WORLD_ROADS.forEach((road) => {
-      ctx.lineWidth = Math.max(2.2, road.width * 1.15 * scale);
       ctx.beginPath();
       road.points.forEach(([rx, rz], idx) => {
         const pt = this._worldToRadar(rx, rz, playerPos, size);
         if (idx === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       });
+      ctx.strokeStyle = 'rgba(148, 118, 76, 0.85)';
+      ctx.lineWidth = Math.max(4.0, (road.width * 1.45) * scale);
+      ctx.stroke();
+      ctx.strokeStyle = '#e4cfa8';
+      ctx.lineWidth = Math.max(2.4, (road.width * 0.95) * scale);
       ctx.stroke();
     });
 
@@ -235,8 +238,8 @@ export class Minimap {
     ctx.lineWidth = Math.max(6, 18.4 * scale);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    const minRX = Math.max(-500, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
-    const maxRX = Math.min(500, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
+    const minRX = Math.max(-4960, Math.floor(playerPos.x - RADAR_RADIUS_METERS - 24));
+    const maxRX = Math.min(4960, Math.ceil(playerPos.x + RADAR_RADIUS_METERS + 24));
     let startedRiver = false;
     for (let wx = minRX; wx <= maxRX; wx += 6) {
       const pt = this._worldToRadar(wx, getRiverCenterZ(wx), playerPos, size);
@@ -281,18 +284,13 @@ export class Minimap {
 
     VILLAGES.forEach((v) => {
       const vp = this._worldToRadar(v.x, v.z, playerPos, size);
-      ctx.fillStyle = '#e59d2c';
-      ctx.strokeStyle = '#181a22';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(vp.x, vp.y - 6.5);
-      ctx.lineTo(vp.x + 6, vp.y - 1);
-      ctx.lineTo(vp.x + 4.5, vp.y + 5.5);
-      ctx.lineTo(vp.x - 4.5, vp.y + 5.5);
-      ctx.lineTo(vp.x - 6, vp.y - 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      const rw = Math.max(10, (v.halfW || 56) * 2 * scale);
+      const rd = Math.max(8, (v.halfD || 48) * 2 * scale);
+      ctx.fillStyle = 'rgba(222, 198, 152, 0.82)';
+      ctx.strokeStyle = '#6c4d28';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(vp.x - rw * 0.5, vp.y - rd * 0.5, rw, rd);
+      ctx.strokeRect(vp.x - rw * 0.5, vp.y - rd * 0.5, rw, rd);
     });
 
     const shrinePt = this._worldToRadar(

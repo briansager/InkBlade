@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   getTerrainHeight,
   getWaterSurfaceAt,
+  getRoadInfoAt,
   resolveWorldCollision,
   WATER_LEVEL,
 } from './OpenWorld.js';
@@ -27,8 +28,8 @@ export const MOUNT_CATALOG = {
     shortName: 'INK-STEED',
     seal: '駿',
     cost: 250,
-    speedMult: 1.65,
-    jumpMult: 1.12,
+    speedMult: 2.65,
+    jumpMult: 1.18,
     waterSkim: false,
     trample: false,
     airDash: false,
@@ -37,7 +38,7 @@ export const MOUNT_CATALOG = {
     accentHex: 0x9aa6b8,
     hoofHex: 0xc2ccd8,
     kind: 'horse',
-    desc: 'Swift black-and-silver Jianghu warhorse (1.65x sprint speed) prized by wandering blades.',
+    desc: 'Swift black-and-silver Jianghu warhorse (2.65x gallop speed + road boost) built for the 10000-li realm.',
   },
   crimsonCharger: {
     id: 'crimsonCharger',
@@ -45,8 +46,8 @@ export const MOUNT_CATALOG = {
     shortName: 'BATTLE CHARGER',
     seal: '赤',
     cost: 600,
-    speedMult: 1.8,
-    jumpMult: 1.15,
+    speedMult: 3.0,
+    jumpMult: 1.24,
     waterSkim: false,
     trample: true,
     airDash: false,
@@ -55,7 +56,7 @@ export const MOUNT_CATALOG = {
     accentHex: 0xe0a838,
     hoofHex: 0xff6230,
     kind: 'charger',
-    desc: 'Armored scarlet-barded warhorse (1.80x speed) whose heavy gallop knocks back small roaming mobs.',
+    desc: 'Armored scarlet-barded warhorse (3.0x gallop speed + road boost) whose heavy charge tramples roaming mobs.',
   },
   jadeStag: {
     id: 'jadeStag',
@@ -63,8 +64,8 @@ export const MOUNT_CATALOG = {
     shortName: 'SPIRIT STAG',
     seal: '鹿',
     cost: 1100,
-    speedMult: 1.9,
-    jumpMult: 1.52,
+    speedMult: 3.35,
+    jumpMult: 1.56,
     waterSkim: true,
     trample: false,
     airDash: false,
@@ -73,7 +74,7 @@ export const MOUNT_CATALOG = {
     accentHex: 0xf2ca52,
     hoofHex: 0x5ef5b8,
     kind: 'stag',
-    desc: 'Luminous emerald-and-gold forest stag (1.90x speed, high leap, skims cleanly across rivers & lakes).',
+    desc: 'Luminous emerald-and-gold spirit stag (3.35x speed, high leap, skims cleanly across rivers & lakes).',
   },
   obsidianQilin: {
     id: 'obsidianQilin',
@@ -81,8 +82,8 @@ export const MOUNT_CATALOG = {
     shortName: 'CLOUD-QILIN',
     seal: '麒',
     cost: 2000,
-    speedMult: 2.05,
-    jumpMult: 1.58,
+    speedMult: 3.8,
+    jumpMult: 1.66,
     waterSkim: true,
     trample: true,
     airDash: true,
@@ -91,7 +92,7 @@ export const MOUNT_CATALOG = {
     accentHex: 0xffc845,
     hoofHex: 0xd870ff,
     kind: 'qilin',
-    desc: 'Legendary horned Cloud-Qilin (2.05x speed, water-skimming trot, trample & mid-air double-jump air-dash).',
+    desc: 'Legendary horned Cloud-Qilin (3.8x speed, water-skimming, trample & double-jump air-dash across vast valleys).',
   },
 };
 
@@ -421,7 +422,10 @@ export class MountSystem {
     }
 
     const sprinting = input.isSprinting();
-    const baseSpeed = (sprinting ? 8.8 : 6.4) * cfg.speedMult * pillSpeedMult;
+    // M22: Fast 2.65x-3.8x mount gallop + automatic +22% stamina-free sandy highway speed boost!
+    const onSandyRoad = getRoadInfoAt(this.position.x, this.position.z).onRoad;
+    const roadBoost = onSandyRoad ? 1.22 : 1.0;
+    const baseSpeed = (sprinting ? 9.6 : 7.4) * cfg.speedMult * pillSpeedMult * roadBoost;
 
     // Steering & gallop acceleration
     const targetVel = new THREE.Vector3();

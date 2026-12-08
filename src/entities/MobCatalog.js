@@ -995,79 +995,79 @@ RAW_MOBS.forEach((m) => {
 });
 
 /**
- * M21: 58 Safe Open-World Spawns across the 1000×1000 realm covering ALL 50 unique mob variations!
- * Verified dry & cleanly outside the Broken Hut, Villages, Shrine, all 10 Boss Arenas, Strongholds, River & Lakes.
+ * M22: 58 Safe Open-World Spawns across the 10000×10000 realm covering ALL 50 unique mob variations!
+ * Verified dry & cleanly outside the Broken Hut, Rectangular Towns, Shrine, 10 Boss Arenas, Strongholds, River & Lakes.
  */
 export const ROAMING_SPAWNS = [
-  // A. Broken Hut East Fork, Sakura Mirror Lake & Sanctuary Outskirts (10)
-  { id: 'sp_wolf_1', archetype: 'wolf', x: -162, z: 232 },              // Early Right Fork combat!
-  { id: 'sp_sakura_init_1', archetype: 'sakuraInitiate', x: -118, z: 214 }, // Right Fork woods duel!
-  { id: 'sp_ashigaru_1', archetype: 'ashigaru', x: -46, z: 142 },
-  { id: 'sp_kickboxer_1', archetype: 'barehandedKickboxer', x: -24, z: 86 },
-  { id: 'sp_lotus_guard_1', archetype: 'lotusGuard', x: 34, z: 196 },
-  { id: 'sp_parasol_1', archetype: 'parasolDuelist', x: 148, z: 210 },
-  { id: 'sp_celestial_lotus_1', archetype: 'celestialLotus', x: 142, z: 172 },
-  { id: 'sp_bullfrog_1', archetype: 'bullfrogBrute', x: -34, z: 214 },
-  { id: 'sp_marsh_tortoise_1', archetype: 'marshTortoise', x: 58, z: 74 },
-  { id: 'sp_cliff_hawk_1', archetype: 'cliffStormHawk', x: -56, z: 108 },
+  // A. Broken Hut East Fork, Sakura Mirror Lake & Wayfarer Sanctuary Outskirts (10)
+  { id: 'sp_wolf_1', archetype: 'wolf', x: -1318, z: 1474 },              // Early Right Fork combat!
+  { id: 'sp_sakura_init_1', archetype: 'sakuraInitiate', x: -1248, z: 1470 }, // Right Fork woods duel!
+  { id: 'sp_ashigaru_1', archetype: 'ashigaru', x: -940, z: 1320 },
+  { id: 'sp_kickboxer_1', archetype: 'barehandedKickboxer', x: -640, z: 1040 },
+  { id: 'sp_lotus_guard_1', archetype: 'lotusGuard', x: -120, z: 1760 },
+  { id: 'sp_parasol_1', archetype: 'parasolDuelist', x: 1120, z: 1960 },
+  { id: 'sp_celestial_lotus_1', archetype: 'celestialLotus', x: 1380, z: 1960 },
+  { id: 'sp_bullfrog_1', archetype: 'bullfrogBrute', x: -1020, z: 1460 },
+  { id: 'sp_marsh_tortoise_1', archetype: 'marshTortoise', x: -380, z: 960 },
+  { id: 'sp_cliff_hawk_1', archetype: 'cliffStormHawk', x: -820, z: 1180 },
 
   // B. Emerald Bamboo Sea & Canyon Bluffs — East (11)
-  { id: 'sp_bamboo_spear_1', archetype: 'bambooSpearman', x: 112, z: 54 },
-  { id: 'sp_fan_dancer_1', archetype: 'emeraldFanDancer', x: 158, z: 68 },
-  { id: 'sp_ronin_1', archetype: 'ronin', x: 182, z: -48 },
-  { id: 'sp_bamboo_tiger_1', archetype: 'bambooTiger', x: 220, z: 108 },
-  { id: 'sp_jade_panther_1', archetype: 'jadePanther', x: 312, z: 48 },
-  { id: 'sp_canyon_guard_1', archetype: 'canyonGreatswordGuard', x: 176, z: 136 },
-  { id: 'sp_canyon_lynx_1', archetype: 'canyonLynx', x: 310, z: -22 },
-  { id: 'sp_emerald_qilin_1', archetype: 'emeraldQilin', x: 334, z: 98 },
-  { id: 'sp_ashigaru_2', archetype: 'ashigaru', x: 126, z: -78 },
-  { id: 'sp_ronin_2', archetype: 'ronin', x: 8, z: -108 },
-  { id: 'sp_wolf_2', archetype: 'wolf', x: 192, z: 82 },
+  { id: 'sp_bamboo_spear_1', archetype: 'bambooSpearman', x: 640, z: 660 },
+  { id: 'sp_fan_dancer_1', archetype: 'emeraldFanDancer', x: 1280, z: 540 },
+  { id: 'sp_ronin_1', archetype: 'ronin', x: 1850, z: -260 },
+  { id: 'sp_bamboo_tiger_1', archetype: 'bambooTiger', x: 1820, z: 560 },
+  { id: 'sp_jade_panther_1', archetype: 'jadePanther', x: 2350, z: 440 },
+  { id: 'sp_canyon_guard_1', archetype: 'canyonGreatswordGuard', x: 1450, z: 1120 },
+  { id: 'sp_canyon_lynx_1', archetype: 'canyonLynx', x: 2420, z: -180 },
+  { id: 'sp_emerald_qilin_1', archetype: 'emeraldQilin', x: 2680, z: 620 },
+  { id: 'sp_ashigaru_2', archetype: 'ashigaru', x: 960, z: -560 },
+  { id: 'sp_ronin_2', archetype: 'ronin', x: 16, z: -540 },
+  { id: 'sp_wolf_2', archetype: 'wolf', x: 1640, z: 520 },
 
-  // C. Unorthodox Crimson Ravine — South-East Badlands (6, safely outside 58m Fortress Walls)
-  { id: 'sp_unortho_bandit_1', archetype: 'unorthodoxBandit', x: 192, z: 224 },
-  { id: 'sp_ravine_raider_1', archetype: 'crimsonRavineRaider', x: 222, z: 172 },
-  { id: 'sp_ashen_hyena_1', archetype: 'ashenHyena', x: 184, z: 312 },
-  { id: 'sp_crimson_oni_1', archetype: 'crimsonOni', x: 376, z: 212 },
-  { id: 'sp_unortho_bandit_2', archetype: 'unorthodoxBandit', x: 334, z: 356 },
-  { id: 'sp_ashen_hyena_2', archetype: 'ashenHyena', x: 224, z: 356 },
+  // C. Unorthodox Crimson Ravine — South-East Badlands (6, safely outside Fortress Walls)
+  { id: 'sp_unortho_bandit_1', archetype: 'unorthodoxBandit', x: 2180, z: 2380 },
+  { id: 'sp_ravine_raider_1', archetype: 'crimsonRavineRaider', x: 2680, z: 2480 },
+  { id: 'sp_ashen_hyena_1', archetype: 'ashenHyena', x: 2240, z: 3120 },
+  { id: 'sp_crimson_oni_1', archetype: 'crimsonOni', x: 3420, z: 2380 },
+  { id: 'sp_unortho_bandit_2', archetype: 'unorthodoxBandit', x: 3280, z: 3140 },
+  { id: 'sp_ashen_hyena_2', archetype: 'ashenHyena', x: 2560, z: 3280 },
 
-  // D. Orthodox Sky-Pavilion Ridge — North-East (6, safely outside 58m Citadel Walls)
-  { id: 'sp_ortho_sword_1', archetype: 'orthodoxSwordsman', x: 204, z: -198 },
-  { id: 'sp_ortho_elder_1', archetype: 'orthodoxElder', x: 214, z: -278 },
-  { id: 'sp_azure_crane_1', archetype: 'azureCrane', x: 372, z: -198 },
-  { id: 'sp_snow_wolf_1', archetype: 'snowSilverWolf', x: 218, z: -348 },
-  { id: 'sp_frost_kitsune_1', archetype: 'frostKitsune', x: 364, z: -358 },
-  { id: 'sp_ortho_sword_2', archetype: 'orthodoxSwordsman', x: 162, z: -154 },
+  // D. Orthodox Sky-Pavilion Ridge — North-East (6, safely outside Citadel Walls)
+  { id: 'sp_ortho_sword_1', archetype: 'orthodoxSwordsman', x: 2520, z: -1620 },
+  { id: 'sp_ortho_elder_1', archetype: 'orthodoxElder', x: 2880, z: -2420 },
+  { id: 'sp_azure_crane_1', archetype: 'azureCrane', x: 3560, z: -2140 },
+  { id: 'sp_snow_wolf_1', archetype: 'snowSilverWolf', x: 2420, z: -3180 },
+  { id: 'sp_frost_kitsune_1', archetype: 'frostKitsune', x: 3480, z: -3260 },
+  { id: 'sp_ortho_sword_2', archetype: 'orthodoxSwordsman', x: 2120, z: -1380 },
 
   // E. Crimson Maple Ruins & Jade Dragon Cataract — North (9)
-  { id: 'sp_naginata_1', archetype: 'naginata', x: -8, z: -158 },
-  { id: 'sp_maple_ronin_1', archetype: 'crimsonMapleRonin', x: -72, z: -208 },
-  { id: 'sp_pyro_1', archetype: 'scarletPyromancer', x: 74, z: -214 },
-  { id: 'sp_fire_kitsune_1', archetype: 'fireKitsune', x: 58, z: -144 },
-  { id: 'sp_dire_wolf_1', archetype: 'crimsonDireWolf', x: -56, z: -138 },
-  { id: 'sp_tengu_1', archetype: 'tenguWarrior', x: 112, z: -186 },
-  { id: 'sp_jade_terracotta_1', archetype: 'jadeTerracotta', x: -84, z: -294 },
-  { id: 'sp_stone_kirin_1', archetype: 'stoneKirin', x: -146, z: -236 },
-  { id: 'sp_naginata_2', archetype: 'naginata', x: 10, z: -332 },
+  { id: 'sp_naginata_1', archetype: 'naginata', x: -16, z: -1250 },
+  { id: 'sp_maple_ronin_1', archetype: 'crimsonMapleRonin', x: -460, z: -1880 },
+  { id: 'sp_pyro_1', archetype: 'scarletPyromancer', x: 480, z: -1940 },
+  { id: 'sp_fire_kitsune_1', archetype: 'fireKitsune', x: 420, z: -1120 },
+  { id: 'sp_dire_wolf_1', archetype: 'crimsonDireWolf', x: -380, z: -1080 },
+  { id: 'sp_tengu_1', archetype: 'tenguWarrior', x: 980, z: -1550 },
+  { id: 'sp_jade_terracotta_1', archetype: 'jadeTerracotta', x: -720, z: -2620 },
+  { id: 'sp_stone_kirin_1', archetype: 'stoneKirin', x: -1240, z: -2520 },
+  { id: 'sp_naginata_2', archetype: 'naginata', x: 20, z: -2680 },
 
   // F. Golden Ginkgo Summit & Obsidian Demon Peak — West / North-West (9)
-  { id: 'sp_brute_1', archetype: 'brute', x: -148, z: -36 },
-  { id: 'sp_iron_monk_1', archetype: 'ginkgoIronMonk', x: -182, z: -24 },
-  { id: 'sp_staff_disc_1', archetype: 'summitStaffDisciple', x: -206, z: -134 },
-  { id: 'sp_iron_boar_1', archetype: 'ironTuskBoar', x: -76, z: -152 },
-  { id: 'sp_grizzly_1', archetype: 'ginkgoGrizzly', x: -334, z: -74 },
-  { id: 'sp_xiezhi_1', archetype: 'lightningXiezhi', x: -268, z: 24 },
-  { id: 'sp_demon_acolyte_1', archetype: 'demonBloodAcolyte', x: -216, z: -204 },
-  { id: 'sp_demon_sabre_1', archetype: 'demonSabreDisciple', x: -252, z: -368 },
-  { id: 'sp_hellhound_1', archetype: 'obsidianHellhound', x: -386, z: -178 },
+  { id: 'sp_brute_1', archetype: 'brute', x: -1560, z: -760 },
+  { id: 'sp_iron_monk_1', archetype: 'ginkgoIronMonk', x: -1820, z: -280 },
+  { id: 'sp_staff_disc_1', archetype: 'summitStaffDisciple', x: -1980, z: -680 },
+  { id: 'sp_iron_boar_1', archetype: 'ironTuskBoar', x: -720, z: -880 },
+  { id: 'sp_grizzly_1', archetype: 'ginkgoGrizzly', x: -2780, z: -620 },
+  { id: 'sp_xiezhi_1', archetype: 'lightningXiezhi', x: -2420, z: 220 },
+  { id: 'sp_demon_acolyte_1', archetype: 'demonBloodAcolyte', x: -2150, z: -1720 },
+  { id: 'sp_demon_sabre_1', archetype: 'demonSabreDisciple', x: -2720, z: -2480 },
+  { id: 'sp_hellhound_1', archetype: 'obsidianHellhound', x: -3580, z: -2120 },
 
-  // G. Indigo Wisteria Gorge — South-West (7)
-  { id: 'sp_kunai_1', archetype: 'kunai', x: -196, z: 128 },
-  { id: 'sp_poison_shinobi_1', archetype: 'wisteriaPoisonShinobi', x: -212, z: 82 },
-  { id: 'sp_shadow_veil_1', archetype: 'shadowVeilAssassin', x: -264, z: 174 },
-  { id: 'sp_viper_1', archetype: 'wisteriaViper', x: -328, z: 102 },
-  { id: 'sp_acid_toad_1', archetype: 'gorgeAcidToad', x: -294, z: 214 },
-  { id: 'sp_wisp_golem_1', archetype: 'wisteriaWispGolem', x: -212, z: 162 },
-  { id: 'sp_ronin_3', archetype: 'ronin', x: -176, z: 22 },
+  // G. Indigo Wisteria Gorge & Western Roads — South-West (7)
+  { id: 'sp_kunai_1', archetype: 'kunai', x: -1880, z: 1235 },
+  { id: 'sp_poison_shinobi_1', archetype: 'wisteriaPoisonShinobi', x: -2180, z: 960 },
+  { id: 'sp_shadow_veil_1', archetype: 'shadowVeilAssassin', x: -2540, z: 1580 },
+  { id: 'sp_viper_1', archetype: 'wisteriaViper', x: -2920, z: 1120 },
+  { id: 'sp_acid_toad_1', archetype: 'gorgeAcidToad', x: -2740, z: 1680 },
+  { id: 'sp_wisp_golem_1', archetype: 'wisteriaWispGolem', x: -2060, z: 1460 },
+  { id: 'sp_ronin_3', archetype: 'ronin', x: -1240, z: 620 },
 ];

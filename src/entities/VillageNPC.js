@@ -660,6 +660,191 @@ export const VILLAGE_NPC_ROSTER = [
   },
 ];
 
+/**
+ * M22: Clean Orthogonal Street Waypoints & Animated Work Stations inside the 112m x 96m Rectangular Murim Towns!
+ * Zero building collisions: N-S Avenue (dx = -3.4..+3.4), E-W Market Street (dz = -3.4..+3.4),
+ * Forge Frontage (dx = +12.5, dz = -7.5), Stables (dx = -13.5, dz = +8.5), Apothecary (dx = +14, dz = +8.5), Teahouse (dx = -14, dz = -8.5).
+ */
+function buildNpcRoutineForTown(def, cx, cz) {
+  const role = def.role || 'townsfolk';
+  const idHash = def.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const lane = (idHash % 3) - 1; // -1, 0, +1 lane offset inside 10m-wide streets
+
+  // Station-bound artisans & service keepers perform active animated work loops at their storefronts!
+  if (role === 'blacksmith') {
+    return {
+      mode: 'work',
+      workType: 'hammer',
+      home: [cx + 11.4, cz - 8.4],
+      yaw: 0.7,
+      waypoints: [],
+    };
+  }
+  if (role === 'alchemist') {
+    return {
+      mode: 'work',
+      workType: 'grind',
+      home: [cx + 15.0, cz + 9.2],
+      yaw: Math.PI,
+      waypoints: [],
+    };
+  }
+  if (role === 'stablemaster') {
+    return {
+      mode: 'work',
+      workType: 'sweep',
+      home: [cx - 15.0, cz + 9.2],
+      yaw: Math.PI,
+      waypoints: [],
+    };
+  }
+  if (role === 'innkeeper') {
+    return {
+      mode: 'work',
+      workType: 'pour',
+      home: [cx - 15.0, cz - 8.8],
+      yaw: 0,
+      waypoints: [],
+    };
+  }
+  if (role === 'elder') {
+    return {
+      mode: 'patrol',
+      workType: 'gesture',
+      speed: 1.55,
+      home: [cx + 3.4, cz + 5.2],
+      yaw: Math.PI,
+      waypoints: [
+        [cx + 3.4, cz + 5.2],
+        [cx + 3.4, cz + 18.0],
+        [cx - 3.4, cz + 18.0],
+        [cx - 3.4, cz + 5.2],
+      ],
+    };
+  }
+  if (role === 'guard') {
+    // Guards march purposefully along the orthogonal N-S & E-W Gate Avenues in pairs!
+    const isNS = idHash % 2 === 0;
+    const side = idHash % 4 < 2 ? 1 : -1;
+    if (isNS) {
+      return {
+        mode: 'patrol',
+        workType: 'salute',
+        speed: 2.35,
+        home: [cx + side * 3.4, cz - 38],
+        yaw: 0,
+        waypoints: [
+          [cx + side * 3.4, cz - 42],
+          [cx + side * 3.4, cz - 6],
+          [cx + side * 3.4, cz + 42],
+          [cx + side * 3.4, cz + 6],
+        ],
+      };
+    }
+    return {
+      mode: 'patrol',
+      workType: 'salute',
+      speed: 2.35,
+      home: [cx - 42, cz + side * 3.4],
+      yaw: Math.PI * 0.5,
+      waypoints: [
+        [cx - 46, cz + side * 3.4],
+        [cx - 6, cz + side * 3.4],
+        [cx + 46, cz + side * 3.4],
+        [cx + 6, cz + side * 3.4],
+      ],
+    };
+  }
+  if (role === 'martial' || def.prop === 'swordSheath') {
+    // Martial instructors & wandering swordsmen practice active strikes along the East/NE courtyard!
+    return {
+      mode: 'work',
+      workType: 'kata',
+      home: [cx + 36.5, cz - 8.4],
+      yaw: 0,
+      waypoints: [],
+    };
+  }
+
+  // Merchants, Scholars, Herbalists & Townsfolk walk multi-waypoint shopping/strolling loops along the sandy streets!
+  const loopVariant = idHash % 4;
+  if (loopVariant === 0) {
+    // Market Street East-West Loop stopping by stalls
+    const lz = lane * 2.2;
+    return {
+      mode: 'patrol',
+      workType: 'inspect',
+      speed: 1.75 + (idHash % 3) * 0.18,
+      home: [cx - 26, cz + lz],
+      yaw: Math.PI * 0.5,
+      waypoints: [
+        [cx - 32, cz + lz],
+        [cx - 10, cz + lz],
+        [cx + 12, cz + lz],
+        [cx + 32, cz + lz],
+        [cx + 12, cz - lz],
+        [cx - 10, cz - lz],
+      ],
+    };
+  }
+  if (loopVariant === 1) {
+    // Main Avenue North-South Stroll
+    const lx = lane * 2.2;
+    return {
+      mode: 'patrol',
+      workType: 'inspect',
+      speed: 1.7 + (idHash % 3) * 0.16,
+      home: [cx + lx, cz - 26],
+      yaw: 0,
+      waypoints: [
+        [cx + lx, cz - 34],
+        [cx + lx, cz - 8],
+        [cx + lx, cz + 14],
+        [cx + lx, cz + 34],
+        [cx - lx, cz + 12],
+        [cx - lx, cz - 10],
+      ],
+    };
+  }
+  if (loopVariant === 2) {
+    // Crossroads Square Market Walk (stopping at all 4 stalls!)
+    return {
+      mode: 'patrol',
+      workType: 'gesture',
+      speed: 1.85,
+      home: [cx - 8.5, cz - 3.6],
+      yaw: Math.PI * 0.5,
+      waypoints: [
+        [cx - 22, cz - 3.6],
+        [cx - 8, cz - 3.6],
+        [cx + 8, cz - 3.6],
+        [cx + 22, cz - 3.6],
+        [cx + 22, cz + 3.6],
+        [cx + 8, cz + 3.6],
+        [cx - 8, cz + 3.6],
+        [cx - 22, cz + 3.6],
+      ],
+    };
+  }
+  // L-shaped Main Avenue -> East Market Street errand loop
+  return {
+    mode: 'patrol',
+    workType: 'inspect',
+    speed: 1.9,
+    home: [cx + 2.8, cz + 26],
+    yaw: Math.PI,
+    waypoints: [
+      [cx + 2.8, cz + 30],
+      [cx + 2.8, cz + 3.2],
+      [cx + 28, cz + 3.2],
+      [cx + 28, cz - 3.2],
+      [cx - 2.8, cz - 3.2],
+      [cx - 2.8, cz - 28],
+      [cx - 2.8, cz + 3.2],
+    ],
+  };
+}
+
 export class VillageNPC {
   constructor(def) {
     this.def = def;
@@ -668,30 +853,40 @@ export class VillageNPC {
     this.title = def.title;
     this.role = def.role;
     this.villageId = def.villageId;
-    this.baseYaw = def.yaw || 0;
-    this.currentYaw = this.baseYaw;
     this.animTime = Math.random() * 10;
 
-    // Dynamically map NPC offset onto the active 1000x1000 village center!
+    // M22: Place NPCs cleanly onto rectangular town avenues/stations with active daily routines!
     const village = VILLAGES.find((v) => v.id === def.villageId);
-    const oldCx = def.villageId === 'cloudMistOutpost' ? -78 : 46;
-    const oldCz = def.villageId === 'cloudMistOutpost' ? -54 : 78;
-    const wx = village ? village.x + (def.x - oldCx) : def.x;
-    const wz = village ? village.z + (def.z - oldCz) : def.z;
+    const cx = village ? village.x : def.x;
+    const cz = village ? village.z : def.z;
+    this.routine = buildNpcRoutineForTown(def, cx, cz);
 
-    const y = getTerrainHeight(wx, wz);
-    this.position = new THREE.Vector3(wx, y, wz);
+    const startX = this.routine.home[0];
+    const startZ = this.routine.home[1];
+    this.baseYaw = this.routine.yaw ?? def.yaw ?? 0;
+    this.currentYaw = this.baseYaw;
+    this.waypointIdx = 0;
+    this.pauseTimer = this.routine.mode === 'patrol' ? Math.random() * 2.4 : 0;
+    this.isWalking = false;
+
+    const y = getTerrainHeight(startX, startZ);
+    this.position = new THREE.Vector3(startX, y, startZ);
 
     this.root = new THREE.Group();
     this.root.position.copy(this.position);
     this.root.rotation.y = this.baseYaw;
+
+    this.leftArmPivot = null;
+    this.rightArmPivot = null;
+    this.leftLegPivot = null;
+    this.rightLegPivot = null;
 
     this._buildVisualRig(def);
     applyInkOutline(this.root, { thickness: 0.018 });
   }
 
   _buildVisualRig(d) {
-    // M21: Match Player Heroic Height (~1.22x) with 75-80% Player Anatomical Fidelity!
+    // M21/M22: Match Player Heroic Height (~1.22x) with Articulated Limbs for Active Daily Routines!
     const sc = (d.heightScale || 1.0) * 1.22;
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.scale.setScalar(sc);
@@ -702,7 +897,6 @@ export class VillageNPC {
       roughness: 0.72,
       metalness: 0.08,
     });
-    // Subtle Fresnel ink-rim highlight matching player silhouette readability
     robeMat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <dithering_fragment>',
@@ -718,24 +912,31 @@ export class VillageNPC {
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x624024, roughness: 0.8 });
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.34, metalness: 0.78 });
 
-    // Articulated boots, calves & flared pleated hakama trouser legs
-    [-0.125, 0.125].forEach((lx) => {
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.22), darkMat);
-      boot.position.set(lx, 0.06, 0.03);
-      boot.castShadow = true;
-      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.36, 8), darkMat);
-      calf.position.set(lx, 0.28, 0);
-      calf.castShadow = true;
-      const hakamaLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.155, 0.46, 8), robeMat);
-      hakamaLeg.position.set(lx, 0.62, 0);
+    // Articulated Hip Leg Pivots (boots, calves & flared pleated hakama trouser legs!)
+    [-1, 1].forEach((side) => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(side * 0.125, 0.78, 0);
+
+      const hakamaLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.155, 0.44, 8), robeMat);
+      hakamaLeg.position.y = -0.2;
       hakamaLeg.castShadow = true;
-      this.bodyGroup.add(boot, calf, hakamaLeg);
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.36, 8), darkMat);
+      calf.position.y = -0.5;
+      calf.castShadow = true;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.22), darkMat);
+      boot.position.set(0, -0.72, 0.03);
+      boot.castShadow = true;
+
+      legPivot.add(hakamaLeg, calf, boot);
+      this.bodyGroup.add(legPivot);
+      if (side < 0) this.leftLegPivot = legPivot;
+      else this.rightLegPivot = legPivot;
     });
 
     // Front & back pleated hakama skirt panels over pelvis
-    const lowerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.32, 0.52, 10), robeMat);
+    const lowerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.31, 0.42, 10), robeMat);
     lowerSkirt.scale.set(1.08, 1.0, 0.84);
-    lowerSkirt.position.y = 0.64;
+    lowerSkirt.position.y = 0.7;
     lowerSkirt.castShadow = true;
     this.bodyGroup.add(lowerSkirt);
 
@@ -765,30 +966,36 @@ export class VillageNPC {
       this.bodyGroup.add(lapel);
     });
 
-    // Sculpted Shoulder Deltoids, Upper Arms, Forearm Bracers (Kote) & Hands
+    // Articulated Shoulder Pivots (Deltoids, Upper Arms, Forearm Bracers & Hands)
     [-1, 1].forEach((side) => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.31, 1.42, 0);
+
       const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 7), robeMat);
       shoulder.scale.set(1.1, 0.9, 1.0);
-      shoulder.position.set(side * 0.3, 1.42, 0);
       shoulder.castShadow = true;
 
       const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.3, 8), robeMat);
-      upperArm.position.set(side * 0.33, 1.25, 0.03);
-      upperArm.rotation.z = side * 0.14;
+      upperArm.position.set(side * 0.02, -0.17, 0.02);
+      upperArm.rotation.z = side * 0.1;
       upperArm.castShadow = true;
 
       const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.26, 8), darkMat);
-      bracer.position.set(side * 0.35, 1.02, 0.1);
-      bracer.rotation.x = -0.34;
+      bracer.position.set(side * 0.04, -0.39, 0.08);
+      bracer.rotation.x = -0.32;
       bracer.castShadow = true;
 
       const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.015, 6, 12), trimMat);
       cuff.rotation.x = Math.PI * 0.5;
-      cuff.position.set(side * 0.35, 1.12, 0.06);
+      cuff.position.set(side * 0.04, -0.3, 0.05);
 
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 7, 7), skinMat);
-      hand.position.set(side * 0.36, 0.89, 0.16);
-      this.bodyGroup.add(shoulder, upperArm, bracer, cuff, hand);
+      hand.position.set(side * 0.05, -0.52, 0.14);
+
+      armPivot.add(shoulder, upperArm, bracer, cuff, hand);
+      this.bodyGroup.add(armPivot);
+      if (side < 0) this.leftArmPivot = armPivot;
+      else this.rightArmPivot = armPivot;
     });
 
     // Neck + Articulated Head Group with Eyes & Expressive Eyebrows
@@ -983,28 +1190,121 @@ export class VillageNPC {
 
   update(dt, playerPos) {
     this.animTime += dt;
-    // Gentle idle breathing & sway
-    this.bodyGroup.position.y = Math.sin(this.animTime * 2.1) * 0.022;
-    this.bodyGroup.rotation.z = Math.sin(this.animTime * 1.15) * 0.015;
 
-    if (this.serviceOrb) {
-      this.serviceOrb.position.y = 2.25 + Math.sin(this.animTime * 2.8) * 0.08;
-      this.serviceOrb.rotation.y += dt * 1.8;
-    }
-
-    // Turn gently toward player when nearby
-    let targetYaw = this.baseYaw;
+    // Distance cull distant towns so 30 active NPCs cost ~0ms when exploring far away!
+    let distToPlayerSq = Infinity;
+    let dxP = 0;
+    let dzP = 0;
     if (playerPos) {
-      const dx = playerPos.x - this.position.x;
-      const dz = playerPos.z - this.position.z;
-      if (dx * dx + dz * dz < 64) {
-        targetYaw = Math.atan2(dx, dz);
-      }
+      dxP = playerPos.x - this.position.x;
+      dzP = playerPos.z - this.position.z;
+      distToPlayerSq = dxP * dxP + dzP * dzP;
     }
+    if (distToPlayerSq > 165 * 165) return;
+
+    const playerClose = distToPlayerSq < 4.5 * 4.5;
+    let targetYaw = this.baseYaw;
+    this.isWalking = false;
+
+    // 1. Multi-Waypoint Street Patrol / Shopping / Guard Loop (pauses cleanly when player talks!)
+    if (this.routine && this.routine.mode === 'patrol' && this.routine.waypoints.length >= 2) {
+      if (playerClose) {
+        targetYaw = Math.atan2(dxP, dzP);
+      } else if (this.pauseTimer > 0) {
+        this.pauseTimer = Math.max(0, this.pauseTimer - dt);
+        targetYaw = this.currentYaw;
+      } else {
+        const wp = this.routine.waypoints[this.waypointIdx % this.routine.waypoints.length];
+        const dx = wp[0] - this.position.x;
+        const dz = wp[1] - this.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.75) {
+          this.waypointIdx = (this.waypointIdx + 1) % this.routine.waypoints.length;
+          // Pause briefly at market stalls / intersections to inspect, bow or gesture!
+          this.pauseTimer = this.role === 'guard' ? 1.0 + (this.waypointIdx % 2) * 0.6 : 2.1 + (this.waypointIdx % 3) * 0.7;
+          targetYaw = this.currentYaw;
+        } else {
+          const spd = this.routine.speed || 1.8;
+          this.position.x += (dx / dist) * spd * dt;
+          this.position.z += (dz / dist) * spd * dt;
+          this.position.y = getTerrainHeight(this.position.x, this.position.z);
+          this.root.position.copy(this.position);
+          targetYaw = Math.atan2(dx, dz);
+          this.isWalking = true;
+        }
+      }
+    } else if (distToPlayerSq < 8.0 * 8.0) {
+      targetYaw = Math.atan2(dxP, dzP);
+    }
+
+    // Smooth yaw turn
     let diff = targetYaw - this.currentYaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    this.currentYaw += diff * Math.min(1, dt * 4.5);
+    this.currentYaw += diff * Math.min(1, dt * 6.0);
     this.root.rotation.y = this.currentYaw;
+
+    // 2. Articulated Walk Stride vs Active Station Work Loop Animations!
+    const t = this.animTime;
+    if (this.isWalking) {
+      const stride = Math.sin(t * 6.8);
+      this.bodyGroup.position.y = Math.abs(stride) * 0.045;
+      this.bodyGroup.rotation.z = stride * 0.035;
+      if (this.leftLegPivot) this.leftLegPivot.rotation.x = stride * 0.42;
+      if (this.rightLegPivot) this.rightLegPivot.rotation.x = -stride * 0.42;
+      if (this.leftArmPivot) this.leftArmPivot.rotation.x = -stride * 0.34;
+      if (this.rightArmPivot) this.rightArmPivot.rotation.x = stride * 0.34;
+      if (this.headGroup) this.headGroup.rotation.y = Math.sin(t * 1.4) * 0.14;
+    } else {
+      // Reset legs smoothly to standing stance
+      if (this.leftLegPivot) this.leftLegPivot.rotation.x *= Math.exp(-10 * dt);
+      if (this.rightLegPivot) this.rightLegPivot.rotation.x *= Math.exp(-10 * dt);
+      this.bodyGroup.position.y = Math.sin(t * 2.2) * 0.02;
+
+      const wt = this.routine ? this.routine.workType : 'inspect';
+      if (playerClose) {
+        // Polite greeting nod / attentive posture when player approaches to speak!
+        this.bodyGroup.rotation.z = 0;
+        if (this.rightArmPivot) this.rightArmPivot.rotation.x = -0.35 + Math.sin(t * 2.4) * 0.06;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.22;
+        if (this.headGroup) this.headGroup.rotation.x = Math.sin(t * 2.0) * 0.06;
+      } else if (wt === 'hammer') {
+        // Master Blacksmith rhythmic anvil hammering strike!
+        const strike = Math.pow(Math.max(0, Math.sin(t * 4.6)), 3);
+        if (this.rightArmPivot) this.rightArmPivot.rotation.x = -1.45 + strike * 1.65;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.55;
+        this.bodyGroup.rotation.x = strike * 0.12;
+      } else if (wt === 'grind') {
+        // Apothecary rhythmic herb grinding & elixir mixing
+        if (this.rightArmPivot) {
+          this.rightArmPivot.rotation.x = -0.78 + Math.sin(t * 5.2) * 0.18;
+          this.rightArmPivot.rotation.z = Math.cos(t * 5.2) * 0.14;
+        }
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.68;
+      } else if (wt === 'kata') {
+        // Martial Instructor demonstrating rhythmic open-palm & punch forms!
+        const wave = Math.sin(t * 3.8);
+        if (this.rightArmPivot) this.rightArmPivot.rotation.x = -0.8 + wave * 0.72;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.8 - wave * 0.72;
+        this.bodyGroup.rotation.y = wave * 0.22;
+      } else if (wt === 'sweep' || wt === 'pour') {
+        // Stablemaster sweeping hay / Innkeeper pouring tea
+        const sw = Math.sin(t * 3.2);
+        if (this.rightArmPivot) this.rightArmPivot.rotation.x = -0.65 + sw * 0.28;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.5 - sw * 0.22;
+        this.bodyGroup.rotation.z = sw * 0.04;
+      } else {
+        // Inspecting stalls / greeting & gesturing along the street
+        const g = Math.sin(t * 2.6);
+        if (this.rightArmPivot) this.rightArmPivot.rotation.x = -0.4 + Math.max(0, g) * 0.35;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -0.15;
+        if (this.headGroup) this.headGroup.rotation.y = Math.sin(t * 1.7) * 0.24;
+      }
+    }
+
+    if (this.serviceOrb) {
+      this.serviceOrb.position.y = 2.25 + Math.sin(t * 2.8) * 0.08;
+      this.serviceOrb.rotation.y += dt * 1.8;
+    }
   }
 }

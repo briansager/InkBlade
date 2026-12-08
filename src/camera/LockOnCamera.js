@@ -7,7 +7,7 @@ const MAX_PITCH = THREE.MathUtils.degToRad(52);
 export class LockOnCamera {
   constructor(aspect) {
     this.baseFov = 48;
-    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.12, 460);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.12, 2600);
 
     this.isLockedOn = false;
 
