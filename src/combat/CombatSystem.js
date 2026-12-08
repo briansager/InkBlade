@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BossAI } from './BossAI.js';
 import { resolveWorldCollision } from '../world/OpenWorld.js';
 import { WEAPON_CATALOG } from '../progression/Inventory.js';
+import { getMartialManual } from '../progression/MartialManuals.js';
 
 const DEFLECT_WINDOW = 0.21;
 const GHOSTSTEP_WINDOW = 0.26;
@@ -1743,6 +1744,10 @@ export class CombatSystem {
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
     this.slowMoScale = 1.0;
+    // M23: Secret Martial Arts Ultimate ([R]) Cooldown & Multi-Wave Queue
+    this.ultimateCooldown = 0;
+    this.ultimateMaxCooldown = 9.0;
+    this._ultimateWaves = [];
 
     this.playerComboStep = 0;
     this.comboResetTimer = 0;
@@ -2141,6 +2146,10 @@ export class CombatSystem {
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
     this.slowMoScale = 1.0;
+    // M23: Secret Martial Arts Ultimate ([R]) Cooldown & Multi-Wave Queue
+    this.ultimateCooldown = 0;
+    this.ultimateMaxCooldown = 9.0;
+    this._ultimateWaves = [];
     this.playerComboStep = 0;
     this.comboResetTimer = 0;
     this.duelEnded = false;
@@ -3620,6 +3629,209 @@ export class CombatSystem {
       }
     }
     return pActive;
+  }
+
+  /**
+   * M23: Ticks Secret Martial Art Ultimate ([R]) cooldown and fires queued multi-wave strikes
+   * (e.g. Crimson Lotus Cyclone 3-hit vortex, Ten-Thousand-Sword Sky Rain 4-wave barrage, Nine-Nether detonation).
+   */
+  updateUltimateSystem(dt, bosses = [], roamingEnemies = [], onRoamingKilled = null) {
+    if (this.ultimateCooldown > 0) {
+      this.ultimateCooldown = Math.max(0, this.ultimateCooldown - dt);
+    }
+    if (!this._ultimateWaves || this._ultimateWaves.length === 0) return;
+
+    for (let i = this._ultimateWaves.length - 1; i >= 0; i--) {
+      const w = this._ultimateWaves[i];
+      w.delay -= dt;
+      if (w.delay <= 0) {
+        this._executeUltimatePulse(w.manual, w.waveIdx, w.totalWaves, bosses, roamingEnemies, onRoamingKilled);
+        this._ultimateWaves.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * M23: Triggers the currently equipped Secret Martial Art Ultimate ([R] Key) — Tiers I through V!
+   */
+  triggerSecretMartialArt(bosses = [], roamingEnemies = [], onRoamingKilled = null) {
+    const p = this.player;
+    if (!p || p.isDead || p.isStaggered || p.healTimer > 0) return false;
+    if (this.ultimateCooldown > 0.05) {
+      this._emitCallout(`ULTIMATE COOLING · ${this.ultimateCooldown.toFixed(1)}s`, 'neutral');
+      return true;
+    }
+
+    const manual = this.inventory ? this.inventory.getEquippedManual() : getMartialManual('galeBladeCrescent');
+    this.ultimateCooldown = manual.cooldown;
+    this.ultimateMaxCooldown = manual.cooldown;
+
+    // Dramatic martial pose & Qi flare on player
+    p.isGuarding = false;
+    p.triggerQiPulse(1.25, manual.colorHex);
+    const animKey =
+      manual.id === 'crimsonLotusCyclone'
+        ? 'heavySpin'
+        : manual.id === 'eightTrigramCrusher' || manual.id === 'nineNetherAnnihilation'
+          ? 'bareHeavy'
+          : 'odachiHeavy';
+    this._startAttack(p, animKey);
+    if (p.attack) p.attack.hasHit = true; // Damage is delivered cleanly by the Secret Art pulse waves
+
+    // Tier V Nine-Nether pulls surrounding enemies inward before the catastrophic detonation!
+    if (manual.id === 'nineNetherAnnihilation') {
+      const pullTargets = [...bosses, ...roamingEnemies];
+      for (let i = 0; i < pullTargets.length; i++) {
+        const t = pullTargets[i];
+        if (!t || t.isDead || (t.root && !t.root.visible)) continue;
+        const dx = p.position.x - t.position.x;
+        const dz = p.position.z - t.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 2.8 && dist <= manual.range + 2.5) {
+          const pullStrength = t.isBoss ? 5.5 : 10.5;
+          const v = t.velocity || t.knockbackVel;
+          if (v) {
+            v.x += (dx / dist) * pullStrength;
+            v.z += (dz / dist) * pullStrength;
+          }
+        }
+      }
+    }
+
+    // Fire immediate Wave 0 + queue remaining multi-hit waves for Cyclone / Sky Rain / Annihilation!
+    const totalWaves = Math.max(1, manual.hits || 1);
+    this._executeUltimatePulse(manual, 0, totalWaves, bosses, roamingEnemies, onRoamingKilled);
+    const waveInterval = manual.id === 'nineNetherAnnihilation' ? 0.34 : 0.19;
+    for (let w = 1; w < totalWaves; w++) {
+      this._ultimateWaves.push({
+        manual,
+        waveIdx: w,
+        totalWaves,
+        delay: w * waveInterval,
+      });
+    }
+
+    this._emitCallout(`${manual.seal} · ${manual.shortName}`, manual.tier >= 4 ? 'crimson' : 'gold');
+    return true;
+  }
+
+  _executeUltimatePulse(manual, waveIdx, totalWaves, bosses, roamingEnemies, onRoamingKilled) {
+    const p = this.player;
+    if (!p || p.isDead) return;
+
+    const origin = p.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+    const fwdX = Math.sin(p.facingYaw);
+    const fwdZ = Math.cos(p.facingYaw);
+
+    // Tier-Distinct Procedural 3D VFX & Layered Audio
+    this.impactVfx.spawnPostureBreak(origin, manual.colorHex);
+    if (manual.id === 'galeBladeCrescent') {
+      const frontPt = p.position.clone().add(new THREE.Vector3(fwdX * 3.8, 1.15, fwdZ * 3.8));
+      this.impactVfx.spawnSparks(frontPt, new THREE.Vector3(fwdX, 0.3, fwdZ), true, manual.colorHex);
+      this.audio.playWhoosh(true, 'ironFan');
+    } else if (manual.id === 'crimsonLotusCyclone') {
+      const ang = waveIdx * 2.1;
+      const ringPt = p.position.clone().add(new THREE.Vector3(Math.cos(ang) * 3.2, 1.1, Math.sin(ang) * 3.2));
+      this.impactVfx.spawnSparks(ringPt, new THREE.Vector3(Math.cos(ang), 0.35, Math.sin(ang)), true, 0xff5268);
+      this.audio.playWhoosh(true, 'steelUmbrella');
+    } else if (manual.id === 'eightTrigramCrusher') {
+      this.impactVfx.spawnPostureBreak(p.position.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xffcb48);
+      this.impactVfx.spawnPerfectDodgeBurst(p.position);
+      this.audio.playPostureBreak();
+    } else if (manual.id === 'tenThousandSwordRain') {
+      for (let s = 0; s < 5; s++) {
+        const a = (s / 5) * Math.PI * 2 + waveIdx * 0.7;
+        const r = 2.5 + ((s * 3 + waveIdx) % 5) * 1.9;
+        const strikePt = new THREE.Vector3(p.position.x + Math.cos(a) * r, p.position.y + 0.3, p.position.z + Math.sin(a) * r);
+        this.impactVfx.spawnSparks(strikePt, new THREE.Vector3(0, -1, 0), true, s % 2 === 0 ? 0x52d2ff : 0xffdf70);
+      }
+      this.audio.playDeflect();
+    } else if (manual.id === 'nineNetherAnnihilation') {
+      this.impactVfx.spawnPostureBreak(origin, waveIdx === 0 ? 0xc848ff : 0xff2848);
+      this.impactVfx.spawnPerfectDodgeBurst(p.position);
+      this.audio.playExecution();
+    }
+
+    this.camera.addTrauma(Math.min(0.95, 0.34 + manual.tier * 0.11));
+    this.camera.triggerFovPunch(-3.2 - manual.tier * 0.5, 0.26);
+
+    // Compute 5-Tier Weapon + Progression + Pill Scaled Secret Art Damage
+    const wDef = WEAPON_CATALOG[p.weaponType] || WEAPON_CATALOG.barehanded;
+    const weaponTierMult = this.inventory ? this.inventory.getDamageMultiplier(p.weaponType) : 1.0;
+    const pm = this.progression ? this.progression.getComputedModifiers() : null;
+    const progMult = pm ? Math.max(pm.atkMult || 1.0, pm.spiAtkMult || 1.0) : 1.0;
+    const pillMult = p.pillBuffs && p.pillBuffs.xuesha > 0 ? 1.35 : 1.0;
+    const armorQiMult = p.armorModifiers ? p.armorModifiers.qiCritMult || 1.0 : 1.0;
+    const waveDmg = Math.max(
+      18,
+      Math.round((wDef.baseAtk * weaponTierMult * manual.damageMult * progMult * pillMult * armorQiMult) / totalWaves)
+    );
+    const wavePos = Math.max(15, Math.round(manual.postureDamage / totalWaves));
+
+    let anyHit = false;
+    const hitBoss = (b) => {
+      if (!b || b.isDead || !b.root.visible || b.isTransitioning) return;
+      const dx = b.position.x - p.position.x;
+      const dz = b.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > manual.range + (b.radius || 0.8)) return;
+      if (manual.arcCos > -0.95 && dist > 1.8) {
+        const dot = (dx * fwdX + dz * fwdZ) / dist;
+        if (dot < manual.arcCos) return;
+      }
+      anyHit = true;
+      const outDir = dist > 0.01 ? new THREE.Vector3(dx / dist, 0.22, dz / dist) : new THREE.Vector3(fwdX, 0.22, fwdZ);
+      if (manual.tier >= 3 && b.isGuarding) b.isGuarding = false;
+      const dealt = b.isStaggered ? Math.round(waveDmg * 1.35) : waveDmg;
+      b.hp = Math.max(0, b.hp - dealt);
+      b.posture = Math.max(0, b.posture - wavePos);
+      b.hitFlashTimer = 0.16;
+      b.velocity.addScaledVector(outDir, manual.knockback * 0.55);
+      this.impactVfx.spawnInkHit(b.getCenterWorld(new THREE.Vector3()), outDir, true);
+      if (this.onDamageNumber) {
+        this.onDamageNumber(dealt, b.position.clone().add(new THREE.Vector3(0, 2.0, 0)), 'crit');
+      }
+      if (b.hp <= 0) {
+        this._triggerDeath(b);
+      } else if (b.posture <= 0 && !b.isStaggered) {
+        this._triggerPostureBreak(b);
+      } else if (b === this.boss) {
+        this._checkPhase2Trigger();
+      }
+    };
+
+    const hitRoamer = (e) => {
+      if (!e || e.isDead || !e.root.visible) return;
+      const dx = e.position.x - p.position.x;
+      const dz = e.position.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > manual.range + (e.radius || 0.6)) return;
+      if (manual.arcCos > -0.95 && dist > 1.8) {
+        const dot = (dx * fwdX + dz * fwdZ) / dist;
+        if (dot < manual.arcCos) return;
+      }
+      anyHit = true;
+      const outDir = dist > 0.01 ? new THREE.Vector3(dx / dist, 0.25, dz / dist) : new THREE.Vector3(fwdX, 0.25, fwdZ);
+      if (manual.tier >= 3) e.isGuarding = false;
+      const dealt = e.isStaggered ? Math.round(waveDmg * 1.4) : waveDmg;
+      const killed = e.takeDamage(dealt, wavePos, outDir, manual.knockback);
+      this.impactVfx.spawnInkHit(e.position.clone().add(new THREE.Vector3(0, 1.1, 0)), outDir, true);
+      if (this.onDamageNumber) {
+        this.onDamageNumber(dealt, e.position.clone().add(new THREE.Vector3(0, 1.45, 0)), 'crit');
+      }
+      if (killed && onRoamingKilled) {
+        this.impactVfx.spawnPostureBreak(e.position.clone().add(new THREE.Vector3(0, 0.9, 0)), manual.colorHex);
+        onRoamingKilled(e);
+      }
+    };
+
+    for (let i = 0; i < bosses.length; i++) hitBoss(bosses[i]);
+    for (let i = 0; i < roamingEnemies.length; i++) hitRoamer(roamingEnemies[i]);
+
+    if (anyHit) {
+      this.audio.playSlashHit(true, p.weaponType);
+      this.triggerHitstop(0.055);
+    }
   }
 
   /**

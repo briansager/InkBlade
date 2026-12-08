@@ -84,6 +84,7 @@ export class FactionCrowdSystem {
     this.disciples = []; // 291 instanced disciples (97 per faction)
     this.lieutenants = []; // 9 named interactive [E] lieutenants (3 per faction)
     this.activeFighters = []; // Up to 6 live promoted RoamingEnemy fighters
+    this.gauntletGuardians = []; // M23: 18 Elite Gate Guardians (3 Tier-1 + 3 Tier-2 per Citadel!)
     this._strongholdDirty = { orthodox: true, unorthodox: true, demon: true };
     this._promoteCooldown = 0;
     this._provokeCooldown = 0;
@@ -95,34 +96,26 @@ export class FactionCrowdSystem {
     this._zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
 
     this._buildAllStrongholdPopulations();
+    this._buildGauntletGuardians();
     this._buildInstancedMeshes();
     this._buildLieutenantMeshes();
     this._updateAllInstanceMatrices(true);
   }
 
-  _safePlacePoint(x, z, cx, cz) {
-    // Keep strictly outside central r = 28.0m boss floor and push out of any building/wall collider
+  _safePlacePoint(x, z, bossX, bossZ) {
+    // Keep strictly outside Tier-3 summit boss combat floor (r = 30m) and push out of any building/wall collider
     let px = x;
     let pz = z;
-    const dx = px - cx;
-    const dz = pz - cz;
+    const dx = px - bossX;
+    const dz = pz - bossZ;
     const dist = Math.hypot(dx, dz);
-    if (dist < 28.4) {
+    if (dist < 31.0) {
       const a = Math.atan2(dz, dx);
-      px = cx + Math.cos(a) * 28.6;
-      pz = cz + Math.sin(a) * 28.6;
+      px = bossX + Math.cos(a) * 32.0;
+      pz = bossZ + Math.sin(a) * 32.0;
     }
     const v = new THREE.Vector3(px, getTerrainHeight(px, pz), pz);
     resolveWorldCollision(v, 0.72);
-    // Re-check distance from central boss floor after collider push
-    const dx2 = v.x - cx;
-    const dz2 = v.z - cz;
-    const dist2 = Math.hypot(dx2, dz2);
-    if (dist2 < 27.8) {
-      const a = Math.atan2(dz2, dx2);
-      v.x = cx + Math.cos(a) * 28.2;
-      v.z = cz + Math.sin(a) * 28.2;
-    }
     v.y = getTerrainHeight(v.x, v.z);
     return v;
   }
@@ -132,11 +125,13 @@ export class FactionCrowdSystem {
       const factionId = sh.id;
       const cx = sh.x;
       const cz = sh.z;
-      const gateDir = sh.gatePos.z > cz ? 1 : -1; // +1 for Demon & Orthodox (south gate), -1 for Unorthodox (north gate)
+      const dir = sh.gateDir || 1;
+      const bossX = sh.bossPos ? sh.bossPos.x : cx;
+      const bossZ = sh.bossPos ? sh.bossPos.z : cz - dir * 104;
       const rng = seededRandom(20260 + shIdx * 7919);
 
       const addDisciple = (x, z, tier, role, baseYaw, kataGroup = 0) => {
-        const pos = this._safePlacePoint(x, z, cx, cz);
+        const pos = this._safePlacePoint(x, z, bossX, bossZ);
         this.disciples.push({
           index: this.disciples.length,
           factionId,
@@ -148,7 +143,6 @@ export class FactionCrowdSystem {
           currentYaw: baseYaw,
           kataGroup,
           phase: rng() * Math.PI * 2,
-          // M21: Player-Height Sect Disciples (1.20x–1.24x Outer/Inner, 1.38x Elders!)
           scale: tier === 'elder' ? 1.38 : tier === 'inner' ? 1.25 : 1.19 + rng() * 0.06,
           state: 'instanced', // 'instanced' | 'promoted' | 'defeated'
           respawnTimer: 0,
@@ -156,85 +150,85 @@ export class FactionCrowdSystem {
       };
 
       // ---------------------------------------------------------------------
-      // A. 55 OUTER DISCIPLES (Courtyard kata drills, causeway ranks, gate)
+      // A. 55 OUTER DISCIPLES across TIER 1 LOWER PLAZA (lz = +148 .. +78)
       // ---------------------------------------------------------------------
-      // 1. Two synchronized Martial-Arts Kata Squads (left & right outer courtyard: 16 + 16 = 32)
+      // 1. Two synchronized Martial-Arts Kata Formations flanking Tier 1 Plaza (16 + 16 = 32)
       for (const side of [-1, 1]) {
         for (let row = 0; row < 4; row++) {
           for (let col = 0; col < 4; col++) {
-            const x = cx + side * (9.5 + col * 2.55);
-            const z = cz + gateDir * (29.5 + row * 2.65);
+            const x = cx + side * (22.0 + col * 4.2);
+            const z = cz + dir * (132 - row * 12.0);
             const yaw = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
             addDisciple(x, z, 'outer', 'kata', yaw, side > 0 ? 1 : 2);
           }
         }
       }
-      // 2. Causeway Honor Ranks & Gatehouse Sentries (12)
+      // 2. Torch Avenue Honor Ranks (12)
       for (let i = 0; i < 6; i++) {
-        const z = cz + gateDir * (30.5 + i * 3.4);
-        addDisciple(cx - 5.9, z, 'outer', 'guard', Math.PI * 0.5, 0);
-        addDisciple(cx + 5.9, z, 'outer', 'guard', -Math.PI * 0.5, 0);
+        const z = cz + dir * (142 - i * 12.0);
+        addDisciple(cx - 14.5, z, 'outer', 'guard', Math.PI * 0.5, 0);
+        addDisciple(cx + 14.5, z, 'outer', 'guard', -Math.PI * 0.5, 0);
       }
-      // 3. Outer Gate Approach & Perimeter Patrols (11) -> 32 + 12 + 11 = 55 Outer Disciples!
+      // 3. Mountain Gatehouse Outer Sentries (11) -> 32 + 12 + 11 = 55 Outer Disciples!
       for (let i = 0; i < 11; i++) {
-        const spread = (i - 5) * 2.7;
-        const x = cx + spread + (spread >= 0 ? 3.2 : -3.2);
-        const z = cz + gateDir * (54.2 + (i % 2) * 2.1);
-        const yaw = gateDir > 0 ? 0 : Math.PI;
+        const spread = (i - 5) * 4.2;
+        const x = cx + spread + (spread >= 0 ? 6.0 : -6.0);
+        const z = cz + dir * (164 + (i % 2) * 3.0);
+        const yaw = dir > 0 ? 0 : Math.PI;
         addDisciple(x, z, 'outer', i % 3 === 0 ? 'kata' : 'guard', yaw, 3);
       }
 
       // ---------------------------------------------------------------------
-      // B. 32 INNER CORE DISCIPLES (Inner Quarters verandas, meditation/brawl rings)
+      // B. 32 INNER CORE DISCIPLES across TIER 2 MIDDLE COURTYARD (lz = +26 .. -34)
       // ---------------------------------------------------------------------
-      // 1. West & East Inner Quarters Veranda Ranks (10 + 10 = 20)
+      // 1. West & East Monumental Quarter Hall Veranda Ranks (10 + 10 = 20)
       for (const side of [-1, 1]) {
         for (let i = 0; i < 10; i++) {
           const row = i % 2;
           const col = Math.floor(i / 2);
-          const x = cx + side * (29.4 + row * 2.2);
-          const z = cz + gateDir * (-11 + col * 5.2);
+          const x = cx + side * (44.0 + row * 3.2);
+          const z = cz + dir * (22 - col * 13.0);
           const yaw = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
           addDisciple(x, z, 'inner', row === 0 ? 'kata' : 'guard', yaw, side > 0 ? 4 : 5);
         }
       }
-      // 2. Northern/Southern Inner Sanctuary Terrace & Brawl-Pit/Meditation Rings (12) -> 20 + 12 = 32 Inner!
+      // 2. Tier 2 Ceremonial Martial Ring Squads (6 + 6 = 12) -> 20 + 12 = 32 Inner!
       for (const side of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * Math.PI * 2;
-          const ringCx = cx + side * 21.0;
-          const ringCz = cz + gateDir * -15.5;
-          const x = ringCx + Math.cos(ang) * 5.6;
-          const z = ringCz + Math.sin(ang) * 5.6;
+          const ringCx = cx + side * 28.0;
+          const ringCz = cz - dir * 6.0;
+          const x = ringCx + Math.cos(ang) * 7.2;
+          const z = ringCz + Math.sin(ang) * 7.2;
           const yaw = Math.atan2(ringCx - x, ringCz - z);
           addDisciple(x, z, 'inner', 'kata', yaw, 6);
         }
       }
 
       // ---------------------------------------------------------------------
-      // C. 10 LAW-ENFORCEMENT ELDERS & PALACE GUARDIANS (Throne Hall approaches)
+      // C. 10 LAW-ENFORCEMENT ELDERS & PALACE GUARDIANS on TIER 3 SUMMIT TERRACE
       // ---------------------------------------------------------------------
       for (const side of [-1, 1]) {
         for (let i = 0; i < 5; i++) {
-          const x = cx + side * (11.5 + i * 2.8);
-          const z = cz + gateDir * (-29.5 - (i % 2) * 2.4);
-          const yaw = gateDir > 0 ? 0 : Math.PI;
+          const x = cx + side * (36.0 + i * 3.8);
+          const z = cz - dir * (92 + (i % 2) * 14.0);
+          const yaw = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
           addDisciple(x, z, 'elder', 'guard', yaw, 0);
         }
       }
 
       // ---------------------------------------------------------------------
-      // D. 3 NAMED INTERACTIVE [E] SECT LIEUTENANTS / ENVOYS (9 total!)
+      // D. 3 NAMED INTERACTIVE [E] SECT LIEUTENANTS / ENVOYS (Tier 1 & Tier 2!)
       // ---------------------------------------------------------------------
       const facDef = FACTIONS[factionId];
       const ltSlots = [
-        { x: cx - 7.4, z: cz + gateDir * 44.5, yaw: Math.PI * 0.35 },
-        { x: cx + 7.4, z: cz + gateDir * 35.5, yaw: -Math.PI * 0.35 },
-        { x: cx - 28.5, z: cz + gateDir * 4.0, yaw: Math.PI * 0.5 },
+        { x: cx - 10.5, z: cz + dir * 138.0, yaw: Math.PI * 0.35 },
+        { x: cx + 10.5, z: cz + dir * 94.0, yaw: -Math.PI * 0.35 },
+        { x: cx - 26.0, z: cz + dir * 18.0, yaw: Math.PI * 0.5 },
       ];
       facDef.lieutenants.forEach((lt, idx) => {
         const slot = ltSlots[idx] || ltSlots[0];
-        const pos = this._safePlacePoint(slot.x, slot.z, cx, cz);
+        const pos = this._safePlacePoint(slot.x, slot.z, bossX, bossZ);
         this.lieutenants.push({
           ...lt,
           factionId,
@@ -248,6 +242,96 @@ export class FactionCrowdSystem {
         });
       });
     });
+  }
+
+  /**
+   * M23: Spawns 18 Elite Progressive Gate Gauntlet Guardians across all 3 Faction Citadels:
+   *  - 3 Tier-1 Outer Gate Guardians guarding Grand Staircase 1 (lz = +74)
+   *  - 3 Tier-2 Inner Hall Elders guarding Grand Staircase 2 (lz = -34)
+   */
+  _buildGauntletGuardians() {
+    this.gauntletGuardians = [];
+    FACTION_STRONGHOLDS.forEach((sh) => {
+      const pal = FACTION_PALETTES[sh.id];
+      const dir = sh.gateDir || 1;
+      const tierConfigs = [
+        {
+          tier: 1,
+          lz: 74,
+          xs: [-8.5, 0, 8.5],
+          archetype: pal.archetypes.inner,
+          labelPrefix: `${sh.shortName.split(' ')[0]} GATE GUARDIAN`,
+          hpMult: 2.4,
+          dmgMult: 1.25,
+        },
+        {
+          tier: 2,
+          lz: -34,
+          xs: [-9.0, 0, 9.0],
+          archetype: pal.archetypes.elder,
+          labelPrefix: `${sh.shortName.split(' ')[0]} INNER ELDER`,
+          hpMult: 3.6,
+          dmgMult: 1.5,
+        },
+      ];
+
+      tierConfigs.forEach((tc) => {
+        tc.xs.forEach((ox, idx) => {
+          const gx = sh.x + ox;
+          const gz = sh.z + dir * tc.lz;
+          const g = new RoamingEnemy({
+            id: `gauntlet_${sh.id}_t${tc.tier}_${idx}`,
+            archetype: tc.archetype,
+            x: gx,
+            z: gz,
+          });
+          g.factionId = sh.id;
+          g.gauntletMeta = { factionId: sh.id, tier: tc.tier };
+          g.name = `${tc.labelPrefix} ${['I', 'II', 'III'][idx]}`;
+          g.maxHp = Math.round(g.maxHp * tc.hpMult);
+          g.hp = g.maxHp;
+          g.maxPosture = Math.round(g.maxPosture * (tc.tier === 2 ? 1.8 : 1.4));
+          g.posture = g.maxPosture;
+          g.attackDmg = Math.round((g.attackDmg || 18) * tc.dmgMult);
+          g.facingYaw = dir > 0 ? 0 : Math.PI;
+          g.root.rotation.y = g.facingYaw;
+          if (g._redrawBar) g._redrawBar(false);
+          this.scene.add(g.root);
+          this.gauntletGuardians.push(g);
+        });
+      });
+    });
+  }
+
+  getAllLiveFighters() {
+    const out = [...this.activeFighters];
+    for (let i = 0; i < this.gauntletGuardians.length; i++) {
+      const g = this.gauntletGuardians[i];
+      if (!g.isDead && g.root.visible) out.push(g);
+    }
+    return out;
+  }
+
+  /**
+   * Checks if defeating an elite Gauntlet Guardian completes its Tier 1 or Tier 2 Gate Gauntlet!
+   */
+  onGuardianSlain(enemy, factionSystem) {
+    if (!enemy || !enemy.gauntletMeta || !factionSystem) return null;
+    const { factionId, tier } = enemy.gauntletMeta;
+    const remaining = this.gauntletGuardians.filter(
+      (g) => g.gauntletMeta.factionId === factionId && g.gauntletMeta.tier === tier && !g.isDead
+    ).length;
+    if (remaining > 0) {
+      return { unsealed: false, remaining, factionId, tier };
+    }
+    const res = factionSystem.markCitadelGateCleared(factionId, tier);
+    return {
+      unsealed: true,
+      newlyCleared: res.newlyCleared,
+      faction: res.faction,
+      factionId,
+      tier,
+    };
   }
 
   _buildInstancedMeshes() {
@@ -508,7 +592,7 @@ export class FactionCrowdSystem {
     const activeStrongholds = new Set();
     if (!forceAll && playerPos) {
       for (const sh of FACTION_STRONGHOLDS) {
-        if (Math.hypot(playerPos.x - sh.x, playerPos.z - sh.z) < 118) {
+        if (Math.abs(playerPos.x - sh.x) < 220 && Math.abs(playerPos.z - sh.z) < 240) {
           activeStrongholds.add(sh.id);
         }
       }
@@ -541,6 +625,9 @@ export class FactionCrowdSystem {
     this.group.visible = Boolean(visible);
     this.activeFighters.forEach((f) => {
       if (f.root) f.root.visible = Boolean(visible) && !f.isDead;
+    });
+    this.gauntletGuardians.forEach((g) => {
+      if (g.root) g.root.visible = Boolean(visible) && !g.isDead;
     });
   }
 
@@ -653,7 +740,7 @@ export class FactionCrowdSystem {
     this._strongholdDirty[factionId] = true;
   }
 
-  resetAll() {
+  resetAll(resetGauntlets = false) {
     for (let i = this.activeFighters.length - 1; i >= 0; i--) {
       const f = this.activeFighters[i];
       if (f.root && f.root.parent) f.root.parent.remove(f.root);
@@ -662,6 +749,11 @@ export class FactionCrowdSystem {
     for (let i = 0; i < this.disciples.length; i++) {
       this.disciples[i].state = 'instanced';
       this.disciples[i].respawnTimer = 0;
+    }
+    if (resetGauntlets) {
+      for (let i = 0; i < this.gauntletGuardians.length; i++) {
+        this.gauntletGuardians[i].respawn();
+      }
     }
     this._strongholdDirty = { orthodox: true, unorthodox: true, demon: true };
     this._updateAllInstanceMatrices(true);
@@ -744,12 +836,35 @@ export class FactionCrowdSystem {
       f.update(dt, player);
     }
 
+    // 3.5. Update M23 Progressive Citadel Gate Gauntlet Guardians!
+    for (let i = 0; i < this.gauntletGuardians.length; i++) {
+      const g = this.gauntletGuardians[i];
+      if (g.isDead || !g.root.visible) continue;
+      const meta = g.gauntletMeta;
+      // Stand down peacefully if player holds Respected/Honored standing OR gate already cleared
+      const gateAlreadyOpen = factionSystem && factionSystem.isCitadelGateOpen(meta.factionId, meta.tier);
+      const isFriendly = factionSystem && factionSystem.hasRankAtLeast(meta.factionId, 'respected');
+      if (isFriendly || gateAlreadyOpen) {
+        g.attack = null;
+        g.aiState = 'idle';
+        if (g.barSprite) g.barSprite.visible = false;
+        continue;
+      }
+      if (playerPos) {
+        const dist = Math.hypot(playerPos.x - g.position.x, playerPos.z - g.position.z);
+        if (dist < 42) {
+          g.update(dt, player, false, this.gauntletGuardians);
+        }
+      }
+    }
+
     // 4. Dynamic Hostile Promotion (don't flood boss duel arena while player is actively dueling the Boss!)
     if (playerPos && factionSystem && this._promoteCooldown <= 0 && !engagedBoss) {
       for (const sh of FACTION_STRONGHOLDS) {
         if (!factionSystem.isHostile(sh.id)) continue;
-        const distCenter = Math.hypot(playerPos.x - sh.x, playerPos.z - sh.z);
-        if (distCenter < sh.radius + 8 && distCenter > 26.5) {
+        const inCompound = Math.abs(playerPos.x - sh.x) < sh.halfW + 12 && Math.abs(playerPos.z - sh.z) < sh.halfD + 12;
+        const distBoss = sh.bossPos ? Math.hypot(playerPos.x - sh.bossPos.x, playerPos.z - sh.bossPos.z) : 999;
+        if (inCompound && distBoss > 30.0) {
           if (this.activeFighters.length < MAX_ACTIVE_PROMOTED_FIGHTERS) {
             this._promoteNearestInStronghold(sh.id, playerPos, 2, ngPlusCycle);
             this._promoteCooldown = 1.4;

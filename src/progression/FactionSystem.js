@@ -365,15 +365,27 @@ export class FactionSystem {
       activeDirective: null,
       completedDirectives: 0,
       purchasedSignets: [],
+      // M23: Progressive 3-Tiered Citadel Gate Gauntlet Unseal State
+      gauntletProgress: {
+        orthodox: { tier1: false, tier2: false },
+        unorthodox: { tier1: false, tier2: false },
+        demon: { tier1: false, tier2: false },
+      },
     };
   }
 
   exportState() {
+    const gp = this.state.gauntletProgress || {};
     return {
       standings: { ...this.state.standings },
       activeDirective: this.state.activeDirective ? { ...this.state.activeDirective } : null,
       completedDirectives: this.state.completedDirectives || 0,
       purchasedSignets: [...(this.state.purchasedSignets || [])],
+      gauntletProgress: {
+        orthodox: { tier1: Boolean(gp.orthodox?.tier1), tier2: Boolean(gp.orthodox?.tier2) },
+        unorthodox: { tier1: Boolean(gp.unorthodox?.tier1), tier2: Boolean(gp.unorthodox?.tier2) },
+        demon: { tier1: Boolean(gp.demon?.tier1), tier2: Boolean(gp.demon?.tier2) },
+      },
     };
   }
 
@@ -388,6 +400,14 @@ export class FactionSystem {
       const val = Number(raw.standings?.[id]);
       st[id] = Number.isFinite(val) ? Math.max(-100, Math.min(100, Math.round(val))) : 0;
     }
+    const rawGp = raw.gauntletProgress || {};
+    const gp = {};
+    for (const id of FACTION_IDS) {
+      gp[id] = {
+        tier1: Boolean(rawGp[id]?.tier1),
+        tier2: Boolean(rawGp[id]?.tier2),
+      };
+    }
     this.state = {
       standings: st,
       activeDirective:
@@ -396,7 +416,36 @@ export class FactionSystem {
           : null,
       completedDirectives: Math.max(0, Number(raw.completedDirectives) || 0),
       purchasedSignets: Array.isArray(raw.purchasedSignets) ? [...raw.purchasedSignets] : [],
+      gauntletProgress: gp,
     };
+  }
+
+  isCitadelGateOpen(factionId, tier) {
+    if (this.hasRankAtLeast(factionId, 'respected')) return true;
+    const gp = this.state.gauntletProgress && this.state.gauntletProgress[factionId];
+    if (!gp) return false;
+    return tier === 1 ? Boolean(gp.tier1) : Boolean(gp.tier2);
+  }
+
+  markCitadelGateCleared(factionId, tier) {
+    if (!this.state.gauntletProgress) {
+      this.state.gauntletProgress = this._defaultState().gauntletProgress;
+    }
+    if (!this.state.gauntletProgress[factionId]) {
+      this.state.gauntletProgress[factionId] = { tier1: false, tier2: false };
+    }
+    const key = tier === 1 ? 'tier1' : 'tier2';
+    const wasCleared = Boolean(this.state.gauntletProgress[factionId][key]);
+    this.state.gauntletProgress[factionId][key] = true;
+    return {
+      newlyCleared: !wasCleared,
+      faction: FACTIONS[factionId],
+      tier,
+    };
+  }
+
+  resetGauntlets() {
+    this.state.gauntletProgress = this._defaultState().gauntletProgress;
   }
 
   getStanding(factionId) {

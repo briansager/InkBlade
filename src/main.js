@@ -380,7 +380,8 @@ function updateControlHints(mode) {
       '<span>Z / C</span> Pill &middot; ' +
       '<span>0</span> Barehanded &middot; ' +
       '<span>Q</span> Switch &middot; ' +
-      '<span>R</span> Gourd &middot; ' +
+      '<span>R</span> Secret Art &middot; ' +
+      '<span>H</span> Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
       '<span>M</span> Map &middot; ' +
@@ -434,6 +435,9 @@ function ascendNewGamePlus() {
   slainBossIds.clear();
   inventory.resetChestsForNgPlus();
   world.syncChestsFromInventory(inventory);
+  factionSystem.resetGauntlets();
+  factionCrowd.resetAll(true);
+  world.syncCitadelBarriers(factionSystem);
   inventory.refillGourd();
   hud.updateGourd(inventory);
 
@@ -523,6 +527,12 @@ const blacksmithUI = new BlacksmithUI({
     audio.playWeaponSwitch();
     autoSave();
   },
+  onManualChange: (manual) => {
+    audio.playWeaponSwitch();
+    hud.updateUltimate(manual, combat.ultimateCooldown);
+    hud.showCallout(`SECRET ART EQUIPPED · ${manual.name}`, 'gold');
+    autoSave();
+  },
   onResetBosses: () => {
     reviveAllWorldBosses();
   },
@@ -580,6 +590,7 @@ const factionUI = new FactionUI({
     } else {
       audio.playWeaponSwitch();
     }
+    world.syncCitadelBarriers(factionSystem);
     autoSave();
   },
   onPurchase: () => {
@@ -592,6 +603,7 @@ const factionUI = new FactionUI({
   onDirectiveClaimed: (reward) => {
     audio.playPerfectDodge();
     triggerQiAbsorption(player.position, 18, 0xf5cf64);
+    world.syncCitadelBarriers(factionSystem);
     hud.showBanner(
       'SECT DIRECTIVE COMPLETE',
       `${reward.factionName} · +${reward.standing} STANDING · +${reward.ink} INK · +${reward.stones} STONES · +${reward.xp} XP`,
@@ -1172,8 +1184,9 @@ function loadActiveSaveSlot() {
   progression.loadState(slotData ? slotData.progression : null);
   inventory.loadState(slotData ? slotData.inventory : null);
   factionSystem.loadState(slotData ? slotData.factions : null);
-  factionCrowd.resetAll();
+  factionCrowd.resetAll(true);
   world.syncChestsFromInventory(inventory);
+  world.syncCitadelBarriers(factionSystem);
 
   slainBossIds.clear();
   if (slotData && Array.isArray(slotData.slainBossIds)) {
@@ -1217,6 +1230,7 @@ function loadActiveSaveSlot() {
   hud.updateGourd(inventory);
   hud.updatePill(inventory, player.pillBuffs);
   hud.updateMount(mountSystem, inventory);
+  hud.updateUltimate(inventory.getEquippedManual(), 0);
   saveHydrated = true;
 }
 
@@ -1572,7 +1586,7 @@ function toggleLockOn() {
     let nearestRoaming = null;
     let bestRoamingDist = 24;
     if (!isSparringDojo) {
-      const lockCandidates = [...roamingEnemies, ...factionCrowd.activeFighters];
+      const lockCandidates = [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
       for (const e of lockCandidates) {
         if (e.isDead || !e.root.visible) continue;
         const d = player.position.distanceTo(e.position);
@@ -1636,16 +1650,34 @@ function handleInteract() {
 
       const parts = [];
       if (loot.weaponName) parts.push(`UNLOCKED ${loot.weaponName}`);
+      if (loot.blueprintNote) parts.push(`BLUEPRINT: ${loot.blueprintNote}`);
+      if (loot.manualName) parts.push(`SECRET ART [R]: ${loot.manualName}`);
+      if (loot.elixir) parts.push('+1 NINE-HEAVENS MARROW ELIXIR');
       if (loot.dew) parts.push(`+${loot.dew} GOURD DEW`);
       if (loot.stones) parts.push(`+${loot.stones} FORGING STONES`);
       if (loot.ink) parts.push(`+${loot.ink} SPIRIT INK`);
-      parts.push('+65 XP');
+      parts.push('+85 XP');
+      if (loot.blueprintNote || loot.weaponName) {
+        updateWeaponVisuals(inventory.getActiveWeaponId());
+      }
+      if (loot.manualName) {
+        hud.updateUltimate(inventory.getEquippedManual(), combat.ultimateCooldown);
+      }
+      if (loot.elixir) {
+        hud.updatePill(inventory, player.pillBuffs);
+      }
       hud.showBanner(
-        loot.weaponName ? 'WEAPON DISCOVERED' : 'TREASURE FOUND',
+        loot.manualName
+          ? 'SECRET MARTIAL MANUAL DISCOVERED'
+          : loot.blueprintNote
+            ? 'REALM WEAPON BLUEPRINT FOUND'
+            : loot.weaponName
+              ? 'WEAPON DISCOVERED'
+              : 'SECRET CHEST FOUND',
         parts.join(' · '),
-        3.0
+        3.6
       );
-      progression.addXp(65);
+      progression.addXp(85);
       autoSave();
     }
     return;
@@ -1896,6 +1928,28 @@ const input = new InputManager({
   onCyclePill: handleCyclePill,
   onUsePill: handleConsumePill,
   onToggleMount: handleToggleMount,
+  onTriggerUltimate: () => {
+    if (
+      appMode === 'playing' &&
+      !pauseMenu.isPaused &&
+      !blacksmithUI.isOpen &&
+      !skillTreeUI.isOpen &&
+      !worldMapUI.isOpen &&
+      !npcUI.isOpen &&
+      !factionUI.isOpen &&
+      !combat.duelEnded
+    ) {
+      const ultRoamers = isSparringDojo
+        ? dojoRoamingEnemy
+          ? [dojoRoamingEnemy]
+          : []
+        : [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
+      combat.triggerSecretMartialArt(bosses, ultRoamers, isSparringDojo ? null : handleRoamingEnemyKilled);
+      hud.updateUltimate(inventory.getEquippedManual(), combat.ultimateCooldown);
+      return true;
+    }
+    return false;
+  },
   onUseGourd: () => {
     if (
       appMode === 'playing' &&
@@ -2071,8 +2125,33 @@ function handleRoamingEnemyKilled(slainEnemy) {
       showToast(`DIRECTIVE ${dirProg.title}: ${dirProg.progress}/${dirProg.targetCount}`);
     }
   }
+  // M23: Progressive Citadel Gate Gauntlet Check (Tier 1 Outer Guardians / Tier 2 Inner Elders!)
+  if (slainEnemy.gauntletMeta) {
+    const gRes = factionCrowd.onGuardianSlain(slainEnemy, factionSystem);
+    if (gRes) {
+      if (gRes.unsealed) {
+        world.syncCitadelBarriers(factionSystem);
+        audio.playPhaseTransition();
+        impactVfx.spawnPostureBreak(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffd048);
+        hud.showBanner(
+          gRes.tier === 1 ? 'OUTER GATE UNSEALED' : 'SANCTUM GATE UNSEALED',
+          gRes.tier === 1
+            ? `${gRes.faction.strongholdName.toUpperCase()} · ASCEND TO THE INNER QUARTERS`
+            : `${gRes.faction.strongholdName.toUpperCase()} · ASCEND TO FACE ${gRes.faction.leaderName.toUpperCase()}`,
+          4.0
+        );
+      } else {
+        hud.showCallout(
+          `TIER ${gRes.tier} GATE GAUNTLET · ${gRes.remaining} GUARDIAN${gRes.remaining > 1 ? 'S' : ''} REMAINING`,
+          'gold'
+        );
+      }
+    }
+  }
   autoSave();
 }
+
+let barrierHintCooldown = 0;
 
 function keepBossInLandmark(b) {
   const cfg = b.bossConfig;
@@ -2312,8 +2391,9 @@ function fixedUpdate(dt) {
       const e = roamingEnemies[i];
       if (!e.isDead && e.root.visible) combatTargets.push(e);
     }
-    for (let i = 0; i < factionCrowd.activeFighters.length; i++) {
-      const f = factionCrowd.activeFighters[i];
+    const factionLive = factionCrowd.getAllLiveFighters();
+    for (let i = 0; i < factionLive.length; i++) {
+      const f = factionLive[i];
       if (!f.isDead && f.root.visible) combatTargets.push(f);
     }
   } else if (dojoRoamingEnemy && !dojoRoamingEnemy.isDead) {
@@ -2534,7 +2614,7 @@ function fixedUpdate(dt) {
       ? dojoRoamingEnemy
         ? [dojoRoamingEnemy]
         : []
-      : [...roamingEnemies, ...factionCrowd.activeFighters];
+      : [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
     combat.triggerPlungeShockwave(bosses, plungeRoamers, handleRoamingEnemyKilled);
   } else if (player.justLanded) {
     const landSurface = getFootstepSurface(player.position);
@@ -2626,7 +2706,7 @@ function fixedUpdate(dt) {
   }
 
   const activeDojoRoamers = dojoRoamingEnemy ? [dojoRoamingEnemy] : [];
-  const openWorldRoamers = [...roamingEnemies, ...factionCrowd.activeFighters];
+  const openWorldRoamers = [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
   const activeRoamers = isSparringDojo ? activeDojoRoamers : openWorldRoamers;
   const onDojoRoamerSlain = (slain) => {
     triggerQiAbsorption(slain.position, 14, 0x52e8a8);
@@ -2637,6 +2717,8 @@ function fixedUpdate(dt) {
       }
     }, 1350);
   };
+  combat.updateUltimateSystem(simDt, bosses, activeRoamers, isSparringDojo ? onDojoRoamerSlain : handleRoamingEnemyKilled);
+  hud.updateUltimate(inventory.getEquippedManual(), combat.ultimateCooldown);
   combat.updateAttacks(simDt, activeRoamers, isSparringDojo ? onDojoRoamerSlain : handleRoamingEnemyKilled);
 
   // Update & fight Roaming Enemies + Promoted Sect Disciples (Villages remain 100% safe zones!)
@@ -2696,6 +2778,18 @@ function fixedUpdate(dt) {
       allowWater: true,
       skipGroundSnap: traversal.isActive,
     });
+    if (barrierHintCooldown > 0) barrierHintCooldown = Math.max(0, barrierHintCooldown - simDt);
+    const blockedBarrier = !isSparringDojo ? world.resolveCitadelBarriers(player.position, player.radius) : null;
+    if (blockedBarrier && barrierHintCooldown <= 0) {
+      barrierHintCooldown = 2.4;
+      hud.showCallout(
+        blockedBarrier.tier === 1
+          ? 'QI-BARRIER SEALED · DEFEAT OUTER GATE GUARDIANS OR EARN RESPECTED STANDING'
+          : 'SANCTUM SEALED · DEFEAT TIER-2 INNER ELDERS TO ASCEND TO SUMMIT',
+        'crimson'
+      );
+      audio.playBlock();
+    }
     if (!traversal.isActive && player.root) {
       player.root.position.set(
         player.position.x,

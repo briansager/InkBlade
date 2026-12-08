@@ -661,21 +661,21 @@ export const VILLAGE_NPC_ROSTER = [
 ];
 
 /**
- * M22: Clean Orthogonal Street Waypoints & Animated Work Stations inside the 112m x 96m Rectangular Murim Towns!
- * Zero building collisions: N-S Avenue (dx = -3.4..+3.4), E-W Market Street (dz = -3.4..+3.4),
- * Forge Frontage (dx = +12.5, dz = -7.5), Stables (dx = -13.5, dz = +8.5), Apothecary (dx = +14, dz = +8.5), Teahouse (dx = -14, dz = -8.5).
+ * M23: Clean Orthogonal Street Waypoints & Animated Work Stations inside the Monumental 184m x 156m Rectangular Murim Towns!
+ * Zero building collisions: N-S Avenue (dx = -5.5..+5.5), E-W Market Street (dz = -5.5..+5.5),
+ * Forge Frontage (dx = +16.2, dz = -13.5), Stables (dx = -23.5, dz = +14.8), Apothecary (dx = +23.5, dz = +14.8), Teahouse (dx = -23.5, dz = -14.8).
  */
 function buildNpcRoutineForTown(def, cx, cz) {
   const role = def.role || 'townsfolk';
   const idHash = def.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const lane = (idHash % 3) - 1; // -1, 0, +1 lane offset inside 10m-wide streets
+  const lane = (idHash % 3) - 1; // -1, 0, +1 lane offset inside wide 16m streets
 
-  // Station-bound artisans & service keepers perform active animated work loops at their storefronts!
+  // Station-bound artisans & service keepers perform active animated work loops at their monumental storefronts!
   if (role === 'blacksmith') {
     return {
       mode: 'work',
       workType: 'hammer',
-      home: [cx + 11.4, cz - 8.4],
+      home: [cx + 16.5, cz - 13.6],
       yaw: 0.7,
       waypoints: [],
     };
@@ -684,7 +684,7 @@ function buildNpcRoutineForTown(def, cx, cz) {
     return {
       mode: 'work',
       workType: 'grind',
-      home: [cx + 15.0, cz + 9.2],
+      home: [cx + 23.5, cz + 14.8],
       yaw: Math.PI,
       waypoints: [],
     };
@@ -693,7 +693,7 @@ function buildNpcRoutineForTown(def, cx, cz) {
     return {
       mode: 'work',
       workType: 'sweep',
-      home: [cx - 15.0, cz + 9.2],
+      home: [cx - 23.5, cz + 14.8],
       yaw: Math.PI,
       waypoints: [],
     };
@@ -702,7 +702,7 @@ function buildNpcRoutineForTown(def, cx, cz) {
     return {
       mode: 'work',
       workType: 'pour',
-      home: [cx - 15.0, cz - 8.8],
+      home: [cx - 23.5, cz - 14.8],
       yaw: 0,
       waypoints: [],
     };
@@ -711,136 +711,133 @@ function buildNpcRoutineForTown(def, cx, cz) {
     return {
       mode: 'patrol',
       workType: 'gesture',
-      speed: 1.55,
-      home: [cx + 3.4, cz + 5.2],
+      speed: 1.65,
+      home: [cx + 5.2, cz + 7.5],
       yaw: Math.PI,
       waypoints: [
-        [cx + 3.4, cz + 5.2],
-        [cx + 3.4, cz + 18.0],
-        [cx - 3.4, cz + 18.0],
-        [cx - 3.4, cz + 5.2],
+        [cx + 5.2, cz + 7.5],
+        [cx + 5.2, cz + 26.0],
+        [cx - 5.2, cz + 26.0],
+        [cx - 5.2, cz + 7.5],
       ],
     };
   }
   if (role === 'guard') {
-    // Guards march purposefully along the orthogonal N-S & E-W Gate Avenues in pairs!
+    // Guards march purposefully along the wide 16m orthogonal N-S & E-W Gate Avenues in pairs!
     const isNS = idHash % 2 === 0;
     const side = idHash % 4 < 2 ? 1 : -1;
     if (isNS) {
       return {
         mode: 'patrol',
         workType: 'salute',
-        speed: 2.35,
-        home: [cx + side * 3.4, cz - 38],
+        speed: 2.55,
+        home: [cx + side * 5.2, cz - 58],
         yaw: 0,
         waypoints: [
-          [cx + side * 3.4, cz - 42],
-          [cx + side * 3.4, cz - 6],
-          [cx + side * 3.4, cz + 42],
-          [cx + side * 3.4, cz + 6],
+          [cx + side * 5.2, cz - 68],
+          [cx + side * 5.2, cz - 9],
+          [cx + side * 5.2, cz + 68],
+          [cx + side * 5.2, cz + 9],
         ],
       };
     }
     return {
       mode: 'patrol',
       workType: 'salute',
-      speed: 2.35,
-      home: [cx - 42, cz + side * 3.4],
+      speed: 2.55,
+      home: [cx - 68, cz + side * 5.2],
       yaw: Math.PI * 0.5,
       waypoints: [
-        [cx - 46, cz + side * 3.4],
-        [cx - 6, cz + side * 3.4],
-        [cx + 46, cz + side * 3.4],
-        [cx + 6, cz + side * 3.4],
+        [cx - 76, cz + side * 5.2],
+        [cx - 9, cz + side * 5.2],
+        [cx + 76, cz + side * 5.2],
+        [cx + 9, cz + side * 5.2],
       ],
     };
   }
   if (role === 'martial' || def.prop === 'swordSheath') {
-    // Martial instructors & wandering swordsmen practice active strikes along the East/NE courtyard!
+    // Martial instructors & wandering swordsmen practice active kata along the NE Dojo frontage!
     return {
       mode: 'work',
       workType: 'kata',
-      home: [cx + 36.5, cz - 8.4],
+      home: [cx + 56.0, cz - 12.5],
       yaw: 0,
       waypoints: [],
     };
   }
 
-  // Merchants, Scholars, Herbalists & Townsfolk walk multi-waypoint shopping/strolling loops along the sandy streets!
+  // Merchants, Scholars, Herbalists & Townsfolk walk multi-waypoint shopping/strolling loops along the wide 16m sandy streets!
   const loopVariant = idHash % 4;
   if (loopVariant === 0) {
-    // Market Street East-West Loop stopping by stalls
-    const lz = lane * 2.2;
+    const lz = lane * 3.0;
     return {
       mode: 'patrol',
       workType: 'inspect',
-      speed: 1.75 + (idHash % 3) * 0.18,
-      home: [cx - 26, cz + lz],
+      speed: 1.85 + (idHash % 3) * 0.18,
+      home: [cx - 42, cz + lz],
       yaw: Math.PI * 0.5,
       waypoints: [
-        [cx - 32, cz + lz],
-        [cx - 10, cz + lz],
-        [cx + 12, cz + lz],
-        [cx + 32, cz + lz],
-        [cx + 12, cz - lz],
-        [cx - 10, cz - lz],
+        [cx - 56, cz + lz],
+        [cx - 16, cz + lz],
+        [cx + 18, cz + lz],
+        [cx + 56, cz + lz],
+        [cx + 18, cz - lz],
+        [cx - 16, cz - lz],
       ],
     };
   }
   if (loopVariant === 1) {
-    // Main Avenue North-South Stroll
-    const lx = lane * 2.2;
+    const lx = lane * 3.0;
     return {
       mode: 'patrol',
       workType: 'inspect',
-      speed: 1.7 + (idHash % 3) * 0.16,
-      home: [cx + lx, cz - 26],
+      speed: 1.8 + (idHash % 3) * 0.16,
+      home: [cx + lx, cz - 42],
       yaw: 0,
       waypoints: [
-        [cx + lx, cz - 34],
-        [cx + lx, cz - 8],
-        [cx + lx, cz + 14],
-        [cx + lx, cz + 34],
-        [cx - lx, cz + 12],
-        [cx - lx, cz - 10],
+        [cx + lx, cz - 54],
+        [cx + lx, cz - 12],
+        [cx + lx, cz + 22],
+        [cx + lx, cz + 54],
+        [cx - lx, cz + 18],
+        [cx - lx, cz - 14],
       ],
     };
   }
   if (loopVariant === 2) {
-    // Crossroads Square Market Walk (stopping at all 4 stalls!)
+    // Crossroads Square Market Walk stopping at all 4 scaled stalls!
     return {
       mode: 'patrol',
       workType: 'gesture',
-      speed: 1.85,
-      home: [cx - 8.5, cz - 3.6],
+      speed: 1.95,
+      home: [cx - 14, cz - 5.4],
       yaw: Math.PI * 0.5,
       waypoints: [
-        [cx - 22, cz - 3.6],
-        [cx - 8, cz - 3.6],
-        [cx + 8, cz - 3.6],
-        [cx + 22, cz - 3.6],
-        [cx + 22, cz + 3.6],
-        [cx + 8, cz + 3.6],
-        [cx - 8, cz + 3.6],
-        [cx - 22, cz + 3.6],
+        [cx - 36, cz - 5.4],
+        [cx - 13, cz - 5.4],
+        [cx + 13, cz - 5.4],
+        [cx + 36, cz - 5.4],
+        [cx + 36, cz + 5.4],
+        [cx + 13, cz + 5.4],
+        [cx - 13, cz + 5.4],
+        [cx - 36, cz + 5.4],
       ],
     };
   }
-  // L-shaped Main Avenue -> East Market Street errand loop
   return {
     mode: 'patrol',
     workType: 'inspect',
-    speed: 1.9,
-    home: [cx + 2.8, cz + 26],
+    speed: 2.0,
+    home: [cx + 4.4, cz + 42],
     yaw: Math.PI,
     waypoints: [
-      [cx + 2.8, cz + 30],
-      [cx + 2.8, cz + 3.2],
-      [cx + 28, cz + 3.2],
-      [cx + 28, cz - 3.2],
-      [cx - 2.8, cz - 3.2],
-      [cx - 2.8, cz - 28],
-      [cx - 2.8, cz + 3.2],
+      [cx + 4.4, cz + 48],
+      [cx + 4.4, cz + 5.0],
+      [cx + 46, cz + 5.0],
+      [cx + 46, cz - 5.0],
+      [cx - 4.4, cz - 5.0],
+      [cx - 4.4, cz - 46],
+      [cx - 4.4, cz + 5.0],
     ],
   };
 }

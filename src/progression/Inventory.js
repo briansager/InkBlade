@@ -11,6 +11,7 @@ import {
 } from './ArmorCatalog.js';
 import { PILL_CATALOG, PILL_IDS } from './PillCatalog.js';
 import { MOUNT_CATALOG } from '../world/MountSystem.js';
+import { MARTIAL_MANUALS, MARTIAL_MANUAL_IDS, getMartialManual } from './MartialManuals.js';
 
 const STORAGE_KEY = 'inkblade_inventory_v1';
 
@@ -18,13 +19,23 @@ export const MAX_UPGRADE_LEVEL = 5;
 export const BASE_GOURD_CHARGES = 3;
 export const MAX_GOURD_CHARGES = 6;
 
+// M23: 5 Murim Realm Weapon Tiers with dramatic high-damage late-game scaling!
+export const WEAPON_REALM_TIERS = [
+  { level: 0, tier: 1, roman: 'I', name: 'MORTAL IRON', shortName: 'TIER I', color: '#c4beb2', atkMult: 1.0, posMult: 1.0 },
+  { level: 1, tier: 2, roman: 'II', name: 'EARTH-GRADE STEEL', shortName: 'TIER II', color: '#52c88a', atkMult: 1.75, posMult: 1.35 },
+  { level: 2, tier: 3, roman: 'III', name: 'SKY-RANK SPIRIT', shortName: 'TIER III', color: '#48b8ff', atkMult: 2.8, posMult: 1.75 },
+  { level: 3, tier: 4, roman: 'IV', name: 'SAINT-GRADE DIVINE', shortName: 'TIER IV', color: '#c262ff', atkMult: 4.4, posMult: 2.25 },
+  { level: 4, tier: 5, roman: 'V', name: 'HEAVENLY SOVEREIGN', shortName: 'TIER V', color: '#ff5268', atkMult: 6.8, posMult: 2.9 },
+  { level: 5, tier: 5, roman: 'V+', name: 'PINNACLE SOVEREIGN', shortName: 'TIER V+', color: '#ffd048', atkMult: 7.4, posMult: 3.15 },
+];
+
 export const UPGRADE_COSTS = [
   null,
-  { stones: 1, ink: 120 }, // +1
-  { stones: 2, ink: 220 }, // +2
-  { stones: 3, ink: 340 }, // +3 (Trail Evolution I)
-  { stones: 4, ink: 480 }, // +4
-  { stones: 5, ink: 650 }, // +5 (Sovereign Trail Evolution II)
+  { stones: 1, ink: 180 },   // Tier II: Earth-Grade Steel (1.75x)
+  { stones: 2, ink: 420 },   // Tier III: Sky-Rank Spirit (2.80x)
+  { stones: 4, ink: 850 },   // Tier IV: Saint-Grade Divine (4.40x)
+  { stones: 6, ink: 1550 },  // Tier V: Heavenly Sovereign (6.80x)
+  { stones: 8, ink: 2400 },  // Tier V+: Pinnacle Sovereign (7.40x)
 ];
 
 export const WEAPON_CATALOG = {
@@ -223,55 +234,153 @@ export const WEAPON_UNLOCK_COSTS = {
   greatsword: { stones: 2, ink: 220 },
 };
 
+// M23: 18 Hidden & Guarded Secret Chests across the 10000x10000 realm
+// (Waterfalls, Climbable Cliff Plateaus, Bamboo Canyons, Mythical Lairs & 3 Faction Citadel Vaults!)
 export const TREASURE_CHESTS = [
   {
     id: 'chest_shrine_grove',
     name: 'Bamboo Forkroad Weapon Cache',
+    tier: 1,
     x: -1362.0,
     z: 1478.0,
-    reward: { weaponId: 'twinBlades', stones: 2, ink: 180, dew: 1 },
+    reward: { weaponId: 'twinBlades', stones: 2, ink: 220, dew: 1 },
   },
   {
     id: 'chest_bridge_arch',
-    name: 'Wayfarer Overlook Cliff Chest',
+    name: 'Wayfarer Overlook Cliff Reliquary',
+    tier: 2,
     x: -820.0,
     z: 1180.0,
-    reward: { stones: 2, ink: 240 },
+    reward: { manualId: 'crimsonLotusCyclone', stones: 2, ink: 320 },
   },
   {
     id: 'chest_bamboo_spear',
     name: 'Emerald Bamboo Sea Reliquary',
+    tier: 2,
     x: 1995.0,
     z: 446.0,
-    reward: { weaponId: 'lotusSpear', stones: 1, ink: 160 },
+    reward: { weaponId: 'lotusSpear', blueprintLevel: 1, stones: 2, ink: 280 },
   },
   {
     id: 'chest_summit_staff',
     name: 'Golden Ginkgo Summit Chest',
+    tier: 2,
     x: -2390.0,
     z: -582.0,
-    reward: { weaponId: 'ironStaff', stones: 1, ink: 160 },
+    reward: { weaponId: 'ironStaff', blueprintLevel: 1, stones: 2, ink: 300 },
   },
   {
     id: 'chest_gorge_sickles',
     name: 'Indigo Wisteria Arch Coffer',
+    tier: 2,
     x: -2514.0,
     z: 1206.0,
-    reward: { weaponId: 'shadowSickles', stones: 1, ink: 160 },
+    reward: { weaponId: 'shadowSickles', blueprintLevel: 1, stones: 2, ink: 300 },
   },
   {
     id: 'chest_ruins_back',
-    name: 'Crimson Maple Sanctuary Chest',
+    name: 'Crimson Maple Sanctuary Vault',
+    tier: 3,
     x: 28.0,
     z: -2296.0,
-    reward: { stones: 3, ink: 340, dew: 1 },
+    reward: { weaponId: 'odachi', blueprintLevel: 2, stones: 3, ink: 480, dew: 1 },
   },
   {
     id: 'chest_east_bridge',
-    name: 'Jade Lotus Lakeside Chest',
-    x: 2088.0,
-    z: -948.0,
-    reward: { stones: 3, ink: 300, dew: 1 },
+    name: 'Jade Lotus Hidden Waterfall Cave',
+    tier: 3,
+    x: 2206.0,
+    z: -984.0,
+    reward: { manualId: 'eightTrigramCrusher', stones: 4, ink: 520, elixir: true },
+  },
+  {
+    id: 'chest_bamboo_canyon',
+    name: 'Hidden SW Bamboo Canyon Alcove',
+    tier: 1,
+    x: -1515.0,
+    z: 1615.0,
+    reward: { weaponId: 'odachi', stones: 2, ink: 260 },
+  },
+  {
+    id: 'chest_sakura_lake_shore',
+    name: 'Sakura Mirror Lake Shrine Rock',
+    tier: 2,
+    x: -1034.0,
+    z: 1490.0,
+    reward: { weaponId: 'ironFan', blueprintLevel: 1, stones: 2, ink: 280, dew: 1 },
+  },
+  {
+    id: 'chest_emerald_bluff',
+    name: 'Emerald Canyon Bluff Summit Chest',
+    tier: 3,
+    x: 1450.0,
+    z: 1120.0,
+    reward: { weaponId: 'ironFan', blueprintLevel: 2, stones: 3, ink: 450 },
+  },
+  {
+    id: 'chest_scarlet_crag',
+    name: 'Scarlet Watchtower Crag Peak Vault',
+    tier: 4,
+    x: 980.0,
+    z: -1550.0,
+    reward: { weaponId: 'steelUmbrella', blueprintLevel: 3, stones: 4, ink: 680 },
+  },
+  {
+    id: 'chest_ginkgo_waterfall',
+    name: 'Ginkgo Alpine Waterfall Ledge Chest',
+    tier: 3,
+    x: -2414.0,
+    z: -604.0,
+    reward: { weaponId: 'ironStaff', blueprintLevel: 2, stones: 3, ink: 500, elixir: true },
+  },
+  {
+    id: 'chest_dragon_waterfall',
+    name: 'Jade Dragon Behind-Waterfall Vault',
+    tier: 4,
+    x: -1350.0,
+    z: -2986.0,
+    reward: { weaponId: 'lotusSpear', blueprintLevel: 3, stones: 5, ink: 820, elixir: true },
+  },
+  {
+    id: 'chest_lotus_myth_lair',
+    name: 'Moonlit Lotus Mythical Spirit Coffer',
+    tier: 4,
+    x: 1292.0,
+    z: 2085.0,
+    reward: { weaponId: 'shadowSickles', blueprintLevel: 3, stones: 4, ink: 700, dew: 1 },
+  },
+  {
+    id: 'chest_wisteria_lake_lair',
+    name: 'Wisteria Reflection Lake Mythic Vault',
+    tier: 3,
+    x: -3102.0,
+    z: 1520.0,
+    reward: { weaponId: 'greatsword', blueprintLevel: 2, stones: 4, ink: 560, elixir: true },
+  },
+  // 3 Colossal Faction Citadel Inner Vault Chests (Guarded by Tier-1 & Tier-2 Gate Gauntlets!)
+  {
+    id: 'chest_orthodox_vault',
+    name: 'Orthodox Sky Citadel Inner Treasury',
+    tier: 4,
+    x: 3192.0,
+    z: -2862.0,
+    reward: { manualId: 'tenThousandSwordRain', weaponId: 'twinBlades', blueprintLevel: 3, stones: 5, ink: 950 },
+  },
+  {
+    id: 'chest_unorthodox_vault',
+    name: 'Unorthodox Fortress Warlord Vault',
+    tier: 5,
+    x: 3008.0,
+    z: 2762.0,
+    reward: { weaponId: 'greatsword', blueprintLevel: 4, stones: 6, ink: 1250, elixir: true },
+  },
+  {
+    id: 'chest_demon_vault',
+    name: 'Heavenly Demon Obsidian Sanctum Vault',
+    tier: 5,
+    x: -3295.0,
+    z: -3062.0,
+    reward: { manualId: 'nineNetherAnnihilation', weaponId: 'barehanded', blueprintLevel: 4, stones: 8, ink: 1600, elixir: true },
   },
 ];
 
@@ -328,7 +437,16 @@ export class Inventory {
       activeMountId: null,
       activeBounty: null,
       completedBounties: 0,
+      // M23: Secret Martial Arts Manuals ([R] Ultimate)
+      unlockedManuals: ['galeBladeCrescent'],
+      equippedManualId: 'galeBladeCrescent',
     };
+  }
+
+  _sanitizeManuals(list) {
+    const set = new Set(Array.isArray(list) ? list.filter((id) => Boolean(MARTIAL_MANUALS[id])) : []);
+    set.add('galeBladeCrescent');
+    return [...set];
   }
 
   _sanitizePills(raw) {
@@ -428,6 +546,11 @@ export class Inventory {
             : this._sanitizeMounts(p.unlockedMounts)[0] || null,
         activeBounty: p.activeBounty && typeof p.activeBounty === 'object' ? { ...p.activeBounty } : null,
         completedBounties: Math.max(0, Number(p.completedBounties) || 0),
+        unlockedManuals: this._sanitizeManuals(p.unlockedManuals),
+        equippedManualId:
+          MARTIAL_MANUALS[p.equippedManualId] && this._sanitizeManuals(p.unlockedManuals).includes(p.equippedManualId)
+            ? p.equippedManualId
+            : 'galeBladeCrescent',
       };
     } catch {
       return def;
@@ -447,6 +570,8 @@ export class Inventory {
       pills: { ...(this.state.pills || {}) },
       unlockedMounts: [...(this.state.unlockedMounts || [])],
       activeBounty: this.state.activeBounty ? { ...this.state.activeBounty } : null,
+      unlockedManuals: [...(this.state.unlockedManuals || ['galeBladeCrescent'])],
+      equippedManualId: this.state.equippedManualId || 'galeBladeCrescent',
     };
   }
 
@@ -503,6 +628,11 @@ export class Inventory {
             : this._sanitizeMounts(raw.unlockedMounts)[0] || null,
         activeBounty: raw.activeBounty && typeof raw.activeBounty === 'object' ? { ...raw.activeBounty } : null,
         completedBounties: Math.max(0, Number(raw.completedBounties) || 0),
+        unlockedManuals: this._sanitizeManuals(raw.unlockedManuals),
+        equippedManualId:
+          MARTIAL_MANUALS[raw.equippedManualId] && this._sanitizeManuals(raw.unlockedManuals).includes(raw.equippedManualId)
+            ? raw.equippedManualId
+            : 'galeBladeCrescent',
       };
     }
     this.save();
@@ -652,15 +782,65 @@ export class Inventory {
   }
 
   getUpgradeLevel(weaponId) {
-    return this.state.upgradeLevels[weaponId] || 0;
+    return Math.max(0, Math.min(MAX_UPGRADE_LEVEL, this.state.upgradeLevels[weaponId] || 0));
+  }
+
+  getWeaponRealmTier(weaponId) {
+    const lvl = this.getUpgradeLevel(weaponId);
+    return WEAPON_REALM_TIERS[lvl] || WEAPON_REALM_TIERS[0];
   }
 
   getDamageMultiplier(weaponId) {
-    return 1 + this.getUpgradeLevel(weaponId) * 0.12;
+    return this.getWeaponRealmTier(weaponId).atkMult;
   }
 
   getPostureMultiplier(weaponId) {
-    return 1 + this.getUpgradeLevel(weaponId) * 0.1;
+    return this.getWeaponRealmTier(weaponId).posMult;
+  }
+
+  // --- M23: Secret Martial Arts Manuals ([R] Ultimate) ---
+  isManualUnlocked(manualId) {
+    return (this.state.unlockedManuals || ['galeBladeCrescent']).includes(manualId);
+  }
+
+  getEquippedManual() {
+    return getMartialManual(this.state.equippedManualId);
+  }
+
+  equipManual(manualId) {
+    if (!this.isManualUnlocked(manualId)) return false;
+    this.state.equippedManualId = manualId;
+    this.save();
+    return true;
+  }
+
+  unlockManual(manualId) {
+    if (!MARTIAL_MANUALS[manualId]) return false;
+    if (!Array.isArray(this.state.unlockedManuals)) {
+      this.state.unlockedManuals = ['galeBladeCrescent'];
+    }
+    if (!this.state.unlockedManuals.includes(manualId)) {
+      this.state.unlockedManuals.push(manualId);
+      // Auto-equip if strictly higher tier than current manual
+      const cur = this.getEquippedManual();
+      const next = MARTIAL_MANUALS[manualId];
+      if (next.tier > cur.tier) {
+        this.state.equippedManualId = manualId;
+      }
+      this.save();
+      return true;
+    }
+    return false;
+  }
+
+  buyManual(manualId) {
+    const m = MARTIAL_MANUALS[manualId];
+    if (!m || !m.costInk || this.isManualUnlocked(manualId)) return false;
+    if (this.state.spiritInk < m.costInk) return false;
+    this.state.spiritInk -= m.costInk;
+    this.unlockManual(manualId);
+    this.save();
+    return true;
   }
 
   getNextUpgradeCost(weaponId) {
@@ -720,15 +900,42 @@ export class Inventory {
 
     const reward = chestDef.reward || {};
     let unlockedWeaponName = null;
+    let blueprintNote = null;
+    let unlockedManualName = null;
+    let elixirGranted = false;
+
     if (reward.weaponId && !this.isUnlocked(reward.weaponId)) {
       this.state.unlockedWeapons.push(reward.weaponId);
       unlockedWeaponName = WEAPON_CATALOG[reward.weaponId].name;
-      // Auto-slot the first discovered weapon into Slot I so player can draw it right away with Q!
       if (this.state.primarySlot === 'barehanded') {
         this.state.primarySlot = reward.weaponId;
       } else if (this.state.secondarySlot === 'barehanded') {
         this.state.secondarySlot = reward.weaponId;
       }
+    }
+    // M23: Tier III-V Weapon Blueprints automatically elevate a weapon to that Realm Tier!
+    if (reward.weaponId && reward.blueprintLevel) {
+      const curLvl = this.getUpgradeLevel(reward.weaponId);
+      if (reward.blueprintLevel > curLvl) {
+        this.state.upgradeLevels[reward.weaponId] = Math.min(MAX_UPGRADE_LEVEL, reward.blueprintLevel);
+        const tierDef = WEAPON_REALM_TIERS[this.state.upgradeLevels[reward.weaponId]];
+        blueprintNote = `${WEAPON_CATALOG[reward.weaponId].shortName} → ${tierDef.shortName} (${tierDef.name})`;
+      }
+    }
+    // M23: Secret Martial Arts Manual Discovery
+    if (reward.manualId && MARTIAL_MANUALS[reward.manualId]) {
+      if (this.unlockManual(reward.manualId)) {
+        unlockedManualName = MARTIAL_MANUALS[reward.manualId].name;
+      }
+    }
+    // M23: Permanent Cultivation Elixir (+1 Nine-Heavens Marrow Elixir)
+    if (reward.elixir) {
+      if (!this.state.pills) this.state.pills = this._sanitizePills(null);
+      this.state.pills.jiutianSui = Math.min(
+        PILL_CATALOG.jiutianSui.maxStack,
+        (this.state.pills.jiutianSui || 0) + 1
+      );
+      elixirGranted = true;
     }
     if (reward.stones) this.state.forgingStones += reward.stones;
     if (reward.ink) this.state.spiritInk += reward.ink;
@@ -737,6 +944,9 @@ export class Inventory {
     this.save();
     return {
       weaponName: unlockedWeaponName,
+      blueprintNote,
+      manualName: unlockedManualName,
+      elixir: elixirGranted,
       stones: reward.stones || 0,
       ink: reward.ink || 0,
       dew: reward.dew || 0,
@@ -822,9 +1032,12 @@ export class Inventory {
   }
 
   awardBossKill(bossId) {
-    const stones = bossId === 'zenko' || bossId === 'kurogane' ? 3 : 2;
+    const highTier = ['sovereign', 'heavenly-demon', 'jade-dragon'].includes(bossId);
+    const midTier = ['sword-saint', 'blood-warlord', 'phantom-courtesan'].includes(bossId);
+    const stones = highTier ? 7 : midTier ? 5 : 3;
+    const baseInk = highTier ? 1650 : midTier ? 1150 : 720;
     const inkMult = this.hasTalisman('mirageVeilFang') ? 1.25 : 1.0;
-    const ink = Math.round(350 * inkMult);
+    const ink = Math.round(baseInk * inkMult);
     this.state.forgingStones += stones;
     this.state.spiritInk += ink;
     const firstDrop = this.unlockTalismanForBoss(bossId);

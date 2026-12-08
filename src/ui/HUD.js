@@ -1,4 +1,4 @@
-import { WEAPON_CATALOG, getWeaponSvgIcon } from '../progression/Inventory.js';
+import { WEAPON_CATALOG, WEAPON_REALM_TIERS, getWeaponSvgIcon } from '../progression/Inventory.js';
 import { PILL_CATALOG } from '../progression/PillCatalog.js';
 import { MOUNT_CATALOG } from '../world/MountSystem.js';
 
@@ -52,6 +52,9 @@ export class HUD {
     this.blinkCdEl = document.getElementById('mob-blink-cd');
     this.mountPillEl = document.getElementById('mob-mount-pill');
     this.mountValEl = document.getElementById('mob-mount-val');
+    this.ultPillEl = document.getElementById('mob-ult-pill');
+    this.ultNameEl = document.getElementById('mob-ult-name');
+    this.ultCdEl = document.getElementById('mob-ult-cd');
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponIconEl = document.getElementById('weapon-icon');
@@ -323,19 +326,32 @@ export class HUD {
     this.mountValEl.textContent = isMounted ? 'RIDING' : cfg ? cfg.shortName : 'NONE';
   }
 
+  updateUltimate(manual, cooldownSec = 0) {
+    if (!this.ultPillEl) return;
+    if (manual) {
+      this.ultPillEl.style.borderLeftColor = manual.color;
+      if (this.ultNameEl) this.ultNameEl.textContent = manual.shortName;
+    }
+    const cooling = cooldownSec > 0.05;
+    this.ultPillEl.classList.toggle('cooling', cooling);
+    if (this.ultCdEl) {
+      this.ultCdEl.textContent = cooling ? `${cooldownSec.toFixed(1)}s` : 'READY';
+    }
+  }
+
   updateWeapon(weaponType, upgradeLevel = 0) {
     const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
+    const realm = WEAPON_REALM_TIERS[Math.max(0, Math.min(5, upgradeLevel))] || WEAPON_REALM_TIERS[0];
     if (this.weaponIconEl) {
       this.weaponIconEl.innerHTML = getWeaponSvgIcon(weaponType);
-      this.weaponIconEl.style.color = `#${def.trailColor.toString(16).padStart(6, '0')}`;
+      this.weaponIconEl.style.color = realm.color;
     }
     this.weaponName.textContent = def.shortName;
     if (this.weaponTierEl) {
-      this.weaponTierEl.textContent = weaponType === 'barehanded'
-        ? upgradeLevel > 0 ? `QI+${upgradeLevel}` : 'QI'
-        : `+${upgradeLevel}`;
+      this.weaponTierEl.textContent = realm.shortName;
+      this.weaponTierEl.style.color = realm.color;
     }
-    this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 3);
+    this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 2);
     this.weaponBadge.classList.toggle('barehanded', weaponType === 'barehanded');
   }
 

@@ -159,15 +159,16 @@
 
 ---
 
-## Upcoming Milestones (Queued)
-
-- **Milestone 23**: Multi-Gate Faction Fortress Gauntlets (Defeat Outer & Inner Guards to Unseal Sect Leaders), 5-Tier High-Damage Murim Weapons & Martial Arts Manuals, Rebalanced High-HP Bosses & Hidden/Guarded Secret Chests.
-- **Milestone 24**: Icon-First "Gamey" SVG Grid UI Overhaul (Inventory, Armory, Skill Tree & Shops).
-- **Milestone 25**: Secret Martial Manuals (`[R]`), Cultivation Realm Breakthroughs, Jianghu Chronicle Quests (`[J]`), Day/Night Weather & Photo Mode (`[P]`).
+### M23: Terrain Mesh & Flattening Sync Fix, Monumental Scaled Villages, Colossal 3-Tiered Manhwa Faction Citadels With Gate Gauntlets, 5-Tier Weapons & `[R]` Secret Martial Arts, High-HP Bosses & 18 Hidden Chests ✅ Complete
+- **Terrain Mesh Sync & Wide Flattening Zones (`OpenWorld.js`)**: Eliminated coarse outer-horizon terrain bleed-through via a fragment-clipped `outerMesh` shader (`uDetailCenter` / `uDetailClipHalf = 408m`) paired with a `4.0m`-density player-centered detail mesh (`840m × 840m`, `210 × 210` segments); enforced `35m`-blended flattening pads for the SW Bamboo Broken-Hut & Forkroad clearing (`radius = 54m`), both expanded `184m × 156m` rectangular Murim villages (`+25m` buffer), all 3 colossal `240m × 320m` 3-tiered Faction Citadels, and all 10 Boss Arenas.
+- **Monumental `~2x` Village Architecture (`OpenWorld.js`, `VillageNPC.js`)**: Scaled all 48 buildings across *Blossom-Creek Market Town* and *Cloud-Mist Ridge Outpost* (`1.95x` footprint/height), widened orthogonal avenues to `16m`, erected `10.5m` cardinal gatehouses, `6.2m` stone walls, and `14m` corner watchtowers with matching colliders and re-aligned all 30 NPC daily patrol & work routines.
+- **Colossal 3-Tiered Manhwa Faction Citadels & Progressive Gate Gauntlets (`OpenWorld.js`, `FactionCrowdSystem.js`, `FactionSystem.js`, `BossRoster.js`, `main.js`)**: Rebuilt the *Nine-Nether Obsidian Citadel*, *Ten-Thousand-Sword White-Jade Citadel*, and *Black-Iron Ravine Crimson Fortress* into `240m × 320m` stepped 3-tier fortresses connected by walkable `26m`-wide ceremonial staircases (`+7m` & `+15m` elevations) and crowned by `~3.0x` scale 3-tiered Grand Keeps; gated staircases with glowing Qi-Barriers unsealed by defeating Tier-1 Outer Gate Guardians & Tier-2 Inner Hall Elders (or earning *Respected/Honored* standing).
+- **5-Tier Murim Realm Weapons & `[R]` Secret Martial Arts (`Inventory.js`, `MartialManuals.js`, `CombatSystem.js`, `BlacksmithUI.js`, `HUD.js`, `InputManager.js`)**: Added 5 Murim Realm Weapon Tiers (**Mortal Iron** `1.0×` → **Earth-Grade Steel** `1.75×` → **Sky-Rank Spirit** `2.8×` → **Saint-Grade Divine** `4.4×` → **Heavenly Sovereign** `6.8×` / Pinnacle `7.4×`) and 5 `[R]` Secret Martial Arts Ultimates (*Gale-Blade Crescent*, *Crimson Lotus Cyclone*, *Eight-Trigram Mountain Crusher*, *Ten-Thousand-Sword Sky Rain*, *Nine-Nether Heavenly Demon Annihilation*) while moving Ink Healing Gourd cleanly to `[H]`.
+- **High-HP Boss Rebalance & 18 Hidden Secret Chests (`BossRoster.js`, `Inventory.js`, `OpenWorld.js`, `WorldMapUI.js`)**: Rebalanced all 10 Boss HP pools (`1,450` to `6,800` HP) and placed **18 tiered hidden & guarded chests** behind waterfalls, atop climbable cliff plateaus, in bamboo canyons, mythical lairs, and inside the 3 Citadel Vaults containing Tier III–V Weapon Blueprints, Secret Martial Manuals, Forging Stones, and Cultivation Elixirs.
 
 ---
 
 ## Upcoming Milestones (Queued)
 
-### M20: The Three Great Murim Faction Castles — Heavenly Demon, Orthodox & Unorthodox (Planned)
-- Construct three monumental fortified strongholds — **Heavenly Demon Grand Castle & Quarters**, **Orthodox Sky Citadel**, and **Unorthodox Crimson Fortress** — each garrisoned by **~100 GPU-instanced sect disciples**, elite hall masters, and supreme **Faction Leader** encounters.
+- **Milestone 24**: Icon-First "Gamey" SVG Grid UI Overhaul (Inventory, Armory, Skill Tree & Shops).
+- **Milestone 25**: Jianghu Chronicle Quests (`[J]`), Day/Night Weather, Photo Mode (`[P]`) & Portfolio Handoff.

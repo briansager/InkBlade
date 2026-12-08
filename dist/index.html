@@ -8,7 +8,7 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="/InkBlade/assets/index-ssMf_qGw.js"></script>
+    <script type="module" crossorigin src="/InkBlade/assets/index-Cc0mbomq.js"></script>
     <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-C70DuQc2.css">
   </head>
   <body>
@@ -74,7 +74,8 @@
             <div class="bind-row"><span>River &amp; Lake Swimming</span><span>Enter Water · WASD · Shift Fast-Swim</span></div>
             <div class="bind-row"><span>Barehanded / Weapon Switch</span><span>0 (Barehanded) / Q / Wheel</span></div>
             <div class="bind-row"><span>Cultivation / Armory / Map</span><span>K / I / M</span></div>
-            <div class="bind-row"><span>Ink Healing Gourd</span><span>R</span></div>
+            <div class="bind-row"><span>Secret Martial Art Ultimate</span><span>R (Tiers I–V Manuals)</span></div>
+            <div class="bind-row"><span>Ink Healing Gourd</span><span>H</span></div>
             <div class="bind-row"><span>Cycle &amp; Consume Enhancement Pill</span><span>Z (Cycle) / C (Consume)</span></div>
             <div class="bind-row"><span>Summon / Dismiss Mount</span><span>G (Attack to Dismount Strike)</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
@@ -176,7 +177,7 @@
         <div class="armory-header">
           <div>
             <div class="armory-title">INK BLACKSMITH &amp; ARMORY</div>
-            <div class="armory-sub">EQUIP SLOTS I / II &middot; FORGE +0 TO +5</div>
+            <div class="armory-sub">5-TIER REALM WEAPONS &middot; SECRET MANUALS [R] &middot; ARMOR</div>
           </div>
           <div class="armory-resources">
             <div class="res-pill">SPIRIT INK <span id="armory-ink">100</span></div>
@@ -188,6 +189,9 @@
         <div id="armory-gourd-bar" class="armory-gourd-bar"></div>
 
         <div class="armory-scroll-body">
+          <div class="st-section-label">SECRET MARTIAL ARTS MANUALS ([R] ULTIMATE)</div>
+          <div id="armory-manual-list" class="talisman-grid"></div>
+
           <div class="st-section-label">MURIM ARMOR FORGE &amp; EQUIPMENT (4 SLOTS)</div>
           <div id="armory-armor-summary" class="armor-summary-bar"></div>
           <div id="armory-armor-list" class="armor-set-grid"></div>
@@ -594,7 +598,7 @@
           <path d="M11 3 h6 v4 c3 2 4 5 2 8 c4 3 6 8 4 13 c-1.5 3.5-5 5-9 5 s-7.5-1.5-9-5 c-2-5 0-10 4-13 c-2-3-1-6 2-8 z" fill="currentColor"/>
           <rect x="10" y="13.5" width="8" height="2.4" rx="1" fill="#d9262e"/>
         </svg>
-        <span class="gourd-key">R</span>
+        <span class="gourd-key">H</span>
       </div>
       <div class="gourd-meta">
         <div class="gourd-label">GOURD <span id="gourd-count">3/3</span></div>
@@ -618,8 +622,13 @@
       </div>
     </div>
 
-    <!-- Compact Mobility & Mount Cooldown Indicators (Right of Player HUD) -->
-    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility & Mount Skills">
+    <!-- Compact Mobility, Secret Art & Mount Cooldown Indicators (Right of Player HUD) -->
+    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility, Secret Art & Mount Skills">
+      <div id="mob-ult-pill" class="mob-pill">
+        <span class="mob-key">R</span>
+        <span id="mob-ult-name" class="mob-name">GALE CRESCENT</span>
+        <span id="mob-ult-cd" class="mob-val">READY</span>
+      </div>
       <div id="mob-vault-pill" class="mob-pill">
         <span class="mob-key">V</span>
         <span class="mob-name">VAULT</span>
@@ -728,7 +737,8 @@
       <span>Z / C</span> Pill &middot;
       <span>0</span> Barehanded &middot;
       <span>Q</span> Switch &middot;
-      <span>R</span> Gourd &middot;
+      <span>R</span> Secret Art &middot;
+      <span>H</span> Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
       <span>M</span> Map &middot;

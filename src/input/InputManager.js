@@ -15,6 +15,7 @@ export class InputManager {
     onToggleSkillTree = null,
     onToggleWorldMap = null,
     onUseGourd = null,
+    onTriggerUltimate = null,
     onCyclePill = null,
     onUsePill = null,
     onToggleMount = null,
@@ -76,6 +77,7 @@ export class InputManager {
     this.onToggleSkillTree = onToggleSkillTree;
     this.onToggleWorldMap = onToggleWorldMap;
     this.onUseGourd = onUseGourd;
+    this.onTriggerUltimate = onTriggerUltimate;
     this.onCyclePill = onCyclePill;
     this.onUsePill = onUsePill;
     this.onToggleMount = onToggleMount;
@@ -270,9 +272,15 @@ export class InputManager {
       this.onToggleMute();
     }
 
+    // M23: [H] Key -> Ink Healing Gourd
+    if (code === 'KeyH' && !event.repeat && this.onUseGourd) {
+      this.onUseGourd();
+    }
+
+    // M23: [R] Key -> Secret Martial Art Ultimate (or Rematch on End Screen if Ultimate handler returns false!)
     if (code === 'KeyR' && !event.repeat) {
-      if (this.onUseGourd && this.onUseGourd()) {
-        // Consumed by Ink Healing Gourd during active gameplay
+      if (this.onTriggerUltimate && this.onTriggerUltimate()) {
+        // Triggered Secret Martial Art Ultimate during active gameplay
       } else if (this.onReset) {
         this.onReset();
       }

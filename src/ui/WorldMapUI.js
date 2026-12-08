@@ -572,17 +572,16 @@ export class WorldMapUI {
       }
     });
 
-    // 8.4. M20: Three Great Murim Faction Stronghold Footprints & Gate Icons
+    // 8.4. M23: Three Colossal 3-Tiered Faction Citadel Rectangular Footprints (240m x 320m)
     FACTION_STRONGHOLDS.forEach((s) => {
       const sp = this._worldToCanvas(s.x, s.z, size);
-      const sr = s.radius * scale;
+      const sw = (s.halfW || 120) * 2 * scale;
+      const sd = (s.halfD || 160) * 2 * scale;
       ctx.fillStyle = s.fillColor;
       ctx.strokeStyle = s.mapColor;
       ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillRect(sp.x - sw * 0.5, sp.y - sd * 0.5, sw, sd);
+      ctx.strokeRect(sp.x - sw * 0.5, sp.y - sd * 0.5, sw, sd);
 
       // Castle battlement emblem at stronghold center
       ctx.fillStyle = s.mapColor;
@@ -592,13 +591,16 @@ export class WorldMapUI {
       ctx.strokeRect(sp.x - 8, sp.y - 6, 16, 12);
     });
 
-    // 8.5. Murim Safe-Zone Villages (lantern-gold house icons + safe-zone wash)
+    // 8.5. Monumental Rectangular Murim Safe-Zone Villages (184m x 156m!)
     VILLAGES.forEach((v) => {
       const vp = this._worldToCanvas(v.x, v.z, size);
-      ctx.fillStyle = 'rgba(230, 165, 58, 0.22)';
-      ctx.beginPath();
-      ctx.arc(vp.x, vp.y, v.radius * scale, 0, Math.PI * 2);
-      ctx.fill();
+      const vw = (v.halfW || 92) * 2 * scale;
+      const vd = (v.halfD || 78) * 2 * scale;
+      ctx.fillStyle = 'rgba(230, 165, 58, 0.24)';
+      ctx.strokeStyle = '#e59d2c';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(vp.x - vw * 0.5, vp.y - vd * 0.5, vw, vd);
+      ctx.strokeRect(vp.x - vw * 0.5, vp.y - vd * 0.5, vw, vd);
       ctx.fillStyle = '#e59d2c';
       ctx.strokeStyle = '#14171e';
       ctx.lineWidth = 1.8;

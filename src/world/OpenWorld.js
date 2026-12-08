@@ -22,57 +22,60 @@ export function getRiverCenterZ(x) {
 }
 
 export const WORLD_LANDMARKS = {
-  bambooHut: { name: 'Ruined Bamboo Hut (Regressor Awakening)', x: -1400, z: 1500, radius: 22 },
-  shrine: { name: 'Wayfarer Sakura Sanctuary', x: -520, z: 920, radius: 16 },
-  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -280, radius: 14 },
-  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -2250, radius: 24 },
-  bambooGrove: { name: 'Emerald Bamboo Sea', x: 1950, z: 420, radius: 24 },
-  mountainSummit: { name: 'Golden Ginkgo Summit', x: -2350, z: -560, radius: 24 },
-  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -2550, z: 1180, radius: 26 },
-  skyPavilion: { name: 'Orthodox Sky-Pavilion Terrace', x: 3150, z: -2850, radius: 29 },
-  crimsonRavine: { name: 'Unorthodox Crimson Ravine', x: 3050, z: 2750, radius: 29 },
+  bambooHut: { name: 'Ruined Bamboo Hut (Regressor Awakening)', x: -1400, z: 1500, radius: 52 },
+  shrine: { name: 'Wayfarer Sakura Sanctuary', x: -520, z: 920, radius: 22 },
+  sealAltar: { name: 'Ancient Ink Seal Altar', x: 0, z: -280, radius: 24 },
+  bossArena: { name: 'Crimson Maple Ruins', x: 0, z: -2250, radius: 28 },
+  bambooGrove: { name: 'Emerald Bamboo Sea', x: 1950, z: 420, radius: 28 },
+  mountainSummit: { name: 'Golden Ginkgo Summit', x: -2350, z: -560, radius: 28 },
+  shadowGorge: { name: 'Indigo Wisteria Gorge', x: -2550, z: 1180, radius: 30 },
+  // M23: Faction Leader Summit Boss Arenas perched atop Tier 3 of each colossal 3-tiered Citadel!
+  skyPavilion: { name: 'Orthodox Sky-Pavilion Summit', x: 3150, z: -2954, radius: 30 },
+  crimsonRavine: { name: 'Unorthodox Crimson Keep Summit', x: 3050, z: 2854, radius: 30 },
   lotusPavilion: { name: 'Moonlit Lotus Pavilion', x: 1250, z: 2050, radius: 28 },
   dragonCataract: { name: 'Jade Dragon Cataract Basin', x: -1350, z: -2950, radius: 32 },
-  demonAltar: { name: 'Obsidian Demon Altar', x: -3250, z: -2950, radius: 30 },
-  // M22: Two Structured Rectangular Grid-Planned Murim Towns (48 Distinct Buildings Total!)
-  blossomTown: { name: 'Blossom-Creek Market Town', x: -1180, z: 1290, radius: 66, safeRadius: 72, halfW: 58, halfD: 50 },
-  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -1280, z: -820, radius: 66, safeRadius: 72, halfW: 58, halfD: 50 },
+  demonAltar: { name: 'Obsidian Demon Summit Altar', x: -3250, z: -3054, radius: 30 },
+  // M23: Two Monumental Scaled Rectangular Grid-Planned Murim Towns (184m x 156m, 48 Grand Buildings!)
+  blossomTown: { name: 'Blossom-Creek Market Town', x: -1180, z: 1290, radius: 98, safeRadius: 108, halfW: 92, halfD: 78 },
+  cloudMistOutpost: { name: 'Cloud-Mist Ridge Outpost', x: -1280, z: -820, radius: 98, safeRadius: 108, halfW: 92, halfD: 78 },
 };
 
-// M22: Bright Sandy/Dirt Forkroads & Wide Regional Highways across the 10000x10000 realm!
+// M22/M23: Bright Sandy/Dirt Forkroads & Wide Regional Highways across the 10000x10000 realm!
 export const WORLD_ROADS = [
   // 1. Broken Hut Clearing -> Natural Forkroad Signpost
   {
     id: 'hut_exit',
-    width: 5.4,
+    width: 5.8,
     points: [
       [-1400, 1500],
       [-1386, 1486],
       [-1372, 1472],
     ],
   },
-  // 2. Left / North-East Fork: Forkroad -> Blossom-Creek Town -> Wisteria Bridge -> Cloud-Mist Town -> Heavenly Demon Citadel
+  // 2. Left / North-East Fork: Forkroad -> Blossom-Creek Town -> Wisteria Bridge -> Cloud-Mist Town -> Heavenly Demon Citadel Gate
   {
     id: 'left_fork_village',
-    width: 6.4,
+    width: 6.8,
     points: [
       [-1372, 1472],
-      [-1295, 1396],
-      [-1180, 1344],
+      [-1295, 1412],
+      [-1180, 1372],
       [-1180, 1290],
-      [-1180, 1236],
+      [-1180, 1208],
       [-1240, 620],
       [-1280, 60],
       [-1280, -340],
+      [-1280, -738],
       [-1280, -820],
+      [-1280, -902],
       [-2150, -1720],
-      [-3250, -2892],
+      [-3250, -2790],
     ],
   },
   // 3. Right / East Fork: Forkroad -> Sakura Mirror Lake -> Wayfarer Sakura Sanctuary
   {
     id: 'right_fork_shrine',
-    width: 6.0,
+    width: 6.2,
     points: [
       [-1372, 1472],
       [-1230, 1472],
@@ -84,7 +87,7 @@ export const WORLD_ROADS = [
   // 4. Central Pilgrimage Highway: Wayfarer Shrine -> Ink-Span Bridge -> Seal Altar -> Crimson Maple Ruins
   {
     id: 'central_highway',
-    width: 7.0,
+    width: 7.2,
     points: [
       [-520, 920],
       [-220, 480],
@@ -97,7 +100,7 @@ export const WORLD_ROADS = [
   // 5. Eastern Bamboo & Orthodox Sky Highway: Shrine -> Emerald Bamboo Sea -> Emerald Bridge -> Orthodox Citadel Gate
   {
     id: 'east_orthodox',
-    width: 6.6,
+    width: 6.8,
     points: [
       [-520, 920],
       [680, 660],
@@ -105,43 +108,43 @@ export const WORLD_ROADS = [
       [1850, 60],
       [1850, -480],
       [2520, -1620],
-      [3150, -2794],
+      [3150, -2690],
     ],
   },
   // 6. Southeastern Ravine Highway: Sakura Mirror Lake -> Moonlit Lotus Pavilion -> Unorthodox Fortress Gate
   {
     id: 'south_unorthodox',
-    width: 6.4,
+    width: 6.6,
     points: [
       [-1080, 1432],
       [-80, 1780],
       [1250, 2050],
       [2180, 2380],
-      [3050, 2694],
+      [3050, 2590],
     ],
   },
   // 7. Western Gorge, Golden Ginkgo Summit & Jade Dragon Spurs
   {
     id: 'west_gorge_spur',
-    width: 5.8,
+    width: 6.0,
     points: [
-      [-1238, 1290],
+      [-1274, 1290],
       [-1880, 1235],
       [-2550, 1180],
     ],
   },
   {
     id: 'west_summit_spur',
-    width: 5.8,
+    width: 6.0,
     points: [
-      [-1338, -820],
+      [-1374, -820],
       [-1860, -690],
       [-2350, -560],
     ],
   },
   {
     id: 'north_dragon_spur',
-    width: 5.8,
+    width: 6.0,
     points: [
       [0, -2250],
       [-720, -2620],
@@ -188,12 +191,12 @@ export const VILLAGES = [
     seal: '花渓',
     x: -1180,
     z: 1290,
-    radius: 66,
-    safeRadius: 72,
-    halfW: 58,
-    halfD: 50,
+    radius: 98,
+    safeRadius: 108,
+    halfW: 92,
+    halfD: 78,
     elevation: 0.55,
-    fastTravelPos: { x: -1180, z: 1338 },
+    fastTravelPos: { x: -1180, z: 1362 },
   },
   {
     id: 'cloudMistOutpost',
@@ -202,40 +205,50 @@ export const VILLAGES = [
     seal: '雲霧',
     x: -1280,
     z: -820,
-    radius: 66,
-    safeRadius: 72,
-    halfW: 58,
-    halfD: 50,
+    radius: 98,
+    safeRadius: 108,
+    halfW: 92,
+    halfD: 78,
     elevation: 4.1,
-    fastTravelPos: { x: -1280, z: -772 },
+    fastTravelPos: { x: -1280, z: -748 },
   },
 ];
 
 export function isInVillageSafeZone(x, z) {
   for (let i = 0; i < VILLAGES.length; i++) {
     const v = VILLAGES[i];
-    if (Math.abs(x - v.x) <= (v.halfW || v.safeRadius) + 8 && Math.abs(z - v.z) <= (v.halfD || v.safeRadius) + 8) {
+    if (Math.abs(x - v.x) <= (v.halfW || v.safeRadius) + 12 && Math.abs(z - v.z) <= (v.halfD || v.safeRadius) + 12) {
       return v;
     }
   }
   return null;
 }
 
-// M20/M22: The Three Great Murim Faction Strongholds across the 10000x10000 realm!
+// M23: Colossal 3-Tiered Manhwa-Style Murim Faction Citadels (~240m x 320m compounds!)
+// gateDir: +1 means outer gate is at +Z and terraces ascend toward -Z (Demon & Orthodox);
+//          -1 means outer gate is at -Z and terraces ascend toward +Z (Unorthodox).
 export const FACTION_STRONGHOLDS = [
   {
     id: 'demon',
     name: 'Nine-Nether Obsidian Citadel',
     factionName: 'Heavenly Demon Cult',
-    shortName: 'HEAVENLY DEMON CASTLE',
+    shortName: 'HEAVENLY DEMON CITADEL',
     seal: '天魔',
     leaderId: 'heavenly-demon',
     leaderName: 'Mo Tianxuan',
     x: -3250,
     z: -2950,
-    radius: 58,
-    elevation: 8.4,
-    gatePos: { x: -3250, z: -2892 },
+    halfW: 120,
+    halfD: 160,
+    radius: 158,
+    gateDir: 1,
+    elevation: 6.0,
+    tier2Rise: 7.0,
+    tier3Rise: 15.0,
+    gatePos: { x: -3250, z: -2790 },
+    bossPos: { x: -3250, z: -3054 },
+    tier1BarrierZ: -2950 + 63,
+    tier2BarrierZ: -2950 - 45,
     mapColor: '#a836ff',
     fillColor: 'rgba(154, 48, 224, 0.24)',
     scenicTrack: 'scenic-10.mp3',
@@ -243,7 +256,7 @@ export const FACTION_STRONGHOLDS = [
   },
   {
     id: 'orthodox',
-    name: 'Ten-Thousand-Sword White-Jade Pavilion',
+    name: 'Ten-Thousand-Sword White-Jade Citadel',
     factionName: 'Orthodox Alliance',
     shortName: 'ORTHODOX SKY CITADEL',
     seal: '正派',
@@ -251,9 +264,17 @@ export const FACTION_STRONGHOLDS = [
     leaderName: 'Sword Saint Qingfeng',
     x: 3150,
     z: -2850,
-    radius: 56,
-    elevation: 5.8,
-    gatePos: { x: 3150, z: -2794 },
+    halfW: 120,
+    halfD: 160,
+    radius: 158,
+    gateDir: 1,
+    elevation: 5.0,
+    tier2Rise: 7.0,
+    tier3Rise: 15.0,
+    gatePos: { x: 3150, z: -2690 },
+    bossPos: { x: 3150, z: -2954 },
+    tier1BarrierZ: -2850 + 63,
+    tier2BarrierZ: -2850 - 45,
     mapColor: '#48b8f0',
     fillColor: 'rgba(72, 184, 240, 0.22)',
     scenicTrack: 'scenic-8.mp3',
@@ -261,7 +282,7 @@ export const FACTION_STRONGHOLDS = [
   },
   {
     id: 'unorthodox',
-    name: 'Black-Iron Ravine Stronghold',
+    name: 'Black-Iron Ravine Crimson Fortress',
     factionName: 'Unorthodox Alliance',
     shortName: 'UNORTHODOX FORTRESS',
     seal: '邪派',
@@ -269,9 +290,17 @@ export const FACTION_STRONGHOLDS = [
     leaderName: 'Scarlet Cleaver Baoshan',
     x: 3050,
     z: 2750,
-    radius: 56,
-    elevation: 1.5,
-    gatePos: { x: 3050, z: 2694 },
+    halfW: 120,
+    halfD: 160,
+    radius: 158,
+    gateDir: -1,
+    elevation: 2.0,
+    tier2Rise: 7.0,
+    tier3Rise: 15.0,
+    gatePos: { x: 3050, z: 2590 },
+    bossPos: { x: 3050, z: 2854 },
+    tier1BarrierZ: 2750 - 63,
+    tier2BarrierZ: 2750 + 45,
     mapColor: '#e63238',
     fillColor: 'rgba(230, 50, 56, 0.22)',
     scenicTrack: 'scenic-9.mp3',
@@ -282,11 +311,65 @@ export const FACTION_STRONGHOLDS = [
 export function getFactionStrongholdAt(x, z) {
   for (let i = 0; i < FACTION_STRONGHOLDS.length; i++) {
     const s = FACTION_STRONGHOLDS[i];
-    if (Math.hypot(x - s.x, z - s.z) <= s.radius + 4) {
+    if (Math.abs(x - s.x) <= s.halfW + 14 && Math.abs(z - s.z) <= s.halfD + 14) {
       return s;
     }
   }
   return null;
+}
+
+/**
+ * M23: Samples exact stepped 3-tiered terrace + linear staircase ramp heights for all 3 Faction Citadels.
+ * Returns { inside, height, blend } where blend=1 inside compound and smoothly tapers to 0 over 35m outside.
+ */
+export function sampleCitadelTerrain(x, z) {
+  for (let i = 0; i < FACTION_STRONGHOLDS.length; i++) {
+    const s = FACTION_STRONGHOLDS[i];
+    const lx = x - s.x;
+    const absX = Math.abs(lx);
+    const lz = (z - s.z) * s.gateDir; // +160 at outer gate -> -160 at Grand Keep
+    const outX = Math.max(0, absX - s.halfW);
+    const outZ = Math.max(0, Math.abs(lz) - s.halfD);
+    const outDist = Math.hypot(outX, outZ);
+    if (outDist >= 35.0) continue;
+
+    // 3-Tiered Elevation Profile along lz:
+    //  Tier 1 (Lower Plaza):       lz >= +62   -> base
+    //  Grand Staircase 1 (Ramp):   +62 -> +34  -> linear rise +7.0m on stair (|lx|<=16), crisp step off-stair
+    //  Tier 2 (Middle Courtyard):  +34 -> -46  -> base + 7.0m
+    //  Grand Staircase 2 (Ramp):   -46 -> -74  -> linear rise +8.0m on stair (|lx|<=16)
+    //  Tier 3 (Summit Keep Plaza): lz <= -74   -> base + 15.0m
+    const base = s.elevation;
+    const t2 = base + s.tier2Rise;
+    const t3 = base + s.tier3Rise;
+    let h = base;
+    if (lz >= 62) {
+      h = base;
+    } else if (lz > 34) {
+      const t = (62 - lz) / 28.0; // 0 at bottom -> 1 at top
+      if (absX <= 18.0) {
+        h = base + s.tier2Rise * t;
+      } else {
+        // Steep terrace retaining cliff wall outside the wide central stairway
+        h = base + s.tier2Rise * smoothstep(0.32, 0.52, t);
+      }
+    } else if (lz >= -46) {
+      h = t2;
+    } else if (lz > -74) {
+      const t = (-46 - lz) / 28.0;
+      if (absX <= 18.0) {
+        h = t2 + (t3 - t2) * t;
+      } else {
+        h = t2 + (t3 - t2) * smoothstep(0.32, 0.52, t);
+      }
+    } else {
+      h = t3;
+    }
+
+    const blend = 1.0 - smoothstep(0.0, 35.0, outDist);
+    return { inside: true, height: h, blend, stronghold: s };
+  }
+  return { inside: false, height: 0, blend: 0, stronghold: null };
 }
 
 // 3 Scenic Swimmable Reflection Lakes across the 10000x10000 realm (depth > 2.8m)
@@ -563,43 +646,48 @@ export function sampleBridgeHeight(x, z) {
 }
 
 /**
- * Pure ground height (excluding bridge decks) for the rugged 640x640 multi-elevation terrain.
+ * M23: Pure ground height (excluding bridge decks) for the 10000x10000 multi-elevation realm.
+ * Guarantees wide, smooth 35m-blended flattening zones for the Bamboo Broken-Hut & Forkroad clearing,
+ * both scaled rectangular Murim towns (+25m outer buffer), all 3 colossal 3-tiered Faction Citadels,
+ * and all 10 Boss Arenas so ZERO terrain slopes ever bury or clip buildings/spawn/arenas!
  */
 export function getGroundOnlyHeight(x, z) {
-  const dHut = Math.hypot(x - BROKEN_HUT_POS.x, z - BROKEN_HUT_POS.z);
+  // Center the SW Bamboo Clearing flattening zone midway between Broken Hut (-1400, 1500) & Forkroad (-1372, 1472)
+  const dHutClearing = Math.hypot(x - -1388, z - 1488);
   const dShrine = Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z);
   const dAltar = Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z);
   const dBoss = Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z);
   const dBamboo = Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z);
   const dSummit = Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z);
   const dGorge = Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z);
-  const dSky = Math.hypot(x - WORLD_LANDMARKS.skyPavilion.x, z - WORLD_LANDMARKS.skyPavilion.z);
-  const dRavine = Math.hypot(x - WORLD_LANDMARKS.crimsonRavine.x, z - WORLD_LANDMARKS.crimsonRavine.z);
   const dLotus = Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z);
   const dDragon = Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z);
-  const dDemon = Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z);
 
-  // Rectangular distance masks for the 2 structured rectangular Murim Towns (116x100m flat pads!)
+  // Rectangular distance masks for both monumental Murim Towns (flat across entire rect + 25m outer buffer, 35m blend!)
   const rectDist = (px, pz, lm) =>
-    Math.max(0, Math.abs(px - lm.x) - (lm.halfW || 56), Math.abs(pz - lm.z) - (lm.halfD || 48));
+    Math.hypot(
+      Math.max(0, Math.abs(px - lm.x) - (lm.halfW || 92)),
+      Math.max(0, Math.abs(pz - lm.z) - (lm.halfD || 78))
+    );
   const dBlossomRect = rectDist(x, z, WORLD_LANDMARKS.blossomTown);
   const dCloudMistRect = rectDist(x, z, WORLD_LANDMARKS.cloudMistOutpost);
 
+  // Sample 3-tiered stepped Faction Citadel terrain (240m x 320m compound + 35m blend)
+  const citadelSample = sampleCitadelTerrain(x, z);
+
   const flatMask =
-    smoothstep(24, 42, dHut) *
-    smoothstep(18, 34, dShrine) *
-    smoothstep(16, 30, dAltar) *
-    smoothstep(28, 46, dBoss) *
-    smoothstep(28, 46, dBamboo) *
-    smoothstep(28, 46, dSummit) *
-    smoothstep(30, 48, dGorge) *
-    smoothstep(60, 78, dSky) *
-    smoothstep(60, 78, dRavine) *
-    smoothstep(32, 50, dLotus) *
-    smoothstep(36, 56, dDragon) *
-    smoothstep(62, 80, dDemon) *
-    smoothstep(6, 22, dBlossomRect) *
-    smoothstep(6, 22, dCloudMistRect);
+    smoothstep(54, 89, dHutClearing) *
+    smoothstep(24, 59, dShrine) *
+    smoothstep(26, 61, dAltar) *
+    smoothstep(34, 69, dBoss) *
+    smoothstep(34, 69, dBamboo) *
+    smoothstep(34, 69, dSummit) *
+    smoothstep(34, 69, dGorge) *
+    smoothstep(36, 71, dLotus) *
+    smoothstep(38, 73, dDragon) *
+    smoothstep(25, 60, dBlossomRect) *
+    smoothstep(25, 60, dCloudMistRect) *
+    (1 - citadelSample.blend);
 
   // Broad sweeping valleys, rolling foothills & distant mountain ridges across 10000x10000
   let h =
@@ -609,19 +697,21 @@ export function getGroundOnlyHeight(x, z) {
       Math.cos(x * 0.032 - z * 0.025) * 0.72) *
     flatMask;
 
-  // Keep roads gently graded for smooth mount galloping!
-  const roadInfo = getRoadInfoAt(x, z);
-  if (roadInfo.dist < roadInfo.width + 10) {
-    const grade = 1 - smoothstep(roadInfo.width, roadInfo.width + 10, roadInfo.dist);
-    h = THREE.MathUtils.lerp(h, Math.max(0.8, Math.min(8.0, h * 0.52 + 1.1)), grade * 0.65);
+  // Keep roads gently graded for smooth mount galloping (outside strict flat zones)
+  if (flatMask > 0.05) {
+    const roadInfo = getRoadInfoAt(x, z);
+    if (roadInfo.dist < roadInfo.width + 10) {
+      const grade = (1 - smoothstep(roadInfo.width, roadInfo.width + 10, roadInfo.dist)) * flatMask;
+      h = THREE.MathUtils.lerp(h, Math.max(0.8, Math.min(8.0, h * 0.52 + 1.1)), grade * 0.65);
+    }
   }
 
   // Golden Ginkgo & Pine Summit — alpine peak (-2350, -560)
-  const summitLift = (1 - smoothstep(28, 120, dSummit)) * 16.5;
+  const summitLift = (1 - smoothstep(34, 135, dSummit)) * 16.5;
   h += summitLift;
 
   // Elevated terraced northern approach to Crimson Maple Ruins (0, -2250)
-  const mapleLift = (1 - smoothstep(28, 110, dBoss)) * 6.0;
+  const mapleLift = (1 - smoothstep(34, 120, dBoss)) * 6.0;
   h += mapleLift;
 
   // Stepped Climbable Cliff Plateaus
@@ -634,30 +724,32 @@ export function getGroundOnlyHeight(x, z) {
     }
   }
 
-  // Indigo Wisteria Gorge sculpted climbable perimeter rim strictly outside 32m (open NE entry)
-  if (dGorge > 32 && dGorge < 78) {
+  // Indigo Wisteria Gorge sculpted climbable perimeter rim strictly outside 34m (open NE entry)
+  if (dGorge > 34 && dGorge < 82) {
     const ang = Math.atan2(z - WORLD_LANDMARKS.shadowGorge.z, x - WORLD_LANDMARKS.shadowGorge.x);
     let dAng = ang - (-0.42);
     while (dAng > Math.PI) dAng -= Math.PI * 2;
     while (dAng < -Math.PI) dAng += Math.PI * 2;
     const entryOpen = smoothstep(0.42, 0.95, Math.abs(dAng));
-    const rimRing = smoothstep(32, 40, dGorge) * (1 - smoothstep(56, 78, dGorge));
+    const rimRing = smoothstep(34, 44, dGorge) * (1 - smoothstep(60, 82, dGorge));
     h += rimRing * entryOpen * 8.4;
   }
-  if (dGorge < 44) h = THREE.MathUtils.lerp(0.35, h, smoothstep(29.0, 44.0, dGorge));
 
-  // Flat clearing for the Regressor Broken Bamboo Hut (-1400, 1500) & Wayfarer Shrine (-520, 920)
-  if (dHut < 42) h = THREE.MathUtils.lerp(1.25, h, smoothstep(24.0, 42.0, dHut));
-  if (dShrine < 34) h = THREE.MathUtils.lerp(0.6, h, smoothstep(18.0, 34.0, dShrine));
+  // Enforce exact flat target heights with wide 35m blend zones (Zero terrain burial or clipping!)
+  if (dGorge < 69) h = THREE.MathUtils.lerp(0.35, h, smoothstep(34.0, 69.0, dGorge));
+  if (dHutClearing < 89) h = THREE.MathUtils.lerp(1.25, h, smoothstep(54.0, 89.0, dHutClearing));
+  if (dShrine < 59) h = THREE.MathUtils.lerp(0.6, h, smoothstep(24.0, 59.0, dShrine));
+  if (dAltar < 61) h = THREE.MathUtils.lerp(1.1, h, smoothstep(26.0, 61.0, dAltar));
+  if (dBamboo < 69) h = THREE.MathUtils.lerp(1.2, h, smoothstep(34.0, 69.0, dBamboo));
+  if (dLotus < 71) h = THREE.MathUtils.lerp(0.85, h, smoothstep(36.0, 71.0, dLotus));
+  if (dDragon < 73) h = THREE.MathUtils.lerp(2.4, h, smoothstep(38.0, 73.0, dDragon));
+  if (dBlossomRect < 60) h = THREE.MathUtils.lerp(0.55, h, smoothstep(25.0, 60.0, dBlossomRect));
+  if (dCloudMistRect < 60) h = THREE.MathUtils.lerp(4.1, h, smoothstep(25.0, 60.0, dCloudMistRect));
 
-  // Spacious flat stronghold plateaus, arenas & rectangular towns
-  if (dSky < 78) h = THREE.MathUtils.lerp(5.8, h, smoothstep(60.0, 78.0, dSky));
-  if (dRavine < 78) h = THREE.MathUtils.lerp(1.5, h, smoothstep(60.0, 78.0, dRavine));
-  if (dLotus < 50) h = THREE.MathUtils.lerp(0.85, h, smoothstep(32.0, 50.0, dLotus));
-  if (dDragon < 56) h = THREE.MathUtils.lerp(2.4, h, smoothstep(36.0, 56.0, dDragon));
-  if (dDemon < 80) h = THREE.MathUtils.lerp(8.4, h, smoothstep(62.0, 80.0, dDemon));
-  if (dBlossomRect < 22) h = THREE.MathUtils.lerp(0.55, h, smoothstep(6.0, 22.0, dBlossomRect));
-  if (dCloudMistRect < 22) h = THREE.MathUtils.lerp(4.1, h, smoothstep(6.0, 22.0, dCloudMistRect));
+  // Blend in Colossal 3-Tiered Faction Citadel Terraces & Walkable Staircase Ramps!
+  if (citadelSample.inside) {
+    h = THREE.MathUtils.lerp(h, citadelSample.height, citadelSample.blend);
+  }
 
   // Perimeter Shan Shui rising mountain cliffs near 10000x10000 world edges
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
@@ -874,6 +966,7 @@ export class OpenWorld {
     this.mistPlanes = [];
     this.clothBanners = [];
     this.chests = [];
+    this.citadelBarriers = [];
     this.sunbeams = [];
     this.wisteriaWisps = null;
 
@@ -1148,6 +1241,15 @@ export class OpenWorld {
     outerTex.repeat.set(420, 420);
 
     // 1. OUTER HORIZON TERRAIN (full 10000x10000 backdrop for distant mountains & valleys)
+    // M23 FIX: Clip outerMesh cleanly via fragment discard wherever the high-detail player patch renders!
+    // This guarantees ZERO coarse outer triangles can ever slice through flat clearings, towns, or citadels.
+    this._detailSize = 840;
+    this._detailSegs = 210; // Exact 4.0m vertex spacing!
+    this._outerClipUniforms = {
+      uDetailCenter: { value: new THREE.Vector2(SPAWN_TERRACE_POS.x, SPAWN_TERRACE_POS.z) },
+      uDetailClipHalf: { value: this._detailSize * 0.5 - 12.0 },
+    };
+
     const outerGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 140, 140);
     outerGeo.rotateX(-Math.PI / 2);
     const oPos = outerGeo.attributes.position;
@@ -1156,7 +1258,7 @@ export class OpenWorld {
       const x = oPos.getX(i);
       const z = oPos.getZ(i);
       const y = getGroundOnlyHeight(x, z);
-      oPos.setY(i, y - 0.65); // Sits smoothly underneath the crisp player-centered detail patch!
+      oPos.setY(i, y - 0.35);
       const hx = getGroundOnlyHeight(x + 6.0, z) - y;
       const hz = getGroundOnlyHeight(x, z + 6.0) - y;
       const slope = Math.hypot(hx, hz) / 6.0;
@@ -1167,21 +1269,35 @@ export class OpenWorld {
     }
     outerGeo.setAttribute('color', new THREE.BufferAttribute(oCols, 3));
     outerGeo.computeVertexNormals();
-    const outerMesh = new THREE.Mesh(
-      outerGeo,
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        map: outerTex,
-        roughness: 0.9,
-        metalness: 0.02,
-      })
-    );
+    const outerMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: outerTex,
+      roughness: 0.9,
+      metalness: 0.02,
+    });
+    outerMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uDetailCenter = this._outerClipUniforms.uDetailCenter;
+      shader.uniforms.uDetailClipHalf = this._outerClipUniforms.uDetailClipHalf;
+      shader.vertexShader =
+        'varying vec2 vOuterWorldXZ;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvec4 outerWPos = modelMatrix * vec4(transformed, 1.0);\nvOuterWorldXZ = outerWPos.xz;'
+        );
+      shader.fragmentShader =
+        'uniform vec2 uDetailCenter;\nuniform float uDetailClipHalf;\nvarying vec2 vOuterWorldXZ;\n' +
+        shader.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+          vec2 dCut = abs(vOuterWorldXZ - uDetailCenter);
+          if (dCut.x < uDetailClipHalf && dCut.y < uDetailClipHalf) discard;`
+        );
+    };
+    const outerMesh = new THREE.Mesh(outerGeo, outerMat);
     outerMesh.receiveShadow = false;
     this.group.add(outerMesh);
 
-    // 2. INNER PLAYER-CENTERED HIGH-DETAIL TERRAIN PATCH (900m x 900m @ 5m vertex spacing -> crisp roads & cliffs!)
-    this._detailSize = 900;
-    this._detailSegs = 180;
+    // 2. INNER PLAYER-CENTERED HIGH-DETAIL TERRAIN PATCH (840m x 840m @ 4.0m vertex spacing -> exact sync!)
     this._detailCenterX = Infinity;
     this._detailCenterZ = Infinity;
     this._detailGeo = new THREE.PlaneGeometry(this._detailSize, this._detailSize, this._detailSegs, this._detailSegs);
@@ -1206,7 +1322,7 @@ export class OpenWorld {
 
   _recenterDetailTerrain(targetX, targetZ, force = false) {
     if (!this._detailGeo || !this._detailMesh) return;
-    const snap = 20; // Exact multiple of 5m vertex step -> zero vertex swimming!
+    const snap = 20; // Exact multiple of 4.0m vertex step -> zero vertex swimming!
     const cx = Math.round(targetX / snap) * snap;
     const cz = Math.round(targetZ / snap) * snap;
     if (!force && Math.hypot(cx - this._detailCenterX, cz - this._detailCenterZ) < 60) {
@@ -1215,6 +1331,9 @@ export class OpenWorld {
     this._detailCenterX = cx;
     this._detailCenterZ = cz;
     this._detailMesh.position.set(cx, 0, cz);
+    if (this._outerClipUniforms) {
+      this._outerClipUniforms.uDetailCenter.value.set(cx, cz);
+    }
 
     const pos = this._detailGeo.attributes.position;
     const colAttr = this._detailGeo.attributes.color;
@@ -1228,14 +1347,14 @@ export class OpenWorld {
       const wx = cx + lx;
       const wz = cz + lz;
       const y = getGroundOnlyHeight(wx, wz);
-      // Smoothly taper outer 30m skirt down into the outer horizon mesh for zero seam cracks
+      // Smoothly taper outer 18m skirt down into the clipped outer horizon rim (well beyond 400m from player)
       const edge = Math.max(Math.abs(lx), Math.abs(lz));
-      const skirtDrop = edge > half - 30 ? smoothstep(half - 30, half, edge) * 0.72 : 0;
+      const skirtDrop = edge > half - 18 ? smoothstep(half - 18, half, edge) * 0.45 : 0;
       pos.setY(i, y - skirtDrop);
 
-      const hx = getGroundOnlyHeight(wx + 2.5, wz) - y;
-      const hz = getGroundOnlyHeight(wx, wz + 2.5) - y;
-      const slope = Math.hypot(hx, hz) / 2.5;
+      const hx = getGroundOnlyHeight(wx + 2.0, wz) - y;
+      const hz = getGroundOnlyHeight(wx, wz + 2.0) - y;
+      const slope = Math.hypot(hx, hz) / 2.0;
       this._sampleTerrainColor(wx, wz, y, slope, tmp);
       cols[i * 3] = tmp.r;
       cols[i * 3 + 1] = tmp.g;
@@ -1580,12 +1699,24 @@ export class OpenWorld {
 
   _buildTreasureChests() {
     const chestMat = new THREE.MeshStandardMaterial({ color: 0x261d19, roughness: 0.68, metalness: 0.22 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe6b347, roughness: 0.35, metalness: 0.75 });
+    const tierColors = {
+      1: 0xe6b347,
+      2: 0x52c88a,
+      3: 0x48b8ff,
+      4: 0xc262ff,
+      5: 0xff4658,
+    };
 
     TREASURE_CHESTS.forEach((def) => {
       const root = new THREE.Group();
       const y = getGroundOnlyHeight(def.x, def.z);
-      root.position.set(def.x, y - 0.06, def.z); // Foundation-snapped cleanly onto slopes!
+      root.position.set(def.x, y - 0.04, def.z);
+      const tier = def.tier || 1;
+      const accentHex = tierColors[tier] || 0xe6b347;
+      const trimMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.32, metalness: 0.78 });
+
+      const scale = tier >= 4 ? 1.25 : tier >= 3 ? 1.12 : 1.0;
+      root.scale.setScalar(scale);
 
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.64, 0.72), chestMat);
       base.position.y = 0.28;
@@ -1593,7 +1724,7 @@ export class OpenWorld {
       base.receiveShadow = true;
       root.add(base);
 
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.12, 0.76), trimMat);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.76), trimMat);
       band.position.y = 0.52;
       root.add(band);
 
@@ -1605,18 +1736,19 @@ export class OpenWorld {
       lidPivot.add(lid);
       root.add(lidPivot);
 
+      const beaconH = tier >= 4 ? 12.5 : tier >= 3 ? 9.5 : 7.5;
       const beaconMat = new THREE.MeshBasicMaterial({
-        color: 0xffd25a,
+        color: accentHex,
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.34,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.42, 7.5, 10, 1, true), beaconMat);
-      beacon.position.y = 4.0;
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.44, beaconH, 10, 1, true), beaconMat);
+      beacon.position.y = beaconH * 0.52;
       root.add(beacon);
 
-      this._registerBoxCollider(def.x, def.z, 0.6, 0.42, 0.95, { baseY: y, tag: 'chest' });
+      this._registerBoxCollider(def.x, def.z, 0.65 * scale, 0.46 * scale, 1.0 * scale, { baseY: y, tag: 'chest' });
 
       applyInkOutline(root, { thickness: 0.022 });
       this.group.add(root);
@@ -1638,6 +1770,17 @@ export class OpenWorld {
   getNearestClosedChest(pos, maxDist = 3.4) {
     let best = null;
     let bestD = maxDist;
+    // M23: Animate sealed Citadel Qi-Barrier pulse & rotating calligraphy seal rings
+    if (this.citadelBarriers) {
+      for (let i = 0; i < this.citadelBarriers.length; i++) {
+        const b = this.citadelBarriers[i];
+        if (!b.isOpen && b.group.visible) {
+          b.wallMat.opacity = 0.26 + 0.12 * Math.sin(elapsedTime * 3.6 + i * 1.4);
+          b.sealRing.rotation.z += dt * 0.9;
+        }
+      }
+    }
+
     for (let i = 0; i < this.chests.length; i++) {
       const c = this.chests[i];
       if (c.opened) continue;
@@ -1701,15 +1844,15 @@ export class OpenWorld {
       }
     }
 
-    // 3. Stone Stairways climbing Golden Ginkgo Switchback & Maple Terrace
+    // 3. Stone Stairways climbing Golden Ginkgo Switchback & Crimson Maple Terrace (10000x10000 coords!)
     for (let s = 0; s < 24; s++) {
       const t = s / 23;
-      const sx = THREE.MathUtils.lerp(-144, -214, t);
-      const sz = THREE.MathUtils.lerp(-28, -56, t);
+      const sx = THREE.MathUtils.lerp(-2240, -2315, t);
+      const sz = THREE.MathUtils.lerp(-530, -555, t);
       const sy = getGroundOnlyHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.55, 1.5), stoneMat);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.55, 1.8), stoneMat);
       step.position.set(sx, sy - 0.06, sz);
-      step.rotation.y = Math.atan2(-70, -28);
+      step.rotation.y = Math.atan2(-75, -25);
       step.receiveShadow = true;
       this.group.add(step);
     }
@@ -1717,9 +1860,9 @@ export class OpenWorld {
     for (let s = 0; s < 20; s++) {
       const t = s / 19;
       const sx = 0;
-      const sz = THREE.MathUtils.lerp(-148, -210, t);
+      const sz = THREE.MathUtils.lerp(-2140, -2215, t);
       const sy = getGroundOnlyHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.5, 1.6), stoneMat);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.5, 1.8), stoneMat);
       step.position.set(sx, sy - 0.06, sz);
       step.receiveShadow = true;
       this.group.add(step);
@@ -1909,76 +2052,108 @@ export class OpenWorld {
     const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffc66e });
 
     const addBuilding = (parent, bx, bz, baseY, w, d, h, roofMat, yaw = 0, addSecondFloor = false) => {
+      // M23: Monumental 1.95x architectural scale-up for grand, imposing Murim village silhouettes!
+      const S = 1.95;
+      const bw = w * S;
+      const bd = d * S;
+      const bh = h * S;
       const b = new THREE.Group();
       b.position.set(bx, baseY, bz);
       b.rotation.y = yaw;
 
-      // Raised stone plinth
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.5, d + 0.7), stoneMat);
-      plinth.position.y = 0.25;
+      // Raised monumental stone plinth
+      const plinthH = 0.85;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(bw + 1.4, plinthH, bd + 1.4), stoneMat);
+      plinth.position.y = plinthH * 0.5;
       plinth.receiveShadow = true;
       b.add(plinth);
 
       // Plaster & timber walls
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasterMat);
-      wall.position.y = 0.5 + h * 0.5;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), plasterMat);
+      wall.position.y = plinthH + bh * 0.5;
       wall.castShadow = true;
       wall.receiveShadow = true;
       b.add(wall);
 
-      // Corner timber columns & fascia beams
+      // Heavy timber corner columns & eaves beams
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, h + 0.1, 0.24), darkWoodMat);
-        col.position.set(sx * (w * 0.5 + 0.04), 0.5 + h * 0.5, sz * (d * 0.5 + 0.04));
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, bh + 0.25, 0.46), darkWoodMat);
+        col.position.set(sx * (bw * 0.5 + 0.08), plinthH + bh * 0.5, sz * (bd * 0.5 + 0.08));
         col.castShadow = true;
         b.add(col);
       });
+      const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.8, 0.42, bd + 0.8), darkWoodMat);
+      eaveBeam.position.y = plinthH + bh - 0.1;
+      b.add(eaveBeam);
 
-      // Doorway frame
-      const door = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.25, 0.14), darkWoodMat);
-      door.position.set(0, 1.62, d * 0.5 + 0.04);
-      b.add(door);
+      // Grand timber double-doorway frame & threshold step
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.55, 3.85, 0.24), darkWoodMat);
+      door.position.set(0, plinthH + 1.92, bd * 0.5 + 0.08);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 0.9), stoneMat);
+      step.position.set(0, 0.22, bd * 0.5 + 0.85);
+      b.add(door, step);
 
-      // Warm glowing paper windows
+      // Warm glowing lattice paper windows (flanking doorway & side walls)
       const winMat = new THREE.MeshBasicMaterial({ color: 0xffd992 });
-      [-w * 0.28, w * 0.28].forEach((wx) => {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.96, 0.12), winMat);
-        win.position.set(wx, 2.1, d * 0.5 + 0.05);
+      [-bw * 0.29, bw * 0.29].forEach((wx) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.8, 0.2), winMat);
+        win.position.set(wx, plinthH + bh * 0.52, bd * 0.5 + 0.09);
         win.userData.skipInkOutline = true;
         b.add(win);
       });
 
-      // Curved tiered eaves roof
+      // Sweeping horned pagoda-eaves lower roof
+      const roofH = 3.8;
       const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.82, 2.1, 4),
+        new THREE.ConeGeometry(Math.max(bw, bd) * 0.86, roofH, 4),
         roofMat
       );
-      roof.position.y = 0.5 + h + 1.0;
+      roof.position.y = plinthH + bh + roofH * 0.46;
       roof.rotation.y = Math.PI * 0.25;
-      roof.scale.set(w / Math.max(w, d) * 1.12, 1.0, d / Math.max(w, d) * 1.12);
+      roof.scale.set((bw / Math.max(bw, bd)) * 1.15, 1.0, (bd / Math.max(bw, bd)) * 1.15);
       roof.castShadow = true;
       b.add(roof);
 
+      let totalH = plinthH + bh + roofH;
       if (addSecondFloor) {
-        const uWall = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.72, d * 0.72), plasterMat);
-        uWall.position.y = 0.5 + h + 1.5;
+        const uW = bw * 0.74;
+        const uD = bd * 0.74;
+        const uH = bh * 0.76;
+        const uBase = plinthH + bh + 1.85;
+        const balcony = new THREE.Mesh(new THREE.BoxGeometry(uW + 1.5, 0.34, uD + 1.5), darkWoodMat);
+        balcony.position.y = uBase;
+        b.add(balcony);
+
+        const uWall = new THREE.Mesh(new THREE.BoxGeometry(uW, uH, uD), plasterMat);
+        uWall.position.y = uBase + uH * 0.5;
         uWall.castShadow = true;
         b.add(uWall);
+
+        [-uW * 0.26, uW * 0.26].forEach((wx) => {
+          const uWin = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.5, 0.18), winMat);
+          uWin.position.set(wx, uBase + uH * 0.5, uD * 0.5 + 0.08);
+          uWin.userData.skipInkOutline = true;
+          b.add(uWin);
+        });
+
+        const uRoofH = 3.5;
         const uRoof = new THREE.Mesh(
-          new THREE.ConeGeometry(Math.max(w, d) * 0.62, 1.8, 4),
+          new THREE.ConeGeometry(Math.max(uW, uD) * 0.88, uRoofH, 4),
           roofMat
         );
-        uRoof.position.y = 0.5 + h + 1.5 + h * 0.36 + 0.85;
+        uRoof.position.y = uBase + uH + uRoofH * 0.45;
         uRoof.rotation.y = Math.PI * 0.25;
+        uRoof.scale.set((uW / Math.max(uW, uD)) * 1.16, 1.0, (uD / Math.max(uW, uD)) * 1.16);
         uRoof.castShadow = true;
         b.add(uRoof);
+        totalH = uBase + uH + uRoofH;
       }
 
-      // Hanging porch lanterns
-      [-1.35, 1.35].forEach((lx, lIdx) => {
+      // Glowing hanging eaves lanterns
+      [-2.35, 2.35].forEach((lx, lIdx) => {
         const lanMat = lanternMat.clone();
-        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), lanMat);
-        lan.position.set(lx, 2.85, d * 0.5 + 0.48);
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), lanMat);
+        lan.position.set(lx, plinthH + 4.3, bd * 0.5 + 0.85);
         lan.scale.set(0.85, 1.25, 0.85);
         lan.userData.skipInkOutline = true;
         b.add(lan);
@@ -1986,22 +2161,22 @@ export class OpenWorld {
       });
 
       parent.add(b);
-      const halfW = (Math.abs(Math.cos(yaw)) * w + Math.abs(Math.sin(yaw)) * d) * 0.5 + 0.35;
-      const halfD = (Math.abs(Math.sin(yaw)) * w + Math.abs(Math.cos(yaw)) * d) * 0.5 + 0.35;
-      this._registerBoxCollider(bx, bz, halfW, halfD, h + 2.5, { baseY, tag: 'villageBuilding' });
+      const halfW = (Math.abs(Math.cos(yaw)) * bw + Math.abs(Math.sin(yaw)) * bd) * 0.5 + 0.55;
+      const halfD = (Math.abs(Math.sin(yaw)) * bw + Math.abs(Math.cos(yaw)) * bd) * 0.5 + 0.55;
+      this._registerBoxCollider(bx, bz, halfW, halfD, totalH + 1.0, { baseY, tag: 'villageBuilding' });
     };
 
     const addMarketStall = (parent, sx, sz, baseY, canopyColorHex, yaw = 0) => {
       const s = new THREE.Group();
       s.position.set(sx, baseY, sz);
       s.rotation.y = yaw;
-      const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.95, 1.35), woodMat);
-      counter.position.y = 0.48;
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.35, 2.15), woodMat);
+      counter.position.y = 0.68;
       counter.castShadow = true;
       s.add(counter);
-      [[-1.48, -0.58], [1.48, -0.58], [-1.48, 0.58], [1.48, 0.58]].forEach(([px, pz]) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.65, 6), darkWoodMat);
-        post.position.set(px, 1.32, pz);
+      [[-2.4, -0.92], [2.4, -0.92], [-2.4, 0.92], [2.4, 0.92]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 4.1, 6), darkWoodMat);
+        post.position.set(px, 2.05, pz);
         s.add(post);
       });
       const canopyMat = new THREE.MeshStandardMaterial({
@@ -2009,55 +2184,62 @@ export class OpenWorld {
         roughness: 0.72,
         side: THREE.DoubleSide,
       });
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 1.85), canopyMat);
-      canopy.position.set(0, 2.65, 0);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.24, 3.0), canopyMat);
+      canopy.position.set(0, 4.15, 0);
       canopy.rotation.x = 0.16;
       canopy.castShadow = true;
       s.add(canopy);
       const lanMat = lanternMat.clone();
-      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lanMat);
-      lan.position.set(1.4, 2.28, 0.62);
+      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), lanMat);
+      lan.position.set(2.2, 3.55, 1.02);
       lan.userData.skipInkOutline = true;
       s.add(lan);
       this.lanternCores.push({ material: lanMat, phase: sx * 0.13 + sz * 0.07 });
       parent.add(s);
 
-      const hw = (Math.abs(Math.cos(yaw)) * 3.3 + Math.abs(Math.sin(yaw)) * 1.45) * 0.5;
-      const hd = (Math.abs(Math.sin(yaw)) * 3.3 + Math.abs(Math.cos(yaw)) * 1.45) * 0.5;
-      this._registerBoxCollider(sx, sz, hw, hd, 2.8, { baseY, tag: 'villageStall' });
+      const hw = (Math.abs(Math.cos(yaw)) * 5.4 + Math.abs(Math.sin(yaw)) * 2.3) * 0.5;
+      const hd = (Math.abs(Math.sin(yaw)) * 5.4 + Math.abs(Math.cos(yaw)) * 2.3) * 0.5;
+      this._registerBoxCollider(sx, sz, hw, hd, 4.3, { baseY, tag: 'villageStall' });
     };
 
     const addVillageGate = (parent, gx, gz, baseY, yaw, accentMat) => {
+      // M23: Monumental 10.5m-tall Cardinal Timber Gatehouses with wide 12m mount archway!
       const g = new THREE.Group();
       g.position.set(gx, baseY, gz);
       g.rotation.y = yaw;
-      [-2.8, 2.8].forEach((px) => {
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.9, 8), accentMat);
-        pillar.position.set(px, 2.45, 0);
+      [-6.4, 6.4].forEach((px) => {
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.6), stoneMat);
+        plinth.position.set(px, 0.9, 0);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.68, 8.6, 8), accentMat);
+        pillar.position.set(px, 4.5, 0);
         pillar.castShadow = true;
-        g.add(pillar);
+        g.add(plinth, pillar);
         const wx = gx + Math.cos(yaw) * px;
         const wz = gz - Math.sin(yaw) * px;
-        this._registerCylinderCollider(wx, wz, 0.42, 5.0, { baseY, tag: 'villageGate' });
+        this._registerBoxCollider(wx, wz, 1.35, 1.35, 9.2, { baseY, tag: 'villageGate' });
       });
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 0.58), darkWoodMat);
-      lintel.position.y = 4.65;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(16.4, 1.15, 1.85), darkWoodMat);
+      lintel.position.y = 8.4;
       lintel.castShadow = true;
-      const topRoof = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.28, 1.25), roofSlateMat);
-      topRoof.position.y = 5.05;
-      const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.16), goldMat);
-      plaque.position.set(0, 4.2, 0.22);
-      g.add(lintel, topRoof, plaque);
+      const topRoof = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.72, 3.6), roofSlateMat);
+      topRoof.position.y = 9.45;
+      const ridge = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), accentMat);
+      ridge.position.y = 10.8;
+      ridge.rotation.y = Math.PI * 0.25;
+      ridge.scale.set(2.5, 1.0, 0.7);
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 0.28), goldMat);
+      plaque.position.set(0, 7.6, 0.92);
+      g.add(lintel, topRoof, ridge, plaque);
       parent.add(g);
     };
 
     const buildRectangularTown = ({ cx, cz, isHighland }) => {
       const cy = getGroundOnlyHeight(cx, cz);
       const grp = new THREE.Group();
-      const halfW = 56;
-      const halfD = 48;
+      const halfW = 92;
+      const halfD = 78;
 
-      // 1. Rectangular Warm Sandy Street Foundation & Orthogonal Avenues
+      // 1. Rectangular Warm Sandy Street Foundation & Wide 16m Orthogonal Avenues
       const sandBaseMat = new THREE.MeshStandardMaterial({
         color: isHighland ? 0xcab999 : 0xd6c096,
         roughness: 0.88,
@@ -2066,79 +2248,78 @@ export class OpenWorld {
         color: 0xdec89f,
         roughness: 0.84,
       });
-      const baseFloor = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, 0.14, halfD * 2), sandBaseMat);
-      baseFloor.position.set(cx, cy - 0.02, cz);
+      const baseFloor = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, 0.16, halfD * 2), sandBaseMat);
+      baseFloor.position.set(cx, cy - 0.03, cz);
       baseFloor.receiveShadow = true;
       baseFloor.userData.skipInkOutline = true;
       grp.add(baseFloor);
 
-      // North-South Main Avenue & East-West Market Street (10m wide!)
-      const nsAve = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.16, halfD * 2 + 4), avenueMat);
+      // Grand 16m-wide North-South Main Avenue & East-West Market Street
+      const nsAve = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.18, halfD * 2 + 8), avenueMat);
       nsAve.position.set(cx, cy, cz);
       nsAve.receiveShadow = true;
       nsAve.userData.skipInkOutline = true;
-      const ewAve = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 4, 0.16, 10.5), avenueMat);
+      const ewAve = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 8, 0.18, 16.0), avenueMat);
       ewAve.position.set(cx, cy, cz);
       ewAve.receiveShadow = true;
       ewAve.userData.skipInkOutline = true;
       grp.add(nsAve, ewAve);
 
-      // Central Crossroads Stone Well (Blossom-Creek) or Martial Monument Stone (Cloud-Mist)
+      // Grand Crossroads Pavilion Stone Well (2.0x Monumental Scale)
       const well = new THREE.Group();
       well.position.set(cx, cy, cz);
-      const wellRim = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.58, 0.94, 12), stoneMat);
-      wellRim.position.y = 0.47;
+      const wellRim = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.85, 1.5, 14), stoneMat);
+      wellRim.position.y = 0.75;
       wellRim.castShadow = true;
       const wellWater = new THREE.Mesh(
-        new THREE.CircleGeometry(1.16, 12),
+        new THREE.CircleGeometry(2.15, 14),
         new THREE.MeshBasicMaterial({ color: 0x2a7a92 })
       );
       wellWater.rotation.x = -Math.PI * 0.5;
-      wellWater.position.y = 0.74;
+      wellWater.position.y = 1.24;
       wellWater.userData.skipInkOutline = true;
-      [-1.2, 1.2].forEach((px) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.5, 6), darkWoodMat);
-        post.position.set(px, 1.52, 0);
+      [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.8, 6), darkWoodMat);
+        post.position.set(px, 2.4, pz);
         well.add(post);
       });
       const wellRoof = new THREE.Mesh(
-        new THREE.ConeGeometry(2.15, 1.15, 4),
+        new THREE.ConeGeometry(4.4, 2.4, 4),
         isHighland ? roofSlateMat : roofCrimsonMat
       );
-      wellRoof.position.y = 3.1;
+      wellRoof.position.y = 5.8;
       wellRoof.rotation.y = Math.PI * 0.25;
       well.add(wellRim, wellWater, wellRoof);
       grp.add(well);
-      this._registerCylinderCollider(cx, cz, 1.7, 3.2, { baseY: cy, tag: 'villageWell' });
+      this._registerCylinderCollider(cx, cz, 3.0, 6.2, { baseY: cy, tag: 'villageWell' });
 
-      // 2. Rectangular Walled Town Perimeter + 4 Cardinal Timber Gatehouses (N/S/E/W!)
+      // 2. Towering 6.2m-High Rectangular Walled Town Perimeter + 4 Cardinal Gatehouses (N/S/E/W!)
       const addWallSeg = (wx, wz, wLen, dLen) => {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(wLen, 3.1, dLen), stoneMat);
-        wall.position.set(wx, cy + 1.55, wz);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(wLen, 6.2, dLen), stoneMat);
+        wall.position.set(wx, cy + 3.1, wz);
         wall.castShadow = true;
         wall.receiveShadow = true;
         const cap = new THREE.Mesh(
-          new THREE.BoxGeometry(wLen + 0.35, 0.32, dLen + 0.35),
+          new THREE.BoxGeometry(wLen + 0.65, 0.65, dLen + 0.65),
           isHighland ? roofSlateMat : roofCrimsonMat
         );
-        cap.position.set(wx, cy + 3.2, wz);
+        cap.position.set(wx, cy + 6.4, wz);
         grp.add(wall, cap);
-        this._registerBoxCollider(wx, wz, wLen * 0.5 + 0.15, dLen * 0.5 + 0.15, 3.4, {
+        this._registerBoxCollider(wx, wz, wLen * 0.5 + 0.25, dLen * 0.5 + 0.25, 6.8, {
           baseY: cy,
           tag: 'townWall',
         });
       };
-      // North & South walls split cleanly around the 10.5m wide N-S Main Avenue gates
-      const segW = halfW - 5.8;
+      const gateGap = 8.4;
+      const segW = halfW - gateGap;
       [-1, 1].forEach((sz) => {
-        addWallSeg(cx - (5.8 + segW * 0.5), cz + sz * halfD, segW, 1.4);
-        addWallSeg(cx + (5.8 + segW * 0.5), cz + sz * halfD, segW, 1.4);
+        addWallSeg(cx - (gateGap + segW * 0.5), cz + sz * halfD, segW, 2.4);
+        addWallSeg(cx + (gateGap + segW * 0.5), cz + sz * halfD, segW, 2.4);
       });
-      // West & East walls split cleanly around the 10.5m wide E-W Market Street gates
-      const segD = halfD - 5.8;
+      const segD = halfD - gateGap;
       [-1, 1].forEach((sx) => {
-        addWallSeg(cx + sx * halfW, cz - (5.8 + segD * 0.5), 1.4, segD);
-        addWallSeg(cx + sx * halfW, cz + (5.8 + segD * 0.5), 1.4, segD);
+        addWallSeg(cx + sx * halfW, cz - (gateGap + segD * 0.5), 2.4, segD);
+        addWallSeg(cx + sx * halfW, cz + (gateGap + segD * 0.5), 2.4, segD);
       });
 
       const gateMat = isHighland ? darkWoodMat : roofCrimsonMat;
@@ -2147,85 +2328,85 @@ export class OpenWorld {
       addVillageGate(grp, cx - halfW, cz, cy, Math.PI * 0.5, gateMat);
       addVillageGate(grp, cx + halfW, cz, cy, -Math.PI * 0.5, gateMat);
 
-      // 3. 24 Distinct Architectural Buildings Laid Out in 4 Clean Rectangular City Blocks!
+      // 3. 24 Monumental Architectural Buildings Laid Out in 4 Grand Rectangular City Blocks!
       const primaryRoof = isHighland ? roofSlateMat : roofCrimsonMat;
       const altRoof = isHighland ? roofCrimsonMat : roofSlateMat;
 
-      // === BLOCK 1 (NW — Teahouse / Mountain Inn & Artisan Studios, 6 Buildings) ===
-      addBuilding(grp, cx - 16, cz - 14, cy, 8.4, 6.2, 3.6, primaryRoof, 0, true);      // 1. Two-Story Grand Teahouse / Inn
-      addBuilding(grp, cx - 30, cz - 14, cy, 7.0, 5.4, 3.2, roofJadeMat, 0, false);     // 2. Silk & Brocade Shop
-      addBuilding(grp, cx - 43, cz - 14, cy, 6.2, 5.2, 3.0, woodMat, 0, false);         // 3. Scroll & Calligraphy Studio
-      addBuilding(grp, cx - 16, cz - 30, cy, 7.2, 5.4, 3.2, altRoof, 0, false);         // 4. Lantern & Paper Workshop
-      addBuilding(grp, cx - 30, cz - 30, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 5. NW Timber Residence I
-      addBuilding(grp, cx - 43, cz - 30, cy, 6.2, 5.0, 3.0, altRoof, 0, false);         // 6. NW Timber Residence II
+      // === BLOCK 1 (NW — Two-Story Grand Teahouse / Inn & Artisan Studios, 6 Buildings) ===
+      addBuilding(grp, cx - 24, cz - 24, cy, 8.4, 6.2, 3.6, primaryRoof, 0, true);      // 1. Two-Story Grand Teahouse / Inn
+      addBuilding(grp, cx - 48, cz - 24, cy, 7.0, 5.4, 3.2, roofJadeMat, 0, false);     // 2. Silk & Brocade Shop
+      addBuilding(grp, cx - 70, cz - 24, cy, 6.2, 5.2, 3.0, woodMat, 0, false);         // 3. Scroll & Calligraphy Studio
+      addBuilding(grp, cx - 24, cz - 52, cy, 7.2, 5.4, 3.2, altRoof, 0, false);         // 4. Lantern & Paper Workshop
+      addBuilding(grp, cx - 48, cz - 52, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 5. NW Timber Residence I
+      addBuilding(grp, cx - 70, cz - 52, cy, 6.2, 5.0, 3.0, altRoof, 0, false);         // 6. NW Timber Residence II
 
       // === BLOCK 2 (NE — Artisan Forge Row & Martial Garrison, 6 Buildings) ===
-      addBuilding(grp, cx + 16, cz - 14, cy, 7.8, 5.8, 3.4, roofSlateMat, 0, false);    // 7. Master Blacksmith Forge Hall
-      addBuilding(grp, cx + 30, cz - 14, cy, 7.0, 5.4, 3.2, primaryRoof, 0, true);      // 8. Two-Story Weapon & Armor Guild
-      addBuilding(grp, cx + 43, cz - 14, cy, 6.2, 5.2, 3.0, roofSlateMat, 0, false);    // 9. Martial Disciple Dojo Hall
-      addBuilding(grp, cx + 16, cz - 30, cy, 7.2, 5.2, 3.2, altRoof, 0, false);         // 10. Town Guard Barracks
-      addBuilding(grp, cx + 30, cz - 30, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 11. NE Timber Residence I
-      addBuilding(grp, cx + 43, cz - 30, cy, 6.2, 5.0, 3.0, roofJadeMat, 0, false);     // 12. NE Timber Residence II
+      addBuilding(grp, cx + 24, cz - 24, cy, 7.8, 5.8, 3.4, roofSlateMat, 0, false);    // 7. Master Blacksmith Forge Hall
+      addBuilding(grp, cx + 48, cz - 24, cy, 7.0, 5.4, 3.2, primaryRoof, 0, true);      // 8. Two-Story Weapon & Armor Guild
+      addBuilding(grp, cx + 70, cz - 24, cy, 6.2, 5.2, 3.0, roofSlateMat, 0, false);    // 9. Martial Disciple Dojo Hall
+      addBuilding(grp, cx + 24, cz - 52, cy, 7.2, 5.2, 3.2, altRoof, 0, false);         // 10. Town Guard Barracks
+      addBuilding(grp, cx + 48, cz - 52, cy, 6.6, 5.0, 3.0, woodMat, 0, false);         // 11. NE Timber Residence I
+      addBuilding(grp, cx + 70, cz - 52, cy, 6.2, 5.0, 3.0, roofJadeMat, 0, false);     // 12. NE Timber Residence II
 
       // Glowing Blacksmith Anvil & Forge Brazier on the NE Forge Frontage
-      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.84, 0.64), stoneMat);
-      anvil.position.set(cx + 12.4, cy + 0.42, cz - 9.2);
+      const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.95), stoneMat);
+      anvil.position.set(cx + 18.5, cy + 0.58, cz - 14.5);
       const forgeEmber = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 8, 8),
+        new THREE.SphereGeometry(0.62, 8, 8),
         new THREE.MeshBasicMaterial({ color: 0xff6224 })
       );
-      forgeEmber.position.set(cx + 14.0, cy + 0.66, cz - 9.2);
+      forgeEmber.position.set(cx + 21.0, cy + 0.92, cz - 14.5);
       forgeEmber.userData.skipInkOutline = true;
       grp.add(anvil, forgeEmber);
-      this._registerCylinderCollider(cx + 13.2, cz - 9.2, 1.15, 1.4, { baseY: cy, tag: 'anvil' });
+      this._registerCylinderCollider(cx + 19.6, cz - 14.5, 1.5, 1.8, { baseY: cy, tag: 'anvil' });
 
       // === BLOCK 3 (SW — Caravan Stables, Granary & Residential Block, 6 Buildings) ===
-      addBuilding(grp, cx - 16, cz + 14, cy, 8.2, 5.6, 3.2, woodMat, Math.PI, false);   // 13. Caravan Mount Stables
-      addBuilding(grp, cx - 30, cz + 14, cy, 6.8, 5.2, 3.0, primaryRoof, Math.PI, false); // 14. Steamed Bun Bakery
-      addBuilding(grp, cx - 43, cz + 14, cy, 6.2, 5.2, 3.1, roofSlateMat, Math.PI, false); // 15. Pathfinder Courier Lodge
-      addBuilding(grp, cx - 16, cz + 30, cy, 7.4, 5.4, 3.2, woodMat, Math.PI, true);    // 16. Two-Story Grain Storehouse
-      addBuilding(grp, cx - 30, cz + 30, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);   // 17. SW Timber Residence I
-      addBuilding(grp, cx - 43, cz + 30, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);   // 18. SW Timber Residence II
+      addBuilding(grp, cx - 24, cz + 24, cy, 8.2, 5.6, 3.2, woodMat, Math.PI, false);   // 13. Caravan Mount Stables
+      addBuilding(grp, cx - 48, cz + 24, cy, 6.8, 5.2, 3.0, primaryRoof, Math.PI, false); // 14. Steamed Bun Bakery
+      addBuilding(grp, cx - 70, cz + 24, cy, 6.2, 5.2, 3.1, roofSlateMat, Math.PI, false); // 15. Pathfinder Courier Lodge
+      addBuilding(grp, cx - 24, cz + 52, cy, 7.4, 5.4, 3.2, woodMat, Math.PI, true);    // 16. Two-Story Grain Storehouse
+      addBuilding(grp, cx - 48, cz + 52, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);   // 17. SW Timber Residence I
+      addBuilding(grp, cx - 70, cz + 52, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);   // 18. SW Timber Residence II
 
       // Hay bales beside Caravan Stables
-      const hay = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 1.3), hayMat);
-      hay.position.set(cx - 12.5, cy + 0.5, cz + 9.2);
+      const hay = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 1.9), hayMat);
+      hay.position.set(cx - 19.5, cy + 0.7, cz + 14.5);
       grp.add(hay);
-      this._registerBoxCollider(cx - 12.5, cz + 9.2, 1.0, 0.7, 1.2, { baseY: cy, tag: 'hay' });
+      this._registerBoxCollider(cx - 19.5, cz + 14.5, 1.5, 1.0, 1.5, { baseY: cy, tag: 'hay' });
 
       // === BLOCK 4 (SE — Apothecary, Village Council Hall & Residences, 6 Buildings) ===
-      addBuilding(grp, cx + 16, cz + 14, cy, 7.8, 5.6, 3.4, roofJadeMat, Math.PI, false); // 19. Murim Apothecary Herb Hall
-      addBuilding(grp, cx + 30, cz + 14, cy, 7.8, 5.8, 3.6, primaryRoof, Math.PI, true);  // 20. Two-Story Village Council Hall
-      addBuilding(grp, cx + 43, cz + 14, cy, 6.2, 5.2, 3.0, roofJadeMat, Math.PI, false); // 21. Herbalist Drying House
-      addBuilding(grp, cx + 16, cz + 30, cy, 7.2, 5.2, 3.2, woodMat, Math.PI, false);     // 22. Merchant Guild Warehouse
-      addBuilding(grp, cx + 30, cz + 30, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);     // 23. SE Timber Residence I
-      addBuilding(grp, cx + 43, cz + 30, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);     // 24. SE Timber Residence II
+      addBuilding(grp, cx + 24, cz + 24, cy, 7.8, 5.6, 3.4, roofJadeMat, Math.PI, false); // 19. Murim Apothecary Herb Hall
+      addBuilding(grp, cx + 48, cz + 24, cy, 7.8, 5.8, 3.6, primaryRoof, Math.PI, true);  // 20. Two-Story Village Council Hall
+      addBuilding(grp, cx + 70, cz + 24, cy, 6.2, 5.2, 3.0, roofJadeMat, Math.PI, false); // 21. Herbalist Drying House
+      addBuilding(grp, cx + 24, cz + 52, cy, 7.2, 5.2, 3.2, woodMat, Math.PI, false);     // 22. Merchant Guild Warehouse
+      addBuilding(grp, cx + 48, cz + 52, cy, 6.6, 5.0, 3.0, altRoof, Math.PI, false);     // 23. SE Timber Residence I
+      addBuilding(grp, cx + 70, cz + 52, cy, 6.2, 5.0, 3.0, woodMat, Math.PI, false);     // 24. SE Timber Residence II
 
-      // Open-front Market Stalls lining the central E-W Market Street
-      addMarketStall(grp, cx - 9.2, cz - 7.8, cy, 0xc82e36, 0);
-      addMarketStall(grp, cx + 9.2, cz + 7.8, cy, 0x26629c, Math.PI);
-      addMarketStall(grp, cx - 23.0, cz + 7.8, cy, 0xd4962c, Math.PI);
-      addMarketStall(grp, cx + 23.0, cz - 7.8, cy, 0x288462, 0);
+      // Scaled Open-Front Market Stalls lining the wide 16m central E-W Market Street
+      addMarketStall(grp, cx - 13.5, cz - 11.5, cy, 0xc82e36, 0);
+      addMarketStall(grp, cx + 13.5, cz + 11.5, cy, 0x26629c, Math.PI);
+      addMarketStall(grp, cx - 35.5, cz + 11.5, cy, 0xd4962c, Math.PI);
+      addMarketStall(grp, cx + 35.5, cz - 11.5, cy, 0x288462, 0);
 
-      // 4 Corner Perimeter Timber Watchtowers
-      [[-49, -41], [49, -41], [-49, 41], [49, 41]].forEach(([tx, tz]) => {
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 6.6, 4.2), woodMat);
-        tower.position.set(cx + tx, cy + 3.3, cz + tz);
+      // 4 Towering 14m-Tall Corner Perimeter Watchtowers
+      [[-84, -70], [84, -70], [-84, 70], [84, 70]].forEach(([tx, tz]) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(7.8, 12.6, 7.8), woodMat);
+        tower.position.set(cx + tx, cy + 6.3, cz + tz);
         tower.castShadow = true;
-        const tRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), primaryRoof);
-        tRoof.position.set(cx + tx, cy + 7.5, cz + tz);
+        const tRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 4.4, 4), primaryRoof);
+        tRoof.position.set(cx + tx, cy + 14.4, cz + tz);
         tRoof.rotation.y = Math.PI * 0.25;
         grp.add(tower, tRoof);
-        this._registerBoxCollider(cx + tx, cz + tz, 2.3, 2.3, 7.5, { baseY: cy, tag: 'watchtower' });
+        this._registerBoxCollider(cx + tx, cz + tz, 4.2, 4.2, 14.5, { baseY: cy, tag: 'watchtower' });
       });
 
       // Subtle warm crossroads town ambiance light
-      const townLight = new THREE.PointLight(0xffcb78, 1.8, 42, 1.8);
-      townLight.position.set(cx, cy + 7.0, cz);
+      const townLight = new THREE.PointLight(0xffcb78, 2.0, 68, 1.8);
+      townLight.position.set(cx, cy + 11.0, cz);
       grp.add(townLight);
-      this.lanternLights.push({ light: townLight, baseIntensity: 1.8, phase: isHighland ? 2.1 : 0.7 });
+      this.lanternLights.push({ light: townLight, baseIntensity: 2.0, phase: isHighland ? 2.1 : 0.7 });
 
-      applyInkOutline(grp, { thickness: 0.02 });
+      applyInkOutline(grp, { thickness: 0.022 });
       this.group.add(grp);
     };
 
@@ -2272,40 +2453,39 @@ export class OpenWorld {
   }
 
   /**
-   * M20: The Three Great Murim Faction Strongholds:
-   *  1. Heavenly Demon Cult Grand Castle — Nine-Nether Obsidian Citadel (-188, -168)
-   *     (Demon Gatehouse, Crimson Torch Causeway, Outer Disciples' Quarters, Inner Elder/Guardian Quarters, Grand Throne Keep)
-   *  2. Orthodox Alliance Sky Citadel — Ten-Thousand-Sword White-Jade Pavilion (168, -164)
-   *     (White-Jade Ascent, Righteous Archway, Outer/Inner Disciple Quarters, Sword-Form Plazas, Hall of Righteousness)
-   *  3. Unorthodox Alliance Crimson Fortress — Black-Iron Ravine Stronghold (168, 162)
-   *     (Spiked Iron Palisade Gate & Watchtowers, Raider Quarters, Outlaw Tavern, Sunken Brawl Pits, Blood-Blade Keep)
-   *
-   * Every structure sits cleanly outside the central r=27m boss combat floor with solid anti-clipping colliders!
+   * M23: Colossal 3-Tiered Manhwa-Style Murim Faction Citadels (~240m x 320m Stepped Compounds!)
+   *  - Tier 1: Lower Plaza, Colossal Fortified Mountain Gatehouse, Bastion Walls & Qi-Barrier 1
+   *  - Grand Staircase 1: Walkable 26m-wide ceremonial stone stairway rising +7.0m lined with giant braziers
+   *  - Tier 2: Middle Courtyard, Monumental 2-Story Outer & Inner Disciple Quarter Halls & Qi-Barrier 2
+   *  - Grand Staircase 2: Walkable 26m-wide imperial stone stairway rising +8.0m to +15.0m Summit
+   *  - Tier 3: Elevated Summit Terrace (Faction Leader Boss Arena) & Colossal 3-Tiered Grand Sect Keep (~3.0x scale)
    */
   _buildFactionStrongholds() {
-    const addKeepHall = (
+    this.citadelBarriers = [];
+
+    const addMonumentalHall = (
       parent,
       x,
       z,
       baseY,
-      { w = 14, d = 9, h = 5.4, tiers = 3, wallMat, roofMat, trimMat, glowHex = 0xff5a36, yaw = 0, tag = 'strongholdKeep' }
+      { w = 24, d = 14, h = 8.0, tiers = 3, wallMat, roofMat, trimMat, glowHex = 0xff5a36, yaw = 0, tag = 'strongholdKeep' }
     ) => {
       const g = new THREE.Group();
       g.position.set(x, baseY, z);
       g.rotation.y = yaw;
 
-      // Stepped stone foundation terrace
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, 1.1, d + 2.4), wallMat);
-      plinth.position.y = 0.55;
+      // Raised stepped stone foundation terrace
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 4.4, 2.2, d + 4.4), wallMat);
+      plinth.position.y = 1.1;
       plinth.receiveShadow = true;
       g.add(plinth);
 
-      let curY = 1.1;
+      let curY = 2.2;
       for (let t = 0; t < tiers; t++) {
-        const s = 1 - t * 0.22;
+        const s = 1 - t * 0.2;
         const tw = w * s;
         const td = d * s;
-        const th = h * (t === 0 ? 1.0 : 0.72);
+        const th = h * (t === 0 ? 1.0 : t === 1 ? 0.78 : 0.64);
 
         const body = new THREE.Mesh(new THREE.BoxGeometry(tw, th, td), wallMat);
         body.position.y = curY + th * 0.5;
@@ -2313,343 +2493,469 @@ export class OpenWorld {
         body.receiveShadow = true;
         g.add(body);
 
-        // Corner pillars & glowing cornice trim
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-          const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, th + 0.15, 7), trimMat);
-          pil.position.set(sx * (tw * 0.5 + 0.08), curY + th * 0.5, sz * (td * 0.5 + 0.08));
+        // Colossal corner & facade columns
+        [[-1, -1], [1, -1], [-1, 1], [1, 1], [-0.4, 1], [0.4, 1]].forEach(([sx, sz]) => {
+          const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, th + 0.3, 8), trimMat);
+          pil.position.set(sx * (tw * 0.5 + 0.12), curY + th * 0.5, sz * (td * 0.5 + 0.12));
           g.add(pil);
         });
 
-        // Curved horned pagoda eave roof
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(tw, td) * 0.84, 2.5, 4), roofMat);
-        roof.position.y = curY + th + 1.15;
+        // Dramatic sweeping curved pagoda roof per tier
+        const roofH = Math.max(3.6, th * 0.52);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(tw, td) * 0.88, roofH, 4), roofMat);
+        roof.position.y = curY + th + roofH * 0.44;
         roof.rotation.y = Math.PI * 0.25;
-        roof.scale.set((tw / Math.max(tw, td)) * 1.18, 1.0, (td / Math.max(tw, td)) * 1.18);
+        roof.scale.set((tw / Math.max(tw, td)) * 1.22, 1.0, (td / Math.max(tw, td)) * 1.22);
         roof.castShadow = true;
         g.add(roof);
 
-        curY += th + 0.85;
+        curY += th + 1.65;
       }
 
-      // Grand doorway & glowing sect plaque
-      const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.26), trimMat);
-      door.position.set(0, 2.8, d * 0.5 + 0.12);
+      // Grand double-tall sect doorway & glowing calligraphy sect plaque
+      const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(7.5, w * 0.22), Math.min(7.2, h * 0.78), 0.45), trimMat);
+      door.position.set(0, 2.2 + Math.min(3.6, h * 0.39), d * 0.5 + 0.22);
       const glowMat = new THREE.MeshBasicMaterial({ color: glowHex });
-      const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.22), glowMat);
-      plaque.position.set(0, 5.1, d * 0.5 + 0.18);
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(Math.min(9.5, w * 0.3), 2.1, 0.35), glowMat);
+      plaque.position.set(0, 2.2 + Math.min(8.2, h * 0.88), d * 0.5 + 0.32);
       plaque.userData.skipInkOutline = true;
       g.add(door, plaque);
 
       parent.add(g);
-      const hw = (Math.abs(Math.cos(yaw)) * (w + 1.6) + Math.abs(Math.sin(yaw)) * (d + 1.6)) * 0.5;
-      const hd = (Math.abs(Math.sin(yaw)) * (w + 1.6) + Math.abs(Math.cos(yaw)) * (d + 1.6)) * 0.5;
-      this._registerBoxCollider(x, z, hw, hd, curY + 2.0, { baseY, tag });
+      const hw = (Math.abs(Math.cos(yaw)) * (w + 3.0) + Math.abs(Math.sin(yaw)) * (d + 3.0)) * 0.5;
+      const hd = (Math.abs(Math.sin(yaw)) * (w + 3.0) + Math.abs(Math.cos(yaw)) * (d + 3.0)) * 0.5;
+      this._registerBoxCollider(x, z, hw, hd, curY + 3.0, { baseY, tag });
     };
 
-    const addQuarterWing = (parent, x, z, baseY, w, d, h, wallMat, roofMat, trimMat, yaw = 0, twoStory = false) => {
-      addKeepHall(parent, x, z, baseY, {
-        w,
-        d,
-        h,
-        tiers: twoStory ? 2 : 1,
-        wallMat,
-        roofMat,
-        trimMat,
-        glowHex: 0xffc66e,
-        yaw,
-        tag: 'strongholdQuarter',
-      });
-    };
-
-    const addBrazier = (parent, x, z, baseY, flameHex) => {
+    const addBrazier = (parent, x, z, baseY, flameHex, scale = 1.45) => {
       const b = new THREE.Group();
       b.position.set(x, baseY, z);
+      b.scale.setScalar(scale);
       const bowl = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.68, 0.42, 0.95, 8),
+        new THREE.CylinderGeometry(0.75, 0.46, 1.1, 8),
         new THREE.MeshStandardMaterial({ color: 0x262830, roughness: 0.55, metalness: 0.72 })
       );
-      bowl.position.y = 0.48;
+      bowl.position.y = 0.55;
       const flameMat = new THREE.MeshBasicMaterial({ color: flameHex });
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.92, 6), flameMat);
-      flame.position.y = 1.25;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.15, 6), flameMat);
+      flame.position.y = 1.45;
       flame.userData.skipInkOutline = true;
       b.add(bowl, flame);
       parent.add(b);
       this.lanternCores.push({ material: flameMat, phase: x * 0.12 + z * 0.08 });
-      this._registerCylinderCollider(x, z, 0.72, 1.5, { baseY, tag: 'lantern' });
+      this._registerCylinderCollider(x, z, 0.78 * scale, 1.8 * scale, { baseY, tag: 'lantern' });
     };
 
-    const addStrongholdGate = (parent, gx, gz, baseY, yaw, wallMat, roofMat, trimMat, flameHex) => {
+    const addMountainGatehouse = (parent, gx, gz, baseY, yaw, wallMat, roofMat, trimMat, flameHex) => {
       const g = new THREE.Group();
       g.position.set(gx, baseY, gz);
       g.rotation.y = yaw;
-      [-5.4, 5.4].forEach((px) => {
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.2, 3.4), wallMat);
-        tower.position.set(px, 3.6, 0);
+
+      // Flanking colossal 19m twin watchtowers leaving a grand 15m archway!
+      [-12.5, 12.5].forEach((px) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(8.5, 16.5, 8.5), wallMat);
+        tower.position.set(px, 8.25, 0);
         tower.castShadow = true;
         tower.receiveShadow = true;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.2, 4), roofMat);
-        cap.position.set(px, 8.2, 0);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(7.6, 5.2, 4), roofMat);
+        cap.position.set(px, 18.8, 0);
         cap.rotation.y = Math.PI * 0.25;
         g.add(tower, cap);
         const wx = gx + Math.cos(yaw) * px;
         const wz = gz - Math.sin(yaw) * px;
-        this._registerBoxCollider(wx, wz, 1.85, 1.85, 8.5, { baseY, tag: 'strongholdGate' });
+        this._registerBoxCollider(wx, wz, 4.4, 4.4, 19.5, { baseY, tag: 'strongholdGate' });
       });
-      // Overhead gatehouse bridge & horned eaves (walkable 7m-wide center archway!)
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.4, 2.8), wallMat);
-      lintel.position.y = 6.2;
+
+      // Massive Overhead Gatehouse Pavilion Bridge spanning the 15m entrance
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(34.0, 4.2, 7.2), wallMat);
+      lintel.position.y = 11.8;
       lintel.castShadow = true;
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.55, 4.0), roofMat);
-      roof.position.y = 7.25;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(16.5, 5.4, 4), roofMat);
+      roof.position.y = 16.4;
+      roof.rotation.y = Math.PI * 0.25;
+      roof.scale.set(1.65, 1.0, 0.56);
       const banner = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 1.1, 0.24),
+        new THREE.BoxGeometry(6.8, 2.4, 0.4),
         new THREE.MeshBasicMaterial({ color: flameHex })
       );
-      banner.position.set(0, 5.8, 1.45);
+      banner.position.set(0, 11.6, 3.7);
       banner.userData.skipInkOutline = true;
       g.add(lintel, roof, banner);
       parent.add(g);
     };
 
-    const addPerimeterWalls = (parent, cx, cz, cy, radius, wallMat, trimMat, openIndexSet) => {
-      const segs = 20;
-      const segLen = (2 * Math.PI * radius) / segs + 0.6;
-      for (let i = 0; i < segs; i++) {
-        if (openIndexSet.has(i)) continue;
-        const ang = (i / segs) * Math.PI * 2;
-        const wx = cx + Math.cos(ang) * radius;
-        const wz = cz + Math.sin(ang) * radius;
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4.2, segLen), wallMat);
-        wall.position.set(wx, cy + 2.1, wz);
-        wall.rotation.y = -ang;
-        wall.castShadow = true;
-        wall.receiveShadow = true;
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.36, segLen + 0.2), trimMat);
-        cap.position.set(wx, cy + 4.35, wz);
-        cap.rotation.y = -ang;
-        parent.add(wall, cap);
-
-        const hw = (Math.abs(Math.cos(ang)) * 1.65 + Math.abs(Math.sin(ang)) * segLen) * 0.5;
-        const hd = (Math.abs(Math.sin(ang)) * 1.65 + Math.abs(Math.cos(ang)) * segLen) * 0.5;
-        this._registerBoxCollider(wx, wz, hw, hd, 4.5, { baseY: cy, tag: 'strongholdWall' });
+    const addGrandStaircase = (parent, cx, startZ, endZ, startY, endY, width, stoneMat, trimMat, flameHex) => {
+      const steps = 16;
+      const dz = endZ - startZ;
+      const stepLen = Math.abs(dz) / steps;
+      for (let i = 0; i < steps; i++) {
+        const t = (i + 0.5) / steps;
+        const sz = startZ + dz * t;
+        const sy = startY + (endY - startY) * t;
+        const tread = new THREE.Mesh(new THREE.BoxGeometry(width, 0.9, stepLen + 0.4), stoneMat);
+        tread.position.set(cx, sy - 0.35, sz);
+        tread.receiveShadow = true;
+        tread.userData.skipInkOutline = true;
+        parent.add(tread);
+      }
+      // Flanking carved stone balustrades & ascending ceremonial braziers
+      const len = Math.abs(dz);
+      const rise = endY - startY;
+      const slopeLen = Math.hypot(len, rise);
+      const pitch = Math.atan2(rise, len) * (dz < 0 ? 1 : -1);
+      [-width * 0.5 - 1.1, width * 0.5 + 1.1].forEach((sideX) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.6, slopeLen), trimMat);
+        rail.position.set(cx + sideX, (startY + endY) * 0.5 + 0.9, (startZ + endZ) * 0.5);
+        rail.rotation.x = pitch;
+        rail.castShadow = true;
+        rail.receiveShadow = true;
+        parent.add(rail);
+        // Solid balustrade colliders so player stays cleanly on the grand stairs
+        for (let c = 0; c < 4; c++) {
+          const t = (c + 0.5) / 4;
+          const rz = startZ + dz * t;
+          const ry = startY + rise * t;
+          this._registerBoxCollider(cx + sideX, rz, 1.2, len / 8, 3.2, { baseY: ry, tag: 'stairRail' });
+        }
+      });
+      for (let b = 0; b < 4; b++) {
+        const t = (b + 0.5) / 4;
+        const bz = startZ + dz * t;
+        const by = startY + rise * t;
+        addBrazier(parent, cx - width * 0.5 - 3.6, bz, by, flameHex, 1.35);
+        addBrazier(parent, cx + width * 0.5 + 3.6, bz, by, flameHex, 1.35);
       }
     };
 
-    // =========================================================================
-    // 1. HEAVENLY DEMON CULT GRAND CASTLE — Nine-Nether Obsidian Citadel (-188, -168)
-    // =========================================================================
-    {
-      const cx = FACTION_STRONGHOLDS[0].x;
-      const cz = FACTION_STRONGHOLDS[0].z;
-      const cy = getGroundOnlyHeight(cx, cz);
+    const addQiBarrier = (parent, sh, tier, bx, bz, baseY, width, glowHex) => {
       const grp = new THREE.Group();
+      grp.position.set(bx, baseY, bz);
 
-      const obsWall = new THREE.MeshStandardMaterial({ color: 0x1b1526, roughness: 0.72, metalness: 0.35 });
-      const obsRoof = new THREE.MeshStandardMaterial({ color: 0x641226, roughness: 0.58, metalness: 0.28 });
-      const obsTrim = new THREE.MeshStandardMaterial({ color: 0x9b2442, roughness: 0.42, metalness: 0.58 });
-
-      // Expansive Obsidian Compound Courtyard Floor (radius 54m)
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(54, 48),
-        new THREE.MeshStandardMaterial({ color: 0x241d30, roughness: 0.85 })
-      );
-      floor.rotation.x = -Math.PI * 0.5;
-      floor.position.set(cx, cy + 0.02, cz);
-      floor.receiveShadow = true;
-      floor.userData.skipInkOutline = true;
-      grp.add(floor);
-
-      // Crimson Torch Causeway (South Gate -> Boss Altar)
-      const causeway = new THREE.Mesh(
-        new THREE.BoxGeometry(7.2, 0.08, 28),
-        new THREE.MeshStandardMaterial({ color: 0x421622, roughness: 0.8 })
-      );
-      causeway.position.set(cx, cy + 0.05, cz + 39);
-      causeway.userData.skipInkOutline = true;
-      grp.add(causeway);
-      for (let t = 0; t < 4; t++) {
-        addBrazier(grp, cx - 4.4, cz + 30 + t * 5.8, cy, 0xff3058);
-        addBrazier(grp, cx + 4.4, cz + 30 + t * 5.8, cy, 0xff3058);
-      }
-
-      // Demon Gatehouse (South Entrance, open wall index 5 = +Z!)
-      addStrongholdGate(grp, cx, cz + 51.5, cy, 0, obsWall, obsRoof, obsTrim, 0xd838ff);
-      addPerimeterWalls(grp, cx, cz, cy, 52.5, obsWall, obsTrim, new Set([5]));
-
-      // OUTER DISCIPLES' QUARTERS & MARTIAL COURTYARD (South-West & South-East wings!)
-      addQuarterWing(grp, cx - 26, cz + 34, cy, 12.0, 6.2, 3.6, obsWall, obsRoof, obsTrim, 0.22, false);
-      addQuarterWing(grp, cx + 26, cz + 34, cy, 12.0, 6.2, 3.6, obsWall, obsRoof, obsTrim, -0.22, false);
-      addQuarterWing(grp, cx - 38, cz + 20, cy, 9.5, 5.8, 3.6, obsWall, obsRoof, obsTrim, 1.2, false);
-      addQuarterWing(grp, cx + 38, cz + 20, cy, 9.5, 5.8, 3.6, obsWall, obsRoof, obsTrim, -1.2, false);
-
-      // INNER ELDER & GUARDIAN QUARTERS (Raised 2-Story Obsidian Dormitory Wings — West & East!)
-      addQuarterWing(grp, cx - 39, cz - 4, cy, 12.4, 7.2, 4.2, obsWall, obsRoof, obsTrim, Math.PI * 0.5, true);
-      addQuarterWing(grp, cx + 39, cz - 4, cy, 12.4, 7.2, 4.2, obsWall, obsRoof, obsTrim, -Math.PI * 0.5, true);
-      addQuarterWing(grp, cx - 32, cz - 26, cy, 10.2, 6.2, 4.0, obsWall, obsRoof, obsTrim, 0.55, true);
-      addQuarterWing(grp, cx + 32, cz - 26, cy, 10.2, 6.2, 4.0, obsWall, obsRoof, obsTrim, -0.55, true);
-
-      // GRAND HEAVENLY DEMON THRONE HALL & CRIMSON MOON KEEP (Towering North Keep!)
-      addKeepHall(grp, cx, cz - 39, cy, {
-        w: 18.5,
-        d: 11.5,
-        h: 6.2,
-        tiers: 3,
-        wallMat: obsWall,
-        roofMat: obsRoof,
-        trimMat: obsTrim,
-        glowHex: 0xd438ff,
-        yaw: 0,
+      const wallMat = new THREE.MeshBasicMaterial({
+        color: glowHex,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       });
+      const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, 10.5), wallMat);
+      wallMesh.position.y = 5.25;
+      wallMesh.userData.skipInkOutline = true;
+      grp.add(wallMesh);
 
-      const demonLight = new THREE.PointLight(0xc238ff, 3.2, 75, 1.5);
-      demonLight.position.set(cx, cy + 12, cz - 28);
-      grp.add(demonLight);
-      this.lanternLights.push({ light: demonLight, baseIntensity: 3.2, phase: 0.4 });
-
-      applyInkOutline(grp, { thickness: 0.022 });
-      this.group.add(grp);
-    }
-
-    // =========================================================================
-    // 2. ORTHODOX ALLIANCE SKY CITADEL — Ten-Thousand-Sword White-Jade Pavilion (168, -164)
-    // =========================================================================
-    {
-      const cx = FACTION_STRONGHOLDS[1].x;
-      const cz = FACTION_STRONGHOLDS[1].z;
-      const cy = getGroundOnlyHeight(cx, cz);
-      const grp = new THREE.Group();
-
-      const jadeWall = new THREE.MeshStandardMaterial({ color: 0xe6ecee, roughness: 0.68 });
-      const jadeRoof = new THREE.MeshStandardMaterial({ color: 0x1e7468, roughness: 0.54, metalness: 0.22 });
-      const jadeTrim = new THREE.MeshStandardMaterial({ color: 0xe2b84a, roughness: 0.34, metalness: 0.72 });
-
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(52, 48),
-        new THREE.MeshStandardMaterial({ color: 0xdce4e6, roughness: 0.82 })
-      );
-      floor.rotation.x = -Math.PI * 0.5;
-      floor.position.set(cx, cy + 0.02, cz);
-      floor.receiveShadow = true;
-      floor.userData.skipInkOutline = true;
-      grp.add(floor);
-
-      // White-Jade Ascent Causeway & Righteous Archway (South Gate, wall index 5)
-      const walkway = new THREE.Mesh(
-        new THREE.BoxGeometry(7.0, 0.08, 26),
-        new THREE.MeshStandardMaterial({ color: 0xf4f6f4, roughness: 0.75 })
-      );
-      walkway.position.set(cx, cy + 0.05, cz + 38);
-      walkway.userData.skipInkOutline = true;
-      grp.add(walkway);
-      for (let t = 0; t < 3; t++) {
-        addBrazier(grp, cx - 4.2, cz + 31 + t * 6.5, cy, 0x62d8ff);
-        addBrazier(grp, cx + 4.2, cz + 31 + t * 6.5, cy, 0x62d8ff);
-      }
-
-      addStrongholdGate(grp, cx, cz + 49.5, cy, 0, jadeWall, jadeRoof, jadeTrim, 0x62d8ff);
-      addPerimeterWalls(grp, cx, cz, cy, 50.5, jadeWall, jadeTrim, new Set([5]));
-
-      // Outer & Inner Disciple Quarters + Meditation Pavilions
-      addQuarterWing(grp, cx - 25, cz + 32, cy, 11.4, 6.0, 3.6, jadeWall, jadeRoof, jadeTrim, 0.2, false);
-      addQuarterWing(grp, cx + 25, cz + 32, cy, 11.4, 6.0, 3.6, jadeWall, jadeRoof, jadeTrim, -0.2, false);
-      addQuarterWing(grp, cx - 37, cz - 2, cy, 11.6, 6.8, 4.0, jadeWall, jadeRoof, jadeTrim, Math.PI * 0.5, true);
-      addQuarterWing(grp, cx + 37, cz - 2, cy, 11.6, 6.8, 4.0, jadeWall, jadeRoof, jadeTrim, -Math.PI * 0.5, true);
-      addQuarterWing(grp, cx - 30, cz - 24, cy, 9.6, 5.8, 3.8, jadeWall, jadeRoof, jadeTrim, 0.52, true);
-      addQuarterWing(grp, cx + 30, cz - 24, cy, 9.6, 5.8, 3.8, jadeWall, jadeRoof, jadeTrim, -0.52, true);
-
-      // Hall of Righteousness & Sky-Sword Sanctum (North Keep!)
-      addKeepHall(grp, cx, cz - 37, cy, {
-        w: 17.5,
-        d: 10.8,
-        h: 5.8,
-        tiers: 3,
-        wallMat: jadeWall,
-        roofMat: jadeRoof,
-        trimMat: jadeTrim,
-        glowHex: 0x62d8ff,
-        yaw: 0,
-      });
-
-      const orthoLight = new THREE.PointLight(0x88e0ff, 2.8, 72, 1.5);
-      orthoLight.position.set(cx, cy + 12, cz - 26);
-      grp.add(orthoLight);
-      this.lanternLights.push({ light: orthoLight, baseIntensity: 2.8, phase: 1.5 });
-
-      applyInkOutline(grp, { thickness: 0.02 });
-      this.group.add(grp);
-    }
-
-    // =========================================================================
-    // 3. UNORTHODOX ALLIANCE CRIMSON FORTRESS — Black-Iron Ravine Stronghold (168, 162)
-    // =========================================================================
-    {
-      const cx = FACTION_STRONGHOLDS[2].x;
-      const cz = FACTION_STRONGHOLDS[2].z;
-      const cy = getGroundOnlyHeight(cx, cz);
-      const grp = new THREE.Group();
-
-      const ironWall = new THREE.MeshStandardMaterial({ color: 0x362420, roughness: 0.78, metalness: 0.42 });
-      const ironRoof = new THREE.MeshStandardMaterial({ color: 0x8c1e24, roughness: 0.62, metalness: 0.3 });
-      const ironTrim = new THREE.MeshStandardMaterial({ color: 0xc23828, roughness: 0.48, metalness: 0.55 });
-
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(52, 48),
-        new THREE.MeshStandardMaterial({ color: 0x4c342a, roughness: 0.88 })
-      );
-      floor.rotation.x = -Math.PI * 0.5;
-      floor.position.set(cx, cy + 0.02, cz);
-      floor.receiveShadow = true;
-      floor.userData.skipInkOutline = true;
-      grp.add(floor);
-
-      // Spiked Iron Palisade Gate on the North Approach (wall index 15 = -Z!)
-      addStrongholdGate(grp, cx, cz - 49.5, cy, Math.PI, ironWall, ironRoof, ironTrim, 0xff4628);
-      addPerimeterWalls(grp, cx, cz, cy, 50.5, ironWall, ironTrim, new Set([15]));
-      for (let t = 0; t < 3; t++) {
-        addBrazier(grp, cx - 4.4, cz - 31 - t * 6.2, cy, 0xff5224);
-        addBrazier(grp, cx + 4.4, cz - 31 - t * 6.2, cy, 0xff5224);
-      }
-
-      // Raider Quarters, Outlaw Tavern & Sunken Brawl Pits
-      addQuarterWing(grp, cx - 25, cz - 32, cy, 11.4, 6.0, 3.6, ironWall, ironRoof, ironTrim, Math.PI - 0.2, false);
-      addQuarterWing(grp, cx + 25, cz - 32, cy, 11.4, 6.0, 3.6, ironWall, ironRoof, ironTrim, Math.PI + 0.2, false);
-      // Outlaw Tavern (West, 2-Story) & Raider Armoury (East, 2-Story)
-      addQuarterWing(grp, cx - 37, cz + 2, cy, 12.0, 6.8, 4.0, ironWall, ironRoof, ironTrim, Math.PI * 0.5, true);
-      addQuarterWing(grp, cx + 37, cz + 2, cy, 12.0, 6.8, 4.0, ironWall, ironRoof, ironTrim, -Math.PI * 0.5, true);
-      // Sunken Brawl Pit Rings (flanking NW & NE inner courtyard)
-      [-21, 21].forEach((bx) => {
-        const pit = new THREE.Mesh(
-          new THREE.RingGeometry(4.2, 5.1, 24),
-          new THREE.MeshBasicMaterial({ color: 0xe63828, side: THREE.DoubleSide })
+      // Glowing horizontal Qi-seal bands & flanking rune totems
+      for (let r = 0; r < 3; r++) {
+        const band = new THREE.Mesh(
+          new THREE.BoxGeometry(width, 0.24, 0.24),
+          new THREE.MeshBasicMaterial({ color: glowHex })
         );
-        pit.rotation.x = -Math.PI * 0.5;
-        pit.position.set(cx + bx, cy + 0.07, cz - 14);
-        pit.userData.skipInkOutline = true;
-        grp.add(pit);
+        band.position.y = 2.0 + r * 3.1;
+        band.userData.skipInkOutline = true;
+        grp.add(band);
+      }
+      const sealRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.4, 0.16, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffe680 })
+      );
+      sealRing.position.y = 5.2;
+      sealRing.userData.skipInkOutline = true;
+      grp.add(sealRing);
+
+      parent.add(grp);
+      this.citadelBarriers.push({
+        factionId: sh.id,
+        tier, // 1 or 2
+        x: bx,
+        z: bz,
+        halfW: width * 0.5 + 1.5,
+        gateDir: sh.gateDir,
+        group: grp,
+        wallMat,
+        sealRing,
+        isOpen: false,
+      });
+    };
+
+    const buildCitadel = (sh, cfg) => {
+      const cx = sh.x;
+      const cz = sh.z;
+      const dir = sh.gateDir; // +1 (Demon & Orthodox: south -> north) or -1 (Unorthodox: north -> south)
+      const y1 = sh.elevation;
+      const y2 = sh.elevation + sh.tier2Rise;
+      const y3 = sh.elevation + sh.tier3Rise;
+      const yawFaceGate = dir > 0 ? 0 : Math.PI;
+      const grp = new THREE.Group();
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wallHex, roughness: 0.72, metalness: cfg.metal });
+      const roofMat = new THREE.MeshStandardMaterial({ color: cfg.roofHex, roughness: 0.56, metalness: 0.26 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: cfg.trimHex, roughness: 0.4, metalness: 0.62 });
+      const floorMat = new THREE.MeshStandardMaterial({ color: cfg.floorHex, roughness: 0.84 });
+      const stairMat = new THREE.MeshStandardMaterial({ color: cfg.stairHex, roughness: 0.8 });
+
+      // --- 3 Stepped Paved Courtyard Terrace Floors ---
+      const addTerracePad = (lzCenter, padW, padD, yVal) => {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(padW, 0.24, padD), floorMat);
+        pad.position.set(cx, yVal - 0.04, cz + dir * lzCenter);
+        pad.receiveShadow = true;
+        pad.userData.skipInkOutline = true;
+        grp.add(pad);
+      };
+      addTerracePad(108, 224, 96, y1);   // Tier 1 Lower Plaza (lz: +156 -> +60)
+      addTerracePad(-6, 224, 84, y2);    // Tier 2 Middle Courtyard (lz: +36 -> -48)
+      addTerracePad(-116, 224, 88, y3);  // Tier 3 Summit Keep Terrace (lz: -72 -> -160)
+
+      // --- Towering Perimeter Fortress Walls & Corner Bastions ---
+      const addWall = (wx, wz, wLen, dLen, baseY, h = 8.8) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(wLen, h, dLen), wallMat);
+        w.position.set(wx, baseY + h * 0.5, wz);
+        w.castShadow = true;
+        w.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(wLen + 0.9, 0.9, dLen + 0.9), trimMat);
+        cap.position.set(wx, baseY + h + 0.45, wz);
+        grp.add(w, cap);
+        this._registerBoxCollider(wx, wz, wLen * 0.5 + 0.3, dLen * 0.5 + 0.3, h + 1.0, { baseY, tag: 'strongholdWall' });
+      };
+
+      // Front Mountain Gate Wall (lz = +156, split around 20m wide Grand Gatehouse!)
+      addWall(cx - 64, cz + dir * 156, 94, 3.8, y1);
+      addWall(cx + 64, cz + dir * 156, 94, 3.8, y1);
+      // Rear Summit Fortress Wall (lz = -160)
+      addWall(cx, cz - dir * 160, 226, 4.2, y3, 10.5);
+      // West & East Side Fortress Walls stepping cleanly up Tier 1 -> Tier 2 -> Tier 3
+      [-112, 112].forEach((sx) => {
+        addWall(cx + sx, cz + dir * 108, 3.8, 98, y1);
+        addWall(cx + sx, cz - dir * 6, 3.8, 86, y2);
+        addWall(cx + sx, cz - dir * 116, 3.8, 90, y3);
       });
 
-      // Blood-Blade Warlord's Keep (South Keep!)
-      addKeepHall(grp, cx, cz + 37, cy, {
-        w: 17.5,
-        d: 10.8,
-        h: 5.8,
+      // Retaining Fortress Ramparts separating Tier 1->2 & Tier 2->3 outside the 26m central staircases!
+      [-64, 64].forEach((rx) => {
+        addWall(cx + rx, cz + dir * 50, 94, 4.5, y1, sh.tier2Rise + 4.8);
+        addWall(cx + rx, cz - dir * 58, 94, 4.5, y2, sh.tier3Rise - sh.tier2Rise + 4.8);
+      });
+
+      // 6 Towering Corner & Tier Watch-Bastions
+      [
+        [-112, 156, y1],
+        [112, 156, y1],
+        [-112, 48, y2],
+        [112, 48, y2],
+        [-112, -160, y3],
+        [112, -160, y3],
+      ].forEach(([bx, blz, by]) => {
+        const bt = new THREE.Mesh(new THREE.BoxGeometry(11.5, 16.0, 11.5), wallMat);
+        bt.position.set(cx + bx, by + 8.0, cz + dir * blz);
+        bt.castShadow = true;
+        const br = new THREE.Mesh(new THREE.ConeGeometry(9.8, 5.6, 4), roofMat);
+        br.position.set(cx + bx, by + 18.6, cz + dir * blz);
+        br.rotation.y = Math.PI * 0.25;
+        grp.add(bt, br);
+        this._registerBoxCollider(cx + bx, cz + dir * blz, 6.0, 6.0, 19.0, { baseY: by, tag: 'strongholdBastion' });
+      });
+
+      // =========================================================================
+      // TIER 1: LOWER PLAZA & COLOSSAL MOUNTAIN GATEHOUSE (lz = +156 -> +62)
+      // =========================================================================
+      addMountainGatehouse(grp, cx, cz + dir * 156, y1, yawFaceGate, wallMat, roofMat, trimMat, cfg.glowHex);
+
+      // Ceremonial Torch Avenue on Tier 1
+      for (let t = 0; t < 5; t++) {
+        const bz = cz + dir * (142 - t * 17);
+        addBrazier(grp, cx - 12.5, bz, y1, cfg.flameHex, 1.5);
+        addBrazier(grp, cx + 12.5, bz, y1, cfg.flameHex, 1.5);
+      }
+
+      // Outer Gate Garrison Barracks & Guardhouses flanking Tier 1 Plaza
+      [-64, 64].forEach((sideX) => {
+        addMonumentalHall(grp, cx + sideX, cz + dir * 110, y1, {
+          w: 24,
+          d: 14,
+          h: 6.4,
+          tiers: 2,
+          wallMat,
+          roofMat,
+          trimMat,
+          glowHex: cfg.glowHex,
+          yaw: sideX < 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+          tag: 'strongholdQuarter',
+        });
+      });
+
+      // Tier 1 Qi-Barrier sealing Grand Staircase 1 until Outer Gate Guardians fall (or Respected+ standing)!
+      addQiBarrier(grp, sh, 1, cx, cz + dir * 63, y1, 29.0, cfg.glowHex);
+
+      // =========================================================================
+      // GRAND STAIRCASE 1 (lz = +62 -> +34, rise +7.0m)
+      // =========================================================================
+      addGrandStaircase(grp, cx, cz + dir * 62, cz + dir * 34, y1, y2, 26.0, stairMat, trimMat, cfg.flameHex);
+
+      // =========================================================================
+      // TIER 2: MIDDLE COURTYARD & MONUMENTAL OUTER/INNER DISCIPLE QUARTERS
+      // =========================================================================
+      [-68, 68].forEach((sideX) => {
+        // Outer Disciple Training Hall (front of Tier 2)
+        addMonumentalHall(grp, cx + sideX, cz + dir * 14, y2, {
+          w: 28,
+          d: 15,
+          h: 7.0,
+          tiers: 2,
+          wallMat,
+          roofMat,
+          trimMat,
+          glowHex: cfg.glowHex,
+          yaw: sideX < 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+          tag: 'strongholdQuarter',
+        });
+        // Inner Core Disciple & Elder Residence Hall (rear of Tier 2)
+        addMonumentalHall(grp, cx + sideX, cz - dir * 24, y2, {
+          w: 28,
+          d: 15,
+          h: 7.4,
+          tiers: 2,
+          wallMat,
+          roofMat,
+          trimMat,
+          glowHex: cfg.glowHex,
+          yaw: sideX < 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+          tag: 'strongholdQuarter',
+        });
+      });
+
+      // Tier 2 Ceremonial Martial Rings (Meditation / Brawl Pits / Demon Sigils)
+      [-28, 28].forEach((rx) => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(8.2, 9.6, 32),
+          new THREE.MeshBasicMaterial({ color: cfg.glowHex, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI * 0.5;
+        ring.position.set(cx + rx, y2 + 0.14, cz - dir * 6);
+        ring.userData.skipInkOutline = true;
+        grp.add(ring);
+      });
+
+      // Tier 2 Qi-Barrier sealing Grand Staircase 2 until Inner Hall Elders fall (or Respected+ standing)!
+      addQiBarrier(grp, sh, 2, cx, cz - dir * 45, y2, 29.0, cfg.glowHex);
+
+      // =========================================================================
+      // GRAND STAIRCASE 2 (lz = -46 -> -74, rise +8.0m -> Summit +15.0m)
+      // =========================================================================
+      addGrandStaircase(grp, cx, cz - dir * 46, cz - dir * 74, y2, y3, 26.0, stairMat, trimMat, cfg.flameHex);
+
+      // =========================================================================
+      // TIER 3: ELEVATED SUMMIT TERRACE & COLOSSAL 3-TIERED GRAND SECT KEEP (~3.0x SCALE!)
+      // =========================================================================
+      // Colossal 3-Tiered Main Pagoda Keep (52m wide x 30m deep x 35m tall!)
+      addMonumentalHall(grp, cx, cz - dir * 142, y3, {
+        w: 52,
+        d: 26,
+        h: 9.8,
         tiers: 3,
-        wallMat: ironWall,
-        roofMat: ironRoof,
-        trimMat: ironTrim,
-        glowHex: 0xff3228,
-        yaw: Math.PI,
+        wallMat,
+        roofMat,
+        trimMat,
+        glowHex: cfg.glowHex,
+        yaw: yawFaceGate,
+        tag: 'strongholdKeep',
       });
 
-      const unorthoLight = new THREE.PointLight(0xff5228, 3.0, 72, 1.5);
-      unorthoLight.position.set(cx, cy + 12, cz + 26);
-      grp.add(unorthoLight);
-      this.lanternLights.push({ light: unorthoLight, baseIntensity: 3.0, phase: 2.6 });
+      // Flanking Two-Story Grand Keep Side Wing Halls
+      [-66, 66].forEach((wx) => {
+        addMonumentalHall(grp, cx + wx, cz - dir * 124, y3, {
+          w: 24,
+          d: 16,
+          h: 7.4,
+          tiers: 2,
+          wallMat,
+          roofMat,
+          trimMat,
+          glowHex: cfg.glowHex,
+          yaw: wx < 0 ? Math.PI * 0.42 : -Math.PI * 0.42,
+          tag: 'strongholdQuarter',
+        });
+      });
+
+      // Summit Atmosphere Light
+      const keepLight = new THREE.PointLight(cfg.glowHex, 3.2, 110, 1.4);
+      keepLight.position.set(cx, y3 + 18, cz - dir * 108);
+      grp.add(keepLight);
+      this.lanternLights.push({ light: keepLight, baseIntensity: 3.2, phase: cfg.phase });
 
       applyInkOutline(grp, { thickness: 0.022 });
       this.group.add(grp);
+    };
+
+    // 1. HEAVENLY DEMON CULT GRAND CASTLE — Nine-Nether Obsidian Citadel
+    buildCitadel(FACTION_STRONGHOLDS[0], {
+      wallHex: 0x1b1526,
+      roofHex: 0x641226,
+      trimHex: 0x9b2442,
+      floorHex: 0x241d30,
+      stairHex: 0x352842,
+      glowHex: 0xd438ff,
+      flameHex: 0xff3058,
+      metal: 0.35,
+      phase: 0.4,
+    });
+
+    // 2. ORTHODOX ALLIANCE SKY CITADEL — Ten-Thousand-Sword White-Jade Citadel
+    buildCitadel(FACTION_STRONGHOLDS[1], {
+      wallHex: 0xe6ecee,
+      roofHex: 0x1e7468,
+      trimHex: 0xe2b84a,
+      floorHex: 0xdce4e6,
+      stairHex: 0xeaf0f2,
+      glowHex: 0x62d8ff,
+      flameHex: 0x62d8ff,
+      metal: 0.16,
+      phase: 1.5,
+    });
+
+    // 3. UNORTHODOX ALLIANCE CRIMSON FORTRESS — Black-Iron Ravine Crimson Fortress
+    buildCitadel(FACTION_STRONGHOLDS[2], {
+      wallHex: 0x362420,
+      roofHex: 0x8c1e24,
+      trimHex: 0xc23828,
+      floorHex: 0x4c342a,
+      stairHex: 0x5c3e32,
+      glowHex: 0xff4228,
+      flameHex: 0xff5224,
+      metal: 0.42,
+      phase: 2.6,
+    });
+  }
+
+  /**
+   * M23: Updates visibility of all 6 Citadel Qi-Barriers based on FactionSystem gauntlet/standing state.
+   */
+  syncCitadelBarriers(factionSystem) {
+    if (!factionSystem || !this.citadelBarriers) return;
+    for (let i = 0; i < this.citadelBarriers.length; i++) {
+      const b = this.citadelBarriers[i];
+      const open = factionSystem.isCitadelGateOpen(b.factionId, b.tier);
+      b.isOpen = open;
+      b.group.visible = !open;
     }
+  }
+
+  /**
+   * M23: Enforces solid Qi-Barrier blocking on sealed citadel staircases.
+   * Returns the blocking barrier if the player pushes against a sealed gate (for HUD hint).
+   */
+  resolveCitadelBarriers(pos, radius = 0.55) {
+    if (!this.citadelBarriers) return null;
+    for (let i = 0; i < this.citadelBarriers.length; i++) {
+      const b = this.citadelBarriers[i];
+      if (b.isOpen) continue;
+      if (Math.abs(pos.x - b.x) > b.halfW + radius) continue;
+      // Sealed barrier blocks ascending from the gate side (lz > barrierLz) onto the staircase (lz < barrierLz)
+      const dz = (pos.z - b.z) * b.gateDir;
+      if (dz < 2.2 + radius && dz > -16.0) {
+        pos.z = b.z + b.gateDir * (2.2 + radius);
+        return b;
+      }
+    }
+    return null;
   }
 
   /**
@@ -3041,20 +3347,24 @@ export class OpenWorld {
     const pineTiers = [];
 
     const isClearForTree = (x, z) => {
-      if (Math.hypot(x - BROKEN_HUT_POS.x, z - BROKEN_HUT_POS.z) < 28.0) return false; // Broken Hut Clearing
-      if (Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z) < 18.0) return false;
-      if (Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z) < 19.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z) < 29.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z) < 28.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z) < 28.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z) < 33.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.skyPavilion.x, z - WORLD_LANDMARKS.skyPavilion.z) < 64.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.crimsonRavine.x, z - WORLD_LANDMARKS.crimsonRavine.z) < 64.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z) < 34.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z) < 38.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.demonAltar.x, z - WORLD_LANDMARKS.demonAltar.z) < 66.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.blossomTown.x, z - WORLD_LANDMARKS.blossomTown.z) < 74.0) return false;
-      if (Math.hypot(x - WORLD_LANDMARKS.cloudMistOutpost.x, z - WORLD_LANDMARKS.cloudMistOutpost.z) < 74.0) return false;
+      if (Math.hypot(x - -1388, z - 1488) < 58.0) return false; // Broken Hut & Forkroad Clearing
+      if (Math.hypot(x - WORLD_LANDMARKS.shrine.x, z - WORLD_LANDMARKS.shrine.z) < 26.0) return false;
+      if (Math.hypot(x - SEAL_ALTAR_POS.x, z - SEAL_ALTAR_POS.z) < 28.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.bossArena.x, z - WORLD_LANDMARKS.bossArena.z) < 36.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.bambooGrove.x, z - WORLD_LANDMARKS.bambooGrove.z) < 36.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.mountainSummit.x, z - WORLD_LANDMARKS.mountainSummit.z) < 36.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.shadowGorge.x, z - WORLD_LANDMARKS.shadowGorge.z) < 38.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.lotusPavilion.x, z - WORLD_LANDMARKS.lotusPavilion.z) < 38.0) return false;
+      if (Math.hypot(x - WORLD_LANDMARKS.dragonCataract.x, z - WORLD_LANDMARKS.dragonCataract.z) < 42.0) return false;
+      // Keep monumental 184x156m Murim towns & 240x320m 3-tiered Faction Citadels 100% clear of trees!
+      for (let i = 0; i < VILLAGES.length; i++) {
+        const v = VILLAGES[i];
+        if (Math.abs(x - v.x) < v.halfW + 18 && Math.abs(z - v.z) < v.halfD + 18) return false;
+      }
+      for (let i = 0; i < FACTION_STRONGHOLDS.length; i++) {
+        const s = FACTION_STRONGHOLDS[i];
+        if (Math.abs(x - s.x) < s.halfW + 22 && Math.abs(z - s.z) < s.halfD + 22) return false;
+      }
       // Keep ALL natural dirt/stone forkroads & highways clear!
       if (getRoadInfoAt(x, z).dist < 6.8) return false;
       // Keep river & all 3 reflection lakes clear
@@ -3797,7 +4107,7 @@ export class OpenWorld {
 
     this.scene.background.copy(this._curFog);
     this.scene.fog.color.copy(this._curFog);
-    this.scene.fog.density = THREE.MathUtils.lerp(0.0038, 0.0088, Math.max(this.phase2Blend, this.phase3Blend));
+    this.scene.fog.density = THREE.MathUtils.lerp(0.00145, 0.0044, Math.max(this.phase2Blend, this.phase3Blend));
 
     this.keyLight.color.copy(this._curSun);
     this.hemiLight.color.copy(this._curHemiSky);
@@ -3905,6 +4215,17 @@ export class OpenWorld {
         );
       }
       attr.needsUpdate = true;
+    }
+
+    // M23: Animate sealed Citadel Qi-Barrier pulse & rotating calligraphy seal rings
+    if (this.citadelBarriers) {
+      for (let i = 0; i < this.citadelBarriers.length; i++) {
+        const b = this.citadelBarriers[i];
+        if (!b.isOpen && b.group.visible) {
+          b.wallMat.opacity = 0.26 + 0.12 * Math.sin(elapsedTime * 3.6 + i * 1.4);
+          b.sealRing.rotation.z += dt * 0.9;
+        }
+      }
     }
 
     for (let i = 0; i < this.chests.length; i++) {
