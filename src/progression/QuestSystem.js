@@ -170,6 +170,10 @@ export class QuestSystem {
     return true;
   }
 
+  markStep(objId) {
+    return this.completeObjective(objId);
+  }
+
   isActComplete(act) {
     return act.objectives.every((o) => this.isObjectiveDone(o.id));
   }

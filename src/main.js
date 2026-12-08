@@ -944,7 +944,7 @@ function handleConsumePill() {
   }
 
   hud.updatePill(inventory, player.pillBuffs);
-  questSystem.markStep('use_pill');
+  questSystem.completeObjective('use_pill');
   if (questLogUI) questLogUI.updateTracker(player.position);
   autoSave();
 }
@@ -1654,8 +1654,12 @@ const combat = new CombatSystem({
 });
 
 combat.onCombatEvent = (evt) => {
-  if (evt === 'attack' || evt === 'deflect') {
-    questSystem.markStep('martial_basics');
+  try {
+    if (evt === 'attack' || evt === 'deflect') {
+      questSystem?.completeObjective?.('martial_basics');
+    }
+  } catch {
+    // Never allow quest tracking to interrupt live combat events
   }
   if (!dojoLobby || !dojoLobby.tutorialActive) return;
   if (evt === 'attack') dojoLobby.markTutorialStep('attack');
@@ -1989,7 +1993,7 @@ function handleInteract() {
 
   // 2.35. Read the Natural Forkroad Wooden Signpost outside the Ruined Bamboo Hut
   if (!isSparringDojo && Math.hypot(player.position.x - FORKROAD_POS.x, player.position.z - FORKROAD_POS.z) < 4.5) {
-    questSystem.markStep('read_signpost');
+    questSystem.completeObjective('read_signpost');
     if (questLogUI) questLogUI.updateTracker(player.position);
     hud.showBanner(
       'BAMBOO FOOTHILL FORKROAD',
