@@ -106,12 +106,13 @@ export class InputManager {
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('mousemove', this._onMouseMove);
     window.addEventListener('mouseup', this._onMouseUp);
+    window.addEventListener('pointerup', this._onMouseUp);
     window.addEventListener('blur', this._onBlur);
     window.addEventListener('gamepadconnected', this._onGamepadConnected);
     document.addEventListener('pointerlockchange', this._onPointerLockChange);
 
+    window.addEventListener('mousedown', this._onMouseDown);
     const pointerTarget = this.canvas || window;
-    pointerTarget.addEventListener('mousedown', this._onMouseDown);
     pointerTarget.addEventListener('wheel', this._onWheel, { passive: true });
     pointerTarget.addEventListener('contextmenu', this._onContextMenu);
     window.addEventListener('contextmenu', this._onContextMenu);
@@ -324,6 +325,10 @@ export class InputManager {
   }
 
   _onMouseDown(event) {
+    // Only capture gameplay mouse clicks targeting the game canvas (or while pointer-locked!)
+    if (this.canvas && !this.isPointerLocked() && event.target !== this.canvas) {
+      return;
+    }
     this._setInputMode('keyboard');
 
     // Allow main.js to request pointer lock or skip boss intro; ONLY swallow the click if it consumed a modal/overlay!
@@ -354,6 +359,16 @@ export class InputManager {
   }
 
   _onMouseMove(event) {
+    // Auto-heal missed mouseup if browser swallowed release during requestPointerLock()
+    if (this.lmbHeld && typeof event.buttons === 'number' && (event.buttons & 1) === 0) {
+      if (!this.lmbHeavyFired && this.lmbHoldTime < HEAVY_HOLD_THRESHOLD) {
+        this.lightBuffer = 0.28;
+      }
+      this.lmbHeld = false;
+      this.lmbHoldTime = 0;
+      this.lmbHeavyFired = false;
+    }
+
     // Primary: Infinite 360-degree raw mouse delta while Pointer Lock is active
     if (this.isPointerLocked()) {
       const dx = Math.max(-110, Math.min(110, event.movementX || 0));

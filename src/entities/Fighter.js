@@ -4449,6 +4449,21 @@ export class Fighter {
       stance = 'kiba';
       sink = 0.11 + 0.05 * tl.impact;
       this._strikeSide = 1;
+    } else if (style === 'bareUppercut') {
+      // Barehanded 4th-Hit Finisher: Rising Dragon Uppercut (sky-piercing fist burst visible clearly from behind!)
+      const rise = clamp01(a);
+      this.pelvis.rotation.set(L(0.24, -0.14, h), L(-0.48, 0.56, h), 0);
+      this.lowerSpine.rotation.set(L(0.28, -0.18, c), L(-0.56, 0.68, c), 0);
+      this.upperChest.rotation.set(L(0.32, -0.26, c), L(-0.68, 0.84, c), L(0.12, -0.14, c));
+      this._focusNeck(0.75, 0.5);
+      this.rightArm.shoulder.rotation.set(L(0.35, -2.55, a), L(-0.35, 0.35, a), L(-0.72, -0.18, a));
+      this.rightArm.forearm.rotation.set(L(-1.82, -0.32, a), 0, 0);
+      this.rightArm.hand.rotation.y = L(-0.6, 0.4, rise);
+      this.leftArm.shoulder.rotation.set(L(-1.1, 0.42, a), -0.35, L(0.38, 0.78, a));
+      this.leftArm.forearm.rotation.set(L(-1.25, -1.65, a), 0, 0);
+      this.body.position.y = this._baseBodyY() + bell(rise) * 0.12;
+      sink = L(0.12, 0, rise);
+      this._strikeSide = 1;
     } else if (style === 'kickLowSweep') {
       // M16 Stage 1 Kick: Low Shin Sweep (deep crouched 360° sweep skimming ankle height!)
       const ang = spinAngle(c, STRIKE_PROFILES.spin.rest);

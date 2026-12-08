@@ -390,6 +390,7 @@ export const KNOWN_STYLES = new Set([
   'bareJab',
   'barePalm',
   'bareShoulderCheck',
+  'bareUppercut',
   'bareRoundhouse',
   'bareTornado',
   'bareQiPalm',

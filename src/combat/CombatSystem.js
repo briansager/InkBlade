@@ -492,18 +492,18 @@ const ATTACKS = {
   },
   bare4: {
     name: 'bare4',
-    style: 'bareTornado',
-    windup: 0.15,
-    activeEnd: 0.34,
-    duration: 0.56,
+    style: 'bareUppercut',
+    windup: 0.14,
+    activeEnd: 0.32,
+    duration: 0.54,
     hpDamage: 26,
-    postureDamage: 38,
-    range: 3.05,
-    lungeSpeed: 4.8,
+    postureDamage: 40,
+    range: 2.95,
+    lungeSpeed: 4.5,
     hitstop: 0.065,
     trauma: 0.38,
     isHeavy: false,
-    isKick: true,
+    isKick: false,
     isExecution: false,
     flashType: null,
   },
@@ -2585,26 +2585,27 @@ export class CombatSystem {
         return;
       }
 
-      // 3. Sprint-Attack (LMB while sprinting fast — Flying Dragon Jump-Kick in Barehanded Mode!)
+      // 3. Sprint-Attack (LMB while sprinting fast — Shoulder-Check Ram in Barehanded Mode, Sprint Slash with Weapons)
       const moveSpeed = Math.hypot(p.velocity.x, p.velocity.z);
       if (input.isSprinting() && moveSpeed > p.walkSpeed * 1.12 && this.playerComboStep === 0) {
         this.playerComboStep = 1;
         this.comboResetTimer = 0.95;
         if (p.weaponType === 'barehanded') {
-          this._startAttack(p, 'bareFlyingKick');
-          this._emitCallout('FLYING DRAGON KICK', 'gold');
+          this._startAttack(p, 'bare3');
+          this._emitCallout('BAJI SHOULDER RAM', 'gold');
         } else {
           this._startAttack(p, 'sprintSlash');
         }
         return;
       }
 
-      // 4. Full 4-Hit Weapon / Barehanded Combo Chain
+      // 4. Full 4-Hit Weapon / Barehanded Combo Chain (strictly non-kick punches/slashes!)
       const nextStep = (this.playerComboStep % wInfo.steps) + 1;
       this.playerComboStep = nextStep;
       this.comboResetTimer = 0.95;
       this._startAttack(p, `${wInfo.prefix}${nextStep}`);
     } else if (wantsHeavy) {
+      this.kickComboStep = 0;
       this._emitEvent('attack');
       // 5. Dedicated signature Heavy for Barehanded/Fan/Umbrella/Greatsword or mid-combo Spin!
       const alwaysSignatureHeavy =
