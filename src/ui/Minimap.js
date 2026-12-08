@@ -121,7 +121,7 @@ export class Minimap {
     return 'SAKURA SANCTUARY';
   }
 
-  update(playerPos, playerYaw, bosses = [], chests = [], roamingEnemies = []) {
+  update(playerPos, playerYaw, bosses = [], chests = [], roamingEnemies = [], activeEvent = null) {
     if (!this.ctx || !this.canvas || !playerPos) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
@@ -404,6 +404,24 @@ export class Minimap {
           z: this.selectedWaypoint.z,
           color: this.selectedWaypoint.color || '#d69c28',
         };
+      }
+    }
+
+    // 10.5. M25 Dynamic World Event Pulsing Beacon
+    if (activeEvent && activeEvent.pos) {
+      const ep = this._worldToRadar(activeEvent.pos.x, activeEvent.pos.z, playerPos, size);
+      const pulse = 5.5 + Math.sin(performance.now() * 0.008) * 2.2;
+      ctx.strokeStyle = '#ff3842';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#f8c84a';
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      if (!chevronTarget) {
+        chevronTarget = { x: activeEvent.pos.x, z: activeEvent.pos.z, color: '#ff4b3a' };
       }
     }
 

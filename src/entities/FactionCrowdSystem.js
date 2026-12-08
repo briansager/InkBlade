@@ -766,9 +766,15 @@ export class FactionCrowdSystem {
 
     const playerPos = player ? player.position : null;
 
-    // 1. Animate 9 Named Interactive Lieutenants (floating orb + smooth gaze toward player)
+    // 1. Animate 9 Named Interactive Lieutenants (with M25 distance LOD culling > 150m)
     for (let i = 0; i < this.lieutenants.length; i++) {
       const lt = this.lieutenants[i];
+      let dist = 0;
+      if (playerPos) {
+        dist = Math.hypot(playerPos.x - lt.pos.x, playerPos.z - lt.pos.z);
+        if (lt.group) lt.group.visible = dist < 170;
+        if (dist >= 150) continue;
+      }
       if (lt.orb) {
         lt.orb.position.y = 2.68 + Math.sin(this._animTime * 2.8 + lt.phase) * 0.1;
         lt.orb.rotation.y += dt * 1.8;
@@ -780,7 +786,6 @@ export class FactionCrowdSystem {
       if (lt.group && playerPos) {
         const dx = playerPos.x - lt.pos.x;
         const dz = playerPos.z - lt.pos.z;
-        const dist = Math.hypot(dx, dz);
         const targetYaw = dist < 12 ? Math.atan2(dx, dz) : lt.baseYaw;
         lt.currentYaw = wrapAngle(lt.currentYaw + wrapAngle(targetYaw - lt.currentYaw) * Math.min(1, dt * 6));
         lt.group.rotation.y = lt.currentYaw;

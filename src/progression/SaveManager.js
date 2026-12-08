@@ -74,6 +74,8 @@ export class SaveManager {
           parsed.killCounts && typeof parsed.killCounts === 'object' ? parsed.killCounts : {},
         factions:
           parsed.factions && typeof parsed.factions === 'object' ? parsed.factions : null,
+        quests:
+          parsed.quests && typeof parsed.quests === 'object' ? parsed.quests : null,
       };
     } catch {
       return null;
@@ -94,6 +96,7 @@ export class SaveManager {
       sovereignDefeated: Boolean(data.sovereignDefeated),
       killCounts: data.killCounts && typeof data.killCounts === 'object' ? { ...data.killCounts } : {},
       factions: data.factions && typeof data.factions === 'object' ? data.factions : null,
+      quests: data.quests && typeof data.quests === 'object' ? data.quests : null,
     };
     try {
       localStorage.setItem(this._slotKey(slotNum), JSON.stringify(payload));

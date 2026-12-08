@@ -6,6 +6,7 @@ const DEFAULT_SETTINGS = {
   music: 0.7,
   muted: false,
   pinnedTrack: 'auto',
+  timeOfDayMode: 'auto', // 'auto' | 'morning' | 'noon' | 'dusk' | 'night'
   quality: 'high', // 'high' | 'performance'
   style: 'sumie', // 'sumie' | 'realism'
 };
@@ -16,10 +17,13 @@ export class PauseMenu {
     onReconfigureDojo = null,
     onOpenSkillTree,
     onOpenFactions = null,
+    onOpenQuests = null,
+    onOpenPhotoMode = null,
     onRestart,
     onReturnTitle,
     onSettingsChange,
     onTrackSelect = null,
+    onTimeOfDaySelect = null,
     onToggleMute = null,
   }) {
     this.overlay = document.getElementById('pause-overlay');
@@ -27,6 +31,8 @@ export class PauseMenu {
     this.dojoBtn = document.getElementById('pause-dojo-btn');
     this.cultivateBtn = document.getElementById('pause-cultivate-btn');
     this.factionsBtn = document.getElementById('pause-factions-btn');
+    this.questsBtn = document.getElementById('pause-quests-btn');
+    this.photoBtn = document.getElementById('pause-photo-btn');
     this.restartBtn = document.getElementById('pause-restart-btn');
     this.titleBtn = document.getElementById('pause-title-btn');
 
@@ -40,6 +46,7 @@ export class PauseMenu {
     this.qualityBtn = document.getElementById('toggle-quality-btn');
     this.muteBtn = document.getElementById('pause-mute-btn');
     this.trackSelect = document.getElementById('pause-track-select');
+    this.todSelect = document.getElementById('pause-tod-select');
     this.nowPlayingTitle = document.getElementById('pause-now-playing-title');
     this.nowPlayingMode = document.getElementById('pause-now-playing-mode');
 
@@ -47,6 +54,7 @@ export class PauseMenu {
     this.settings = this._loadSettings();
     this._onSettingsChange = onSettingsChange;
     this._onTrackSelect = onTrackSelect;
+    this._onTimeOfDaySelect = onTimeOfDaySelect;
     this._onToggleMute = onToggleMute;
 
     this._syncControlsFromSettings();
@@ -62,6 +70,12 @@ export class PauseMenu {
     }
     if (this.factionsBtn && onOpenFactions) {
       this.factionsBtn.addEventListener('click', () => onOpenFactions());
+    }
+    if (this.questsBtn && onOpenQuests) {
+      this.questsBtn.addEventListener('click', () => onOpenQuests());
+    }
+    if (this.photoBtn && onOpenPhotoMode) {
+      this.photoBtn.addEventListener('click', () => onOpenPhotoMode());
     }
     if (this.restartBtn && onRestart) {
       this.restartBtn.addEventListener('click', () => onRestart());
@@ -117,6 +131,15 @@ export class PauseMenu {
       });
     }
 
+    if (this.todSelect) {
+      this.todSelect.addEventListener('change', () => {
+        this.settings.timeOfDayMode = this.todSelect.value || 'auto';
+        this._syncControlsFromSettings();
+        this._saveAndEmit();
+        if (this._onTimeOfDaySelect) this._onTimeOfDaySelect(this.settings.timeOfDayMode);
+      });
+    }
+
     // Apply persisted settings immediately on startup
     if (this._onSettingsChange) {
       this._onSettingsChange({ ...this.settings });
@@ -134,6 +157,7 @@ export class PauseMenu {
         music: typeof parsed.music === 'number' ? parsed.music : DEFAULT_SETTINGS.music,
         muted: Boolean(parsed.muted),
         pinnedTrack: typeof parsed.pinnedTrack === 'string' ? parsed.pinnedTrack : 'auto',
+        timeOfDayMode: typeof parsed.timeOfDayMode === 'string' ? parsed.timeOfDayMode : 'auto',
         quality: parsed.quality === 'performance' ? 'performance' : 'high',
         style: parsed.style === 'realism' ? 'realism' : 'sumie',
       };
@@ -184,6 +208,9 @@ export class PauseMenu {
 
     if (this.trackSelect) {
       this.trackSelect.value = this.settings.pinnedTrack || 'auto';
+    }
+    if (this.todSelect) {
+      this.todSelect.value = this.settings.timeOfDayMode || 'auto';
     }
   }
 

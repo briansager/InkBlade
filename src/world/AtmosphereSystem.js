@@ -1,0 +1,269 @@
+import * as THREE from 'three';
+import { getBiomeAt, FACTION_STRONGHOLDS } from './OpenWorld.js';
+
+/**
+ * InkBlade — Milestone 25: Dynamic Day/Night Cycle & Pooled GPU Biome Weather Atmosphere
+ * --------------------------------------------------------------------------------------
+ * Smoothly blends Morning Mist -> Sunlit Noon -> Amber Dusk -> Moonlit Night
+ * (plus Crimson Eclipse during Sovereign / Heavenly Demon Phase 2-3), with manual
+ * Time-of-Day control from Pause Menu & Photo Mode, and 260 pooled GPU weather particles
+ * dynamically tuned to Sakura petals, Bamboo mist, Maple leaves, Ginkgo snow, or Ash embers.
+ */
+
+export const TIME_PRESETS = {
+  auto: { id: 'auto', label: 'AUTO CYCLE', t: null },
+  morning: { id: 'morning', label: 'MORNING MIST', t: 0.08 },
+  noon: { id: 'noon', label: 'SUNLIT NOON', t: 0.3 },
+  dusk: { id: 'dusk', label: 'AMBER DUSK', t: 0.6 },
+  night: { id: 'night', label: 'MOONLIT NIGHT', t: 0.86 },
+};
+
+const KEYFRAMES = [
+  {
+    t: 0.0, // Morning Mist
+    skyTop: new THREE.Color(0x5b8ec4),
+    skyHor: new THREE.Color(0xf6d8c0),
+    fogTint: new THREE.Color(0xebd8ca),
+    sunColor: new THREE.Color(0xffd2a0),
+    sunIntensity: 1.58,
+    hemiIntensity: 1.24,
+    fogMult: 1.25,
+    lanternBoost: 1.1,
+    sunDir: new THREE.Vector3(0.75, 0.34, -0.56).normalize(),
+    isNight: 0.15,
+  },
+  {
+    t: 0.28, // Sunlit Noon
+    skyTop: new THREE.Color(0x4f92d4),
+    skyHor: new THREE.Color(0xedf0e8),
+    fogTint: new THREE.Color(0xe6ece4),
+    sunColor: new THREE.Color(0xfff1cf),
+    sunIntensity: 1.95,
+    hemiIntensity: 1.44,
+    fogMult: 0.92,
+    lanternBoost: 0.72,
+    sunDir: new THREE.Vector3(-0.34, 0.72, -0.6).normalize(),
+    isNight: 0.0,
+  },
+  {
+    t: 0.58, // Amber Dusk
+    skyTop: new THREE.Color(0x3a3264),
+    skyHor: new THREE.Color(0xf4945c),
+    fogTint: new THREE.Color(0xdc9a7a),
+    sunColor: new THREE.Color(0xff9858),
+    sunIntensity: 1.62,
+    hemiIntensity: 1.05,
+    fogMult: 1.18,
+    lanternBoost: 1.42,
+    sunDir: new THREE.Vector3(-0.82, 0.24, 0.52).normalize(),
+    isNight: 0.35,
+  },
+  {
+    t: 0.84, // Moonlit Night
+    skyTop: new THREE.Color(0x0c1428),
+    skyHor: new THREE.Color(0x283858),
+    fogTint: new THREE.Color(0x1f2b44),
+    sunColor: new THREE.Color(0x9ec0f8),
+    sunIntensity: 0.95,
+    hemiIntensity: 0.72,
+    fogMult: 1.22,
+    lanternBoost: 2.05,
+    sunDir: new THREE.Vector3(0.42, 0.58, 0.68).normalize(),
+    isNight: 1.0,
+  },
+];
+
+const BIOME_WEATHER = {
+  sakura: { color: 0xffb2d2, vy: -0.75, drift: 1.25, size: 0.34 },
+  bamboo: { color: 0xc2f5dc, vy: -2.2, drift: 0.65, size: 0.26 },
+  maple: { color: 0xf05828, vy: -1.1, drift: 1.65, size: 0.38 },
+  ginkgo: { color: 0xf4f8ff, vy: -1.35, drift: 1.05, size: 0.32 }, // Alpine Summit Snow Flurries
+  wisteria: { color: 0xc688ff, vy: 0.65, drift: 0.85, size: 0.34 }, // Rising Wisteria / Ash Embers
+  demonAsh: { color: 0xff4658, vy: 1.25, drift: 1.15, size: 0.38 }, // Rising Ash Peak Embers
+};
+
+export class AtmosphereSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.mode = 'auto'; // 'auto' | 'morning' | 'noon' | 'dusk' | 'night'
+    this.timeOfDay = 0.24; // Start in crisp sunlit late morning!
+    this.cycleDurationSec = 420; // Full 7-minute serene Day/Night cycle
+    this.isNightFactor = 0;
+
+    this._skyTop = new THREE.Color();
+    this._skyHor = new THREE.Color();
+    this._fogCol = new THREE.Color();
+    this._sunCol = new THREE.Color();
+    this._sunDir = new THREE.Vector3();
+    this._weatherCol = new THREE.Color(0xffb2d2);
+
+    this._buildWeatherParticles();
+  }
+
+  setMode(mode) {
+    if (!TIME_PRESETS[mode]) return;
+    this.mode = mode;
+    if (TIME_PRESETS[mode].t !== null) {
+      this.timeOfDay = TIME_PRESETS[mode].t;
+    }
+  }
+
+  setTimeOfDay(t01) {
+    this.mode = 'manual';
+    this.timeOfDay = ((t01 % 1) + 1) % 1;
+  }
+
+  getTimeLabel() {
+    if (this.timeOfDay < 0.2) return 'MORNING MIST';
+    if (this.timeOfDay < 0.48) return 'SUNLIT NOON';
+    if (this.timeOfDay < 0.72) return 'AMBER DUSK';
+    return 'MOONLIT NIGHT';
+  }
+
+  _buildWeatherParticles() {
+    const count = 260;
+    this._wCount = count;
+    const positions = new Float32Array(count * 3);
+    this._wSeeds = [];
+    for (let i = 0; i < count; i++) {
+      const ox = (Math.random() - 0.5) * 58;
+      const oy = Math.random() * 20;
+      const oz = (Math.random() - 0.5) * 58;
+      positions[i * 3] = ox;
+      positions[i * 3 + 1] = oy;
+      positions[i * 3 + 2] = oz;
+      this._wSeeds.push({
+        ox,
+        oy,
+        oz,
+        phase: Math.random() * Math.PI * 2,
+        spd: 0.75 + Math.random() * 0.65,
+      });
+    }
+    this._wGeo = new THREE.BufferGeometry();
+    this._wGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this._wMat = new THREE.PointsMaterial({
+      color: 0xffb2d2,
+      size: 0.34,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this._wPoints = new THREE.Points(this._wGeo, this._wMat);
+    this._wPoints.frustumCulled = false;
+    this.scene.add(this._wPoints);
+  }
+
+  _sampleKeyframe(t) {
+    const wrapped = ((t % 1) + 1) % 1;
+    let a = KEYFRAMES[KEYFRAMES.length - 1];
+    let b = KEYFRAMES[0];
+    let span = 1.0 - a.t + b.t;
+    let local = wrapped >= a.t ? wrapped - a.t : 1.0 - a.t + wrapped;
+
+    for (let i = 0; i < KEYFRAMES.length - 1; i++) {
+      if (wrapped >= KEYFRAMES[i].t && wrapped <= KEYFRAMES[i + 1].t) {
+        a = KEYFRAMES[i];
+        b = KEYFRAMES[i + 1];
+        span = b.t - a.t;
+        local = wrapped - a.t;
+        break;
+      }
+    }
+    const u = Math.max(0, Math.min(1, local / Math.max(0.001, span)));
+    const s = u * u * (3 - 2 * u);
+
+    this._skyTop.copy(a.skyTop).lerp(b.skyTop, s);
+    this._skyHor.copy(a.skyHor).lerp(b.skyHor, s);
+    this._fogCol.copy(a.fogTint).lerp(b.fogTint, s);
+    this._sunCol.copy(a.sunColor).lerp(b.sunColor, s);
+    this._sunDir.copy(a.sunDir).lerp(b.sunDir, s).normalize();
+    return {
+      sunIntensity: THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, s),
+      hemiIntensity: THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, s),
+      fogMult: THREE.MathUtils.lerp(a.fogMult, b.fogMult, s),
+      lanternBoost: THREE.MathUtils.lerp(a.lanternBoost, b.lanternBoost, s),
+      isNight: THREE.MathUtils.lerp(a.isNight, b.isNight, s),
+    };
+  }
+
+  update(dt, elapsedTime, { world, playerPos, player }) {
+    if (this.mode === 'auto') {
+      this.timeOfDay = (this.timeOfDay + dt / this.cycleDurationSec) % 1.0;
+    }
+
+    const k = this._sampleKeyframe(this.timeOfDay);
+    this.isNightFactor = k.isNight;
+
+    // Blend Day/Night lighting cleanly with OpenWorld's biome & Crimson Eclipse Boss Phases!
+    if (world) {
+      const eclipse = Math.max(world.phase2Blend || 0, world.phase3Blend || 0);
+      const todWeight = Math.max(0.15, (1 - eclipse * 0.85) * 0.72);
+
+      if (world.scene.fog) {
+        world.scene.fog.color.lerp(this._fogCol, todWeight);
+        world.scene.background.copy(world.scene.fog.color);
+        world.scene.fog.density *= k.fogMult;
+      }
+      if (world.skyUniforms) {
+        world.skyUniforms.uTopColor.value.lerp(this._skyTop, todWeight);
+        world.skyUniforms.uHorizonColor.value.lerp(this._skyHor, todWeight);
+        world.skyUniforms.uSunColor.value.lerp(this._sunCol, todWeight);
+        world.skyUniforms.uSunDir.value.copy(this._sunDir);
+      }
+      if (world.keyLight) {
+        world.keyLight.color.lerp(this._sunCol, todWeight);
+        world.keyLight.intensity = THREE.MathUtils.lerp(k.sunIntensity, 1.45, eclipse);
+      }
+      if (world.hemiLight) {
+        world.hemiLight.intensity = THREE.MathUtils.lerp(k.hemiIntensity, 0.9, eclipse);
+      }
+      if (world.lanternLights) {
+        for (let i = 0; i < world.lanternLights.length; i++) {
+          const ll = world.lanternLights[i];
+          ll.light.intensity *= k.lanternBoost;
+        }
+      }
+      if (world.waterMaterial && world.scene.fog) {
+        world.waterMaterial.uniforms.uFogColor.value.copy(world.scene.fog.color);
+      }
+    }
+
+    // Subtle Qi meridian & eye glow boost at Night!
+    if (player && player.meridianMat && k.isNight > 0.25) {
+      player.meridianMat.opacity = Math.max(player.meridianMat.opacity || 0.2, 0.25 + k.isNight * 0.35);
+    }
+
+    // Update 260 Pooled GPU Biome Weather Particles around playerPos
+    if (this._wGeo && playerPos) {
+      const fx = playerPos.x;
+      const fy = playerPos.y;
+      const fz = playerPos.z;
+      const demonSh = FACTION_STRONGHOLDS[0];
+      const nearDemon = Math.hypot(fx - demonSh.x, fz - demonSh.z) < 260;
+      const wKey = nearDemon ? 'demonAsh' : getBiomeAt(fx, fz);
+      const wCfg = BIOME_WEATHER[wKey] || BIOME_WEATHER.sakura;
+
+      this._weatherCol.setHex(wCfg.color);
+      this._wMat.color.lerp(this._weatherCol, Math.min(1, dt * 2.5));
+      this._wMat.size = THREE.MathUtils.lerp(this._wMat.size, wCfg.size, Math.min(1, dt * 3));
+
+      const attr = this._wGeo.attributes.position;
+      for (let i = 0; i < this._wCount; i++) {
+        const s = this._wSeeds[i];
+        s.ox += (Math.sin(elapsedTime * 0.9 + s.phase) * wCfg.drift) * dt;
+        s.oy += wCfg.vy * s.spd * dt;
+        s.oz += (Math.cos(elapsedTime * 0.8 + s.phase) * wCfg.drift * 0.7) * dt;
+        if (s.oy < -1.0) s.oy = 19.0;
+        if (s.oy > 20.0) s.oy = 0.2;
+        if (s.ox > 29) s.ox = -29;
+        if (s.ox < -29) s.ox = 29;
+        if (s.oz > 29) s.oz = -29;
+        if (s.oz < -29) s.oz = 29;
+        attr.setXYZ(i, fx + s.ox, fy + s.oy, fz + s.oz);
+      }
+      attr.needsUpdate = true;
+    }
+  }
+}

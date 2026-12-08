@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyInkOutline } from '../vfx/InkStyle.js';
-import { loadOptionalRig } from './ModelLoader.js';
+import { loadOptionalRig, hasBundledModel } from './ModelLoader.js';
 import { ARMOR_SETS, computeArmorModifiers } from '../progression/ArmorCatalog.js';
 import {
   STRIKE_PROFILES,
@@ -498,6 +498,7 @@ export class Fighter {
   }
 
   _tryAttachExternalRig() {
+    if (!hasBundledModel(this.role)) return;
     loadOptionalRig(this.role, 1.82).then((rig) => {
       if (!rig) return;
       this.externalRig = rig;

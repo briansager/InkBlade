@@ -615,6 +615,26 @@ export class WorldMapUI {
       ctx.stroke();
     });
 
+    // 8.7. M25 Active Dynamic World Event Pulsing Beacon
+    if (state.activeEvent && state.activeEvent.pos) {
+      const ep = this._worldToCanvas(state.activeEvent.pos.x, state.activeEvent.pos.z, size);
+      ctx.fillStyle = 'rgba(245, 72, 58, 0.25)';
+      ctx.strokeStyle = '#ff3842';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8c84a';
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = 'bold 11px Cinzel, serif';
+      ctx.fillStyle = '#8e141a';
+      ctx.textAlign = 'center';
+      ctx.fillText(`★ ${state.activeEvent.title.toUpperCase()}`, ep.x, ep.y - 19);
+    }
+
     // 9. Fast-Travel Shrine & Landmark Nodes
     FAST_TRAVEL_NODES.forEach((n) => {
       const pt = this._worldToCanvas(n.x, n.z, size);

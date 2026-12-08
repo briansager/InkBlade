@@ -14,6 +14,8 @@ export class InputManager {
     onToggleArmory = null,
     onToggleSkillTree = null,
     onToggleWorldMap = null,
+    onToggleQuestLog = null,
+    onTogglePhotoMode = null,
     onUseGourd = null,
     onTriggerUltimate = null,
     onCyclePill = null,
@@ -76,6 +78,8 @@ export class InputManager {
     this.onToggleArmory = onToggleArmory;
     this.onToggleSkillTree = onToggleSkillTree;
     this.onToggleWorldMap = onToggleWorldMap;
+    this.onToggleQuestLog = onToggleQuestLog;
+    this.onTogglePhotoMode = onTogglePhotoMode;
     this.onUseGourd = onUseGourd;
     this.onTriggerUltimate = onTriggerUltimate;
     this.onCyclePill = onCyclePill;
@@ -221,9 +225,9 @@ export class InputManager {
       this.onToggleSkillTree();
     }
 
-    // Secondary keyboard Light Attack fallback
-    if (code === 'KeyJ' && !event.repeat) {
-      this.lightBuffer = 0.24;
+    // J Key: M25 Regressor Chronicle Quest Log
+    if (code === 'KeyJ' && !event.repeat && this.onToggleQuestLog) {
+      this.onToggleQuestLog();
     }
 
     // X Key: Integrated Martial Arts Kick / Weapon-to-Kick Combo Chain (M16)
@@ -260,7 +264,13 @@ export class InputManager {
       this.guardHoldTime = 0;
     }
 
-    if (code === 'KeyP' && !event.repeat && this.onToggleStats) {
+    // P Key: M25 Sumi-e Photo Mode | F3: FPS Debug Stats Overlay
+    if (code === 'KeyP' && !event.repeat && this.onTogglePhotoMode) {
+      this.onTogglePhotoMode();
+    }
+
+    if (code === 'F3' && !event.repeat && this.onToggleStats) {
+      event.preventDefault();
       this.onToggleStats();
     }
 

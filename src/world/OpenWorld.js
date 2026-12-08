@@ -1912,16 +1912,6 @@ export class OpenWorld {
   getNearestClosedChest(pos, maxDist = 3.4) {
     let best = null;
     let bestD = maxDist;
-    // M23: Animate sealed Citadel Qi-Barrier pulse & rotating calligraphy seal rings
-    if (this.citadelBarriers) {
-      for (let i = 0; i < this.citadelBarriers.length; i++) {
-        const b = this.citadelBarriers[i];
-        if (!b.isOpen && b.group.visible) {
-          b.wallMat.opacity = 0.26 + 0.12 * Math.sin(elapsedTime * 3.6 + i * 1.4);
-          b.sealRing.rotation.z += dt * 0.9;
-        }
-      }
-    }
 
     for (let i = 0; i < this.chests.length; i++) {
       const c = this.chests[i];
@@ -4271,6 +4261,7 @@ export class OpenWorld {
   }
 
   update(elapsedTime, dt = 1 / 60, focusPos = null) {
+    this._elapsedTime = elapsedTime;
     if (Math.abs(this.phase2Blend - this.targetPhase2) > 0.001) {
       this.phase2Blend = THREE.MathUtils.lerp(this.phase2Blend, this.targetPhase2, 1 - Math.exp(-2.2 * dt));
     }
@@ -4325,10 +4316,17 @@ export class OpenWorld {
       core.material.color.setRGB(Math.min(1, 1.0 * pulse), Math.min(1, 0.68 * pulse), Math.min(1, 0.28 * pulse));
     }
 
+    // M25: 60 FPS Distance LOD Culling for PointLights (disable distant lights > 125m to keep fragment shader lean!)
     for (let i = 0; i < this.lanternLights.length; i++) {
       const ll = this.lanternLights[i];
-      const base = ll.baseIntensity || 1.8;
-      ll.light.intensity = base * (0.9 + Math.sin(elapsedTime * 6.5 + ll.phase) * 0.12);
+      const lp = ll.light.position;
+      const distSq = (lp.x - fx) * (lp.x - fx) + (lp.z - fz) * (lp.z - fz);
+      const visible = distSq < 125 * 125;
+      ll.light.visible = visible;
+      if (visible) {
+        const base = ll.baseIntensity || 1.8;
+        ll.light.intensity = base * (0.9 + Math.sin(elapsedTime * 6.5 + ll.phase) * 0.12);
+      }
     }
 
     for (let i = 0; i < this.clothBanners.length; i++) {
@@ -4346,17 +4344,20 @@ export class OpenWorld {
     }
 
     if (this.fireflyGeo && this._fireflySeeds) {
-      const attr = this.fireflyGeo.attributes.position;
-      for (let i = 0; i < this._fireflySeeds.length; i++) {
-        const s = this._fireflySeeds[i];
-        attr.setXYZ(
-          i,
-          s.bx + Math.sin(elapsedTime * s.spd + s.phase) * 0.9,
-          s.by + Math.sin(elapsedTime * (s.spd * 1.4) + s.phase) * 0.45,
-          s.bz + Math.cos(elapsedTime * s.spd + s.phase) * 0.9
-        );
+      this._lodTick = ((this._lodTick || 0) + 1) & 1;
+      if (this._lodTick === 0) {
+        const attr = this.fireflyGeo.attributes.position;
+        for (let i = 0; i < this._fireflySeeds.length; i++) {
+          const s = this._fireflySeeds[i];
+          attr.setXYZ(
+            i,
+            s.bx + Math.sin(elapsedTime * s.spd + s.phase) * 0.9,
+            s.by + Math.sin(elapsedTime * (s.spd * 1.4) + s.phase) * 0.45,
+            s.bz + Math.cos(elapsedTime * s.spd + s.phase) * 0.9
+          );
+        }
+        attr.needsUpdate = true;
       }
-      attr.needsUpdate = true;
     }
 
     // M23: Animate sealed Citadel Qi-Barrier pulse & rotating calligraphy seal rings
@@ -4372,6 +4373,10 @@ export class OpenWorld {
 
     for (let i = 0; i < this.chests.length; i++) {
       const c = this.chests[i];
+      const dxC = c.def.x - fx;
+      const dzC = c.def.z - fz;
+      const farChest = dxC * dxC + dzC * dzC > 130 * 130;
+      if (farChest && !c.opened) continue;
       if (c.opened && c.lidAngle > -1.44) {
         c.lidAngle = THREE.MathUtils.lerp(c.lidAngle, -1.45, 1 - Math.exp(-8 * dt));
         c.lidPivot.rotation.x = c.lidAngle;

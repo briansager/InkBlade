@@ -19,7 +19,10 @@ import {
   getWaterSurfaceAt,
   resolveWorldCollision,
   getTerrainHeight,
+  getBiomeAt,
+  BIOME_LAKES,
 } from './world/OpenWorld.js';
+import { AtmosphereSystem } from './world/AtmosphereSystem.js';
 import { TraversalSystem } from './world/TraversalSystem.js';
 import { MountSystem, MOUNT_CATALOG } from './world/MountSystem.js';
 import { Fighter } from './entities/Fighter.js';
@@ -31,6 +34,7 @@ import { Inventory, WEAPON_CATALOG } from './progression/Inventory.js';
 import { PILL_CATALOG } from './progression/PillCatalog.js';
 import { ProgressionSystem } from './progression/ProgressionSystem.js';
 import { FactionSystem } from './progression/FactionSystem.js';
+import { QuestSystem } from './progression/QuestSystem.js';
 import { SaveManager } from './progression/SaveManager.js';
 import { LockOnCamera } from './camera/LockOnCamera.js';
 import { InputManager } from './input/InputManager.js';
@@ -49,6 +53,8 @@ import { WorldMapUI } from './ui/WorldMapUI.js';
 import { DojoLobbyUI } from './ui/DojoLobbyUI.js';
 import { NPCInteractionUI } from './ui/NPCInteractionUI.js';
 import { FactionUI } from './ui/FactionUI.js';
+import { QuestLogUI } from './ui/QuestLogUI.js';
+import { PhotoModeUI } from './ui/PhotoModeUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
 import { getItemSvgIcon, getRarityMeta } from './ui/IconLibrary.js';
@@ -73,6 +79,11 @@ const lootToastStack = document.getElementById('loot-toast-stack');
 const interactPrompt = document.getElementById('interact-prompt');
 const pointerLockPill = document.getElementById('pointer-lock-pill');
 const dojoSelector = document.getElementById('dojo-selector');
+const bossIntroOverlay = document.getElementById('boss-intro-overlay');
+const bossIntroSeal = document.getElementById('boss-intro-seal');
+const bossIntroFaction = document.getElementById('boss-intro-faction');
+const bossIntroName = document.getElementById('boss-intro-name');
+const bossIntroEpithet = document.getElementById('boss-intro-epithet');
 
 // Renderer setup
 const renderer = new THREE.WebGLRenderer({
@@ -91,6 +102,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 // Scene & OpenWorld
 const scene = new THREE.Scene();
 const world = new OpenWorld(scene);
+const atmosphere = new AtmosphereSystem(scene);
 const traversal = new TraversalSystem({ scene, world });
 
 const playerSpawn = new THREE.Vector3(
@@ -268,6 +280,48 @@ const saveManager = new SaveManager();
 const inventory = new Inventory();
 const factionSystem = new FactionSystem();
 const factionCrowd = new FactionCrowdSystem(scene);
+let questLogUI = null;
+let photoModeUI = null;
+let bossIntroState = null;
+let questSyncTimer = 0;
+
+function handleChronicleActCompleted(act) {
+  const r = act.rewards || {};
+  const lootCards = [];
+  if (r.ink) {
+    inventory.awardSpiritInk(r.ink, false);
+    lootCards.push({ category: 'material', id: 'ink', name: 'SPIRIT INK', sub: 'CHRONICLE REWARD', qty: r.ink, tier: 3 });
+  }
+  if (r.stones) {
+    inventory.state.forgingStones = (inventory.state.forgingStones || 0) + r.stones;
+    lootCards.push({ category: 'material', id: 'stone', name: 'FORGING STONES', sub: 'CHRONICLE REWARD', qty: r.stones, tier: 3 });
+  }
+  if (r.dew) {
+    inventory.state.gourdDew = (inventory.state.gourdDew || 0) + r.dew;
+    lootCards.push({ category: 'material', id: 'dew', name: 'GOURD DEW', sub: 'CHRONICLE REWARD', qty: r.dew, tier: 4 });
+  }
+  if (r.elixir) {
+    inventory.addPill('jiutianSui', r.elixir);
+    hud.updatePill(inventory, player.pillBuffs);
+    lootCards.push({ category: 'pill', id: 'jiutianSui', name: 'NINE-HEAVENS ELIXIR', sub: 'CHRONICLE REWARD', qty: r.elixir, tier: 5 });
+  }
+  if (r.xp) {
+    progression.addXp(r.xp);
+    lootCards.push({ category: 'material', id: 'xp', name: 'CULTIVATION XP', sub: 'CHRONICLE REWARD', qty: r.xp, tier: 3 });
+  }
+  audio.playPerfectDodge();
+  triggerQiAbsorption(player.position, 22, 0xf5cf64);
+  if (lootCards.length > 0) {
+    showLootToastCards(`ACT ${act.actNum} · ${act.title}`, Math.min(5, act.actNum + 1), lootCards);
+  }
+  hud.showBanner(`CHRONICLE ACT ${act.actNum} COMPLETE`, `${act.title.toUpperCase()} · REWARDS CLAIMED`, 4.0);
+  if (questLogUI) questLogUI.updateTracker(player.position);
+  autoSave();
+}
+
+const questSystem = new QuestSystem({
+  onActCompleted: handleChronicleActCompleted,
+});
 world.syncChestsFromInventory(inventory);
 const hud = new HUD();
 const minimap = new Minimap();
@@ -314,6 +368,7 @@ function autoSave() {
     sovereignDefeated,
     killCounts,
     factions: factionSystem.exportState(),
+    quests: questSystem.exportState(),
   });
 }
 
@@ -422,7 +477,9 @@ function updateControlHints(mode) {
       '<span>H</span> Gourd &middot; ' +
       '<span>K</span> Skills &middot; ' +
       '<span>I</span> Armory &middot; ' +
+      '<span>J</span> Chronicle &middot; ' +
       '<span>M</span> Map &middot; ' +
+      '<span>P</span> Photo &middot; ' +
       '<span>E</span> Interact';
   }
 }
@@ -882,6 +939,8 @@ function handleConsumePill() {
   }
 
   hud.updatePill(inventory, player.pillBuffs);
+  questSystem.markStep('use_pill');
+  if (questLogUI) questLogUI.updateTracker(player.position);
   autoSave();
 }
 
@@ -949,19 +1008,74 @@ function applyQuality(mode) {
   world.setQuality(mode);
 }
 
+function isAnyOverlayOpen() {
+  return Boolean(
+    pauseMenu.isPaused ||
+      blacksmithUI.isOpen ||
+      skillTreeUI.isOpen ||
+      worldMapUI.isOpen ||
+      npcUI.isOpen ||
+      factionUI.isOpen ||
+      (questLogUI && questLogUI.isOpen) ||
+      (photoModeUI && photoModeUI.isOpen)
+  );
+}
+
 function updatePointerLockPill() {
   if (!pointerLockPill) return;
   const shouldShow =
     appMode === 'playing' &&
-    !pauseMenu.isPaused &&
-    !blacksmithUI.isOpen &&
-    !skillTreeUI.isOpen &&
-    !worldMapUI.isOpen &&
-    !npcUI.isOpen &&
-    !factionUI.isOpen &&
+    !isAnyOverlayOpen() &&
+    !bossIntroState &&
     !combat.duelEnded &&
     !input.isPointerLocked();
   pointerLockPill.classList.toggle('hidden', !shouldShow);
+}
+
+function startBossIntroSweep(bossFighter) {
+  if (!bossFighter || !bossFighter.bossConfig) return;
+  const cfg = bossFighter.bossConfig;
+  questSystem.markBossIntroSeen(bossFighter.bossId);
+  bossIntroState = { boss: bossFighter, timer: 2.4, duration: 2.4 };
+  if (bossIntroSeal) bossIntroSeal.textContent = cfg.seal || '武';
+  if (bossIntroFaction) bossIntroFaction.textContent = cfg.factionLabel || 'MURIM OVERLORD';
+  if (bossIntroName) bossIntroName.textContent = cfg.name || cfg.shortName;
+  if (bossIntroEpithet) bossIntroEpithet.textContent = cfg.arenaName || 'Sacred Duel Grounds';
+  if (bossIntroOverlay) {
+    bossIntroOverlay.classList.remove('hidden');
+    bossIntroOverlay.classList.add('visible');
+  }
+  hud.setVisible(false);
+  minimap.setVisible(false);
+  if (questLogUI) questLogUI.setTrackerVisible(false);
+  audio.playPhaseTransition();
+  autoSave();
+}
+
+function skipBossIntro() {
+  if (!bossIntroState) return;
+  const b = bossIntroState.boss;
+  bossIntroState = null;
+  if (bossIntroOverlay) {
+    bossIntroOverlay.classList.remove('visible');
+    bossIntroOverlay.classList.add('hidden');
+  }
+  hud.setVisible(true);
+  minimap.setVisible(true);
+  if (questLogUI) questLogUI.setTrackerVisible(!isSparringDojo);
+  if (b && !b.isDead && hud.bossHud) {
+    hud.bossHud.classList.remove('hud-hidden');
+  }
+  const toBossYaw = b
+    ? Math.atan2(b.position.x - player.position.x, b.position.z - player.position.z)
+    : player.facingYaw;
+  lockOnCamera.setFreeOrientation(toBossYaw, 0.22);
+  input.clearBuffers();
+  updatePointerLockPill();
+}
+
+if (bossIntroOverlay) {
+  bossIntroOverlay.addEventListener('click', () => skipBossIntro());
 }
 
 // Engage a specific boss cleanly (Free Camera stays default unless player explicitly toggles Hard Lock-On!)
@@ -979,6 +1093,11 @@ function engageBoss(bossFighter, { autoLockCamera = false } = {}) {
   }
   world.setPhase(bossFighter.phase);
   flowMedia.setPhase(bossFighter.phase);
+
+  // M25: First-encounter skippable Boss Intro Camera Sweep + Calligraphy Title Card!
+  if (!isSparringDojo && !questSystem.hasSeenBossIntro(bossFighter.bossId)) {
+    startBossIntroSweep(bossFighter);
+  }
 }
 
 // Disengage & leash boss smoothly back to its landmark post with full HP/Phase 1
@@ -1104,11 +1223,15 @@ function openDojoLobby() {
   worldMapUI.close();
   npcUI.close();
   factionUI.close();
+  if (questLogUI) questLogUI.close();
+  if (photoModeUI) photoModeUI.close();
+  if (bossIntroState) skipBossIntro();
   mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
   hud.setVisible(false);
   minimap.setVisible(false);
+  if (questLogUI) questLogUI.setTrackerVisible(false);
   if (dojoSelector) dojoSelector.classList.add('hidden');
   appMode = 'dojoLobby';
   isSparringDojo = true;
@@ -1222,6 +1345,8 @@ function loadActiveSaveSlot() {
   progression.loadState(slotData ? slotData.progression : null);
   inventory.loadState(slotData ? slotData.inventory : null);
   factionSystem.loadState(slotData ? slotData.factions : null);
+  questSystem.loadState(slotData ? slotData.quests : null);
+  questSystem.clearActiveEvent(scene);
   factionCrowd.resetAll(true);
   world.syncChestsFromInventory(inventory);
   world.syncCitadelBarriers(factionSystem);
@@ -1269,6 +1394,7 @@ function loadActiveSaveSlot() {
   hud.updatePill(inventory, player.pillBuffs);
   hud.updateMount(mountSystem, inventory);
   hud.updateUltimate(inventory.getEquippedManual(), 0);
+  if (questLogUI) questLogUI.updateTracker(player.position);
   saveHydrated = true;
 }
 
@@ -1331,6 +1457,10 @@ const titleScreen = new TitleScreen({
       lockOnCamera.update(FIXED_DT, player.position, activeBoss.position);
       hud.setVisible(true);
       minimap.setVisible(true);
+      if (questLogUI) {
+        questLogUI.updateTracker(player.position);
+        questLogUI.setTrackerVisible(true);
+      }
       if (hud.bossHud) hud.bossHud.classList.add('hud-hidden');
       hud.showBanner(
         'AWAKENED IN RUIN · BAMBOO FOOTHILLS',
@@ -1381,6 +1511,23 @@ pauseMenu = new PauseMenu({
     input.unlockPointer();
     updatePointerLockPill();
   },
+  onOpenQuests: () => {
+    pauseMenu.close();
+    if (questLogUI) questLogUI.open();
+    input.unlockPointer();
+    updatePointerLockPill();
+  },
+  onOpenPhotoMode: () => {
+    pauseMenu.close();
+    if (photoModeUI) {
+      photoModeUI.open({
+        initialYaw: lockOnCamera.freeYaw,
+        initialTod: atmosphere.timeOfDay,
+      });
+    }
+    input.unlockPointer();
+    updatePointerLockPill();
+  },
   onRestart: () => {
     pauseMenu.close();
     resetFight();
@@ -1399,11 +1546,17 @@ pauseMenu = new PauseMenu({
     if (s.pinnedTrack) {
       flowMedia.setPinnedTrack(s.pinnedTrack);
     }
+    if (s.timeOfDayMode) {
+      atmosphere.setMode(s.timeOfDayMode);
+    }
     applyQuality(s.quality);
     setInkOutlinesEnabled(scene, s.style === 'sumie');
   },
   onTrackSelect: (trackId) => {
     flowMedia.setPinnedTrack(trackId);
+  },
+  onTimeOfDaySelect: (mode) => {
+    atmosphere.setMode(mode);
   },
   onToggleMute: (muted) => {
     audio.unlock();
@@ -1495,12 +1648,96 @@ const combat = new CombatSystem({
 });
 
 combat.onCombatEvent = (evt) => {
+  if (evt === 'attack' || evt === 'deflect') {
+    questSystem.markStep('martial_basics');
+  }
   if (!dojoLobby || !dojoLobby.tutorialActive) return;
   if (evt === 'attack') dojoLobby.markTutorialStep('attack');
   else if (evt === 'deflect') dojoLobby.markTutorialStep('deflect');
   else if (evt === 'ghoststep') dojoLobby.markTutorialStep('ghoststep');
   else if (evt === 'weaponSwitch' || evt === 'barehanded') dojoLobby.markTutorialStep('switch');
 };
+
+// M25: Regressor Chronicle Quest Log UI ([J])
+questLogUI = new QuestLogUI({
+  questSystem,
+  inventory,
+  factionSystem,
+  onClose: () => {
+    input.clearBuffers();
+    if (appMode === 'playing' && !isAnyOverlayOpen() && !combat.duelEnded) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+});
+
+// M25: Sumi-e Photo Mode UI ([P])
+let savedPhotoFov = 50;
+photoModeUI = new PhotoModeUI({
+  canvas,
+  onOpen: () => {
+    savedPhotoFov = lockOnCamera.camera.fov;
+    input.unlockPointer();
+    hud.setVisible(false);
+    minimap.setVisible(false);
+    if (questLogUI) questLogUI.setTrackerVisible(false);
+    if (interactPrompt) interactPrompt.classList.add('hidden');
+    updatePointerLockPill();
+  },
+  onClose: () => {
+    lockOnCamera.camera.fov = savedPhotoFov;
+    lockOnCamera.camera.updateProjectionMatrix();
+    hud.setVisible(true);
+    minimap.setVisible(true);
+    if (!engagedBoss && hud.bossHud) hud.bossHud.classList.add('hud-hidden');
+    if (questLogUI) questLogUI.setTrackerVisible(!isSparringDojo);
+    input.clearBuffers();
+    if (appMode === 'playing' && !isAnyOverlayOpen() && !combat.duelEnded) {
+      input.lockPointer();
+    }
+    updatePointerLockPill();
+  },
+  onCapture: () => {
+    if (qualityMode === 'performance' || !composer) {
+      renderer.render(scene, lockOnCamera.camera);
+    } else {
+      composer.render();
+    }
+  },
+  onTimeChange: (mode, val) => {
+    atmosphere.setMode(mode);
+    if (mode === 'manual') atmosphere.setTimeOfDay(val);
+  },
+});
+
+function toggleQuestLog() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded || bossIntroState) return;
+  if (photoModeUI.isOpen) photoModeUI.close();
+  if (blacksmithUI.isOpen) blacksmithUI.close();
+  if (skillTreeUI.isOpen) skillTreeUI.close();
+  if (worldMapUI.isOpen) worldMapUI.close();
+  if (npcUI.isOpen) npcUI.close();
+  if (factionUI.isOpen) factionUI.close();
+  const nowOpen = questLogUI.toggle();
+  if (nowOpen) input.unlockPointer();
+  else input.lockPointer();
+  updatePointerLockPill();
+}
+
+function togglePhotoMode() {
+  if (appMode !== 'playing' || pauseMenu.isPaused || combat.duelEnded || bossIntroState) return;
+  if (blacksmithUI.isOpen) blacksmithUI.close();
+  if (skillTreeUI.isOpen) skillTreeUI.close();
+  if (worldMapUI.isOpen) worldMapUI.close();
+  if (npcUI.isOpen) npcUI.close();
+  if (factionUI.isOpen) factionUI.close();
+  if (questLogUI.isOpen) questLogUI.close();
+  photoModeUI.toggle({
+    initialYaw: lockOnCamera.freeYaw,
+    initialTod: atmosphere.timeOfDay,
+  });
+}
 
 // Utility toggles
 let showStats = false;
@@ -1564,6 +1801,7 @@ function toggleWorldMap() {
       ngPlusCycle,
       inventory,
       killCounts,
+      activeEvent: questSystem.activeEvent,
       inBossCombat: Boolean(engagedBoss && !engagedBoss.isDead),
     });
     updatePointerLockPill();
@@ -1571,6 +1809,18 @@ function toggleWorldMap() {
 }
 
 function togglePause() {
+  if (bossIntroState) {
+    skipBossIntro();
+    return;
+  }
+  if (photoModeUI && photoModeUI.isOpen) {
+    photoModeUI.close();
+    return;
+  }
+  if (questLogUI && questLogUI.isOpen) {
+    questLogUI.close();
+    return;
+  }
   if (appMode === 'creator') {
     characterCreator.close();
     return;
@@ -1624,7 +1874,11 @@ function toggleLockOn() {
     let nearestRoaming = null;
     let bestRoamingDist = 24;
     if (!isSparringDojo) {
-      const lockCandidates = [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
+      const lockCandidates = [
+        ...roamingEnemies,
+        ...factionCrowd.getAllLiveFighters(),
+        ...questSystem.getActiveEventEnemies(),
+      ];
       for (const e of lockCandidates) {
         if (e.isDead || !e.root.visible) continue;
         const d = player.position.distanceTo(e.position);
@@ -1729,11 +1983,14 @@ function handleInteract() {
 
   // 2.35. Read the Natural Forkroad Wooden Signpost outside the Ruined Bamboo Hut
   if (!isSparringDojo && Math.hypot(player.position.x - FORKROAD_POS.x, player.position.z - FORKROAD_POS.z) < 4.5) {
+    questSystem.markStep('read_signpost');
+    if (questLogUI) questLogUI.updateTracker(player.position);
     hud.showBanner(
       'BAMBOO FOOTHILL FORKROAD',
       'LEFT / NE TRAIL → BLOSSOM-CREEK MARKET TOWN · RIGHT / EAST TRAIL → SAKURA MIRROR LAKE & SHRINE',
       3.8
     );
+    autoSave();
     return;
   }
 
@@ -1918,6 +2175,13 @@ function returnToTitle() {
   worldMapUI.close();
   npcUI.close();
   factionUI.close();
+  if (questLogUI) {
+    questLogUI.close();
+    questLogUI.setTrackerVisible(false);
+  }
+  if (photoModeUI) photoModeUI.close();
+  if (bossIntroState) skipBossIntro();
+  questSystem.clearActiveEvent(scene);
   mountSystem.reset(player);
   endScreen.hide();
   input.unlockPointer();
@@ -1969,25 +2233,23 @@ const input = new InputManager({
   onToggleArmory: toggleArmory,
   onToggleSkillTree: toggleSkillTree,
   onToggleWorldMap: toggleWorldMap,
+  onToggleQuestLog: toggleQuestLog,
+  onTogglePhotoMode: togglePhotoMode,
   onCyclePill: handleCyclePill,
   onUsePill: handleConsumePill,
   onToggleMount: handleToggleMount,
   onTriggerUltimate: () => {
     if (
       appMode === 'playing' &&
-      !pauseMenu.isPaused &&
-      !blacksmithUI.isOpen &&
-      !skillTreeUI.isOpen &&
-      !worldMapUI.isOpen &&
-      !npcUI.isOpen &&
-      !factionUI.isOpen &&
+      !isAnyOverlayOpen() &&
+      !bossIntroState &&
       !combat.duelEnded
     ) {
       const ultRoamers = isSparringDojo
         ? dojoRoamingEnemy
           ? [dojoRoamingEnemy]
           : []
-        : [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
+        : [...roamingEnemies, ...factionCrowd.getAllLiveFighters(), ...questSystem.getActiveEventEnemies()];
       combat.triggerSecretMartialArt(bosses, ultRoamers, isSparringDojo ? null : handleRoamingEnemyKilled);
       hud.updateUltimate(inventory.getEquippedManual(), combat.ultimateCooldown);
       return true;
@@ -1997,12 +2259,8 @@ const input = new InputManager({
   onUseGourd: () => {
     if (
       appMode === 'playing' &&
-      !pauseMenu.isPaused &&
-      !blacksmithUI.isOpen &&
-      !skillTreeUI.isOpen &&
-      !worldMapUI.isOpen &&
-      !npcUI.isOpen &&
-      !factionUI.isOpen &&
+      !isAnyOverlayOpen() &&
+      !bossIntroState &&
       !combat.duelEnded
     ) {
       if (combat.useHealingGourd()) {
@@ -2017,12 +2275,8 @@ const input = new InputManager({
     if (
       !locked &&
       appMode === 'playing' &&
-      !pauseMenu.isPaused &&
-      !blacksmithUI.isOpen &&
-      !skillTreeUI.isOpen &&
-      !worldMapUI.isOpen &&
-      !npcUI.isOpen &&
-      !factionUI.isOpen &&
+      !isAnyOverlayOpen() &&
+      !bossIntroState &&
       !combat.duelEnded
     ) {
       pauseMenu.open();
@@ -2030,14 +2284,13 @@ const input = new InputManager({
     updatePointerLockPill();
   },
   onCanvasClick: () => {
+    if (bossIntroState) {
+      skipBossIntro();
+      return true;
+    }
     if (
       appMode === 'playing' &&
-      !pauseMenu.isPaused &&
-      !blacksmithUI.isOpen &&
-      !skillTreeUI.isOpen &&
-      !worldMapUI.isOpen &&
-      !npcUI.isOpen &&
-      !factionUI.isOpen &&
+      !isAnyOverlayOpen() &&
       !combat.duelEnded &&
       !input.isPointerLocked()
     ) {
@@ -2047,6 +2300,10 @@ const input = new InputManager({
     return false;
   },
   onConfirm: () => {
+    if (bossIntroState) {
+      skipBossIntro();
+      return;
+    }
     if (appMode === 'title') titleScreen.triggerEnter();
   },
   onGamepadConnected: () => showToast('GAMEPAD CONNECTED'),
@@ -2243,6 +2500,7 @@ function fixedUpdate(dt) {
       if (!b.isDead) b.update(dt, { lockTarget: null });
     });
     world.update(elapsedTime, dt, player.position);
+    atmosphere.update(dt, elapsedTime, { world, playerPos: player.position, player });
     titleScreen.updateAmbientCamera(dt, lockOnCamera.camera, player.position);
     return;
   }
@@ -2252,6 +2510,7 @@ function fixedUpdate(dt) {
     elapsedTime += dt;
     player.update(dt, { lockTarget: null });
     world.update(elapsedTime, dt, player.position);
+    atmosphere.update(dt, elapsedTime, { world, playerPos: player.position, player });
     lockOnCamera.updateCreatorPreview(dt, player.position);
     return;
   }
@@ -2269,6 +2528,7 @@ function fixedUpdate(dt) {
       oppPos = dojoRoamingEnemy.position;
     }
     world.update(elapsedTime, dt, player.position);
+    atmosphere.update(dt, elapsedTime, { world, playerPos: player.position, player });
     dojoLobby.updateStagingCamera(dt, lockOnCamera, player.position, oppPos);
     return;
   }
@@ -2278,7 +2538,17 @@ function fixedUpdate(dt) {
     elapsedTime += dt;
     player.update(dt, { lockTarget: null });
     world.update(elapsedTime, dt, player.position);
+    atmosphere.update(dt, elapsedTime, { world, playerPos: player.position, player });
     flowMedia.updateProceduralIntro(dt, lockOnCamera.camera, player.position, activeBoss.position);
+    return;
+  }
+
+  // M25: Sumi-e Photo Mode ([P]) — freezes simulation while allowing free camera orbit/pan/zoom/time-of-day!
+  if (photoModeUI && photoModeUI.isOpen) {
+    photoModeUI.update(dt);
+    lockOnCamera.updatePhotoModeCamera(dt, photoModeUI.camState, player.position);
+    world.update(elapsedTime, 0.0001, player.position);
+    atmosphere.update(0, elapsedTime, { world, playerPos: player.position, player });
     return;
   }
 
@@ -2288,9 +2558,24 @@ function fixedUpdate(dt) {
     skillTreeUI.isOpen ||
     worldMapUI.isOpen ||
     npcUI.isOpen ||
-    factionUI.isOpen
+    factionUI.isOpen ||
+    (questLogUI && questLogUI.isOpen)
   )
     return;
+
+  // M25: Skippable First-Encounter Boss Intro Camera Sweep (2.4s)
+  if (bossIntroState) {
+    elapsedTime += dt;
+    bossIntroState.timer -= dt;
+    const progress = 1 - Math.max(0, bossIntroState.timer) / bossIntroState.duration;
+    lockOnCamera.updateBossIntroSweep(dt, bossIntroState.boss.position, player.position, progress);
+    world.update(elapsedTime, dt, player.position);
+    atmosphere.update(dt, elapsedTime, { world, playerPos: player.position, player });
+    if (bossIntroState.timer <= 0) {
+      skipBossIntro();
+    }
+    return;
+  }
 
   // 4. Hitstop freeze-frames
   if (combat.hitstopTimer > 0) {
@@ -2439,6 +2724,11 @@ function fixedUpdate(dt) {
     for (let i = 0; i < factionLive.length; i++) {
       const f = factionLive[i];
       if (!f.isDead && f.root.visible) combatTargets.push(f);
+    }
+    const eventLive = questSystem.getActiveEventEnemies();
+    for (let i = 0; i < eventLive.length; i++) {
+      const ev = eventLive[i];
+      if (!ev.isDead && ev.root.visible) combatTargets.push(ev);
     }
   } else if (dojoRoamingEnemy && !dojoRoamingEnemy.isDead) {
     combatTargets.push(dojoRoamingEnemy);
@@ -2658,7 +2948,7 @@ function fixedUpdate(dt) {
       ? dojoRoamingEnemy
         ? [dojoRoamingEnemy]
         : []
-      : [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
+      : [...roamingEnemies, ...factionCrowd.getAllLiveFighters(), ...questSystem.getActiveEventEnemies()];
     combat.triggerPlungeShockwave(bosses, plungeRoamers, handleRoamingEnemyKilled);
   } else if (player.justLanded) {
     const landSurface = getFootstepSurface(player.position);
@@ -2750,7 +3040,8 @@ function fixedUpdate(dt) {
   }
 
   const activeDojoRoamers = dojoRoamingEnemy ? [dojoRoamingEnemy] : [];
-  const openWorldRoamers = [...roamingEnemies, ...factionCrowd.getAllLiveFighters()];
+  const activeEventRoamers = isSparringDojo ? [] : questSystem.getActiveEventEnemies();
+  const openWorldRoamers = [...roamingEnemies, ...factionCrowd.getAllLiveFighters(), ...activeEventRoamers];
   const activeRoamers = isSparringDojo ? activeDojoRoamers : openWorldRoamers;
   const onDojoRoamerSlain = (slain) => {
     triggerQiAbsorption(slain.position, 14, 0x52e8a8);
@@ -2772,6 +3063,12 @@ function fixedUpdate(dt) {
         const e = roamingEnemies[i];
         if (!e.isDead) {
           e.update(simDt, player, e === lockedRoamingEnemy, roamingEnemies);
+        }
+      }
+      for (let i = 0; i < activeEventRoamers.length; i++) {
+        const ev = activeEventRoamers[i];
+        if (!ev.isDead) {
+          ev.update(simDt, player, ev === lockedRoamingEnemy, activeEventRoamers);
         }
       }
       combat.updateRoamingCombat(openWorldRoamers, handleRoamingEnemyKilled, simDt);
@@ -2971,6 +3268,99 @@ function fixedUpdate(dt) {
   );
   lockOnCamera.update(dt, playerCamAnchor, camTargetPos, { isSprintingForward });
   world.update(elapsedTime, dt, player.position);
+  atmosphere.update(simDt, elapsedTime, { world, playerPos: player.position, player });
+
+  // M25: 5-Act Regressor Chronicle Sync + 3 Dynamic World Events
+  if (!isSparringDojo && !combat.duelEnded) {
+    questSystem.updateDynamicEvents(simDt, {
+      scene,
+      playerPos: player.position,
+      isSparringDojo,
+      engagedBoss,
+      ngPlusCycle,
+      onStart: (ev) => {
+        audio.playPhaseTransition();
+        hud.showBanner(`WORLD EVENT · ${ev.title.toUpperCase()}`, `${ev.subtitle} · CHECK MINIMAP BEACON`, 3.8);
+        if (questLogUI) questLogUI.updateTracker(player.position);
+      },
+      onComplete: (ev) => {
+        const r = ev.reward || {};
+        const lootCards = [];
+        if (r.ink) {
+          inventory.awardSpiritInk(r.ink, false);
+          lootCards.push({ category: 'material', id: 'ink', name: 'SPIRIT INK', sub: 'WORLD EVENT', qty: r.ink, tier: 3 });
+        }
+        if (r.stones) {
+          inventory.state.forgingStones = (inventory.state.forgingStones || 0) + r.stones;
+          lootCards.push({ category: 'material', id: 'stone', name: 'FORGING STONES', sub: 'WORLD EVENT', qty: r.stones, tier: 3 });
+        }
+        if (r.pill) {
+          inventory.addPill(r.pill, 1);
+          hud.updatePill(inventory, player.pillBuffs);
+          lootCards.push({ category: 'pill', id: r.pill, name: PILL_CATALOG[r.pill]?.shortName || 'ELIXIR', sub: 'WORLD EVENT', qty: 1, tier: 4 });
+        }
+        if (r.xp) {
+          progression.addXp(r.xp);
+          lootCards.push({ category: 'material', id: 'xp', name: 'CULTIVATION XP', sub: 'WORLD EVENT', qty: r.xp, tier: 3 });
+        }
+        audio.playPerfectDodge();
+        triggerQiAbsorption(player.position, 20, 0xf5cf64);
+        if (lootCards.length > 0) showLootToastCards(ev.title, 4, lootCards);
+        hud.showBanner('WORLD EVENT CLEARED', `${ev.title.toUpperCase()} · REWARDS CLAIMED`, 3.6);
+        if (questLogUI) questLogUI.updateTracker(player.position);
+        autoSave();
+      },
+    });
+
+    questSyncTimer += simDt;
+    if (questSyncTimer >= 0.45) {
+      questSyncTimer = 0;
+      questSystem.syncWorldState({
+        playerPos: player.position,
+        inventory,
+        slainBossIds,
+        sovereignDefeated,
+        factionSystem,
+      });
+      if (questLogUI) questLogUI.updateTracker(player.position);
+    }
+  }
+
+  // M25: Subtle Spatial Ambient World Foley (river/lake water, bamboo breeze, village murmur, temple chimes)
+  {
+    const px = player.position.x;
+    const pz = player.position.z;
+    const dRiver = Math.abs(pz - getRiverCenterZ(px));
+    let dWater = Math.max(0, dRiver - RIVER_HALF_WIDTH);
+    for (let i = 0; i < BIOME_LAKES.length; i++) {
+      const lk = BIOME_LAKES[i];
+      const dLk = Math.max(0, Math.hypot(px - lk.x, pz - lk.z) - lk.radius);
+      if (dLk < dWater) dWater = dLk;
+    }
+    const waterProx = Math.max(0, 1 - dWater / 42);
+    const biomeNow = getBiomeAt(px, pz);
+    const bambooProx = biomeNow === 'bamboo' ? 0.9 : biomeNow === 'ginkgo' ? 0.65 : 0.25;
+    let minVillageDist = 9999;
+    for (let i = 0; i < VILLAGES.length; i++) {
+      const v = VILLAGES[i];
+      const dv = Math.hypot(px - v.x, pz - v.z);
+      if (dv < minVillageDist) minVillageDist = dv;
+    }
+    const villageProx = Math.max(0, 1 - minVillageDist / 105);
+    const dShrine = Math.min(
+      Math.hypot(px - WORLD_LANDMARKS.shrine.x, pz - WORLD_LANDMARKS.shrine.z),
+      Math.hypot(px - SEAL_ALTAR_POS.x, pz - SEAL_ALTAR_POS.z)
+    );
+    const shrineProx = Math.max(0, 1 - dShrine / 55);
+    audio.updateSpatialFoley(dt, {
+      waterProx,
+      bambooProx,
+      villageProx,
+      shrineProx,
+      inCombat: Boolean(engagedBoss || anyRoamingAggro),
+    });
+  }
+
   hud.update(dt, {
     player,
     boss: activeBoss,
@@ -2984,7 +3374,8 @@ function fixedUpdate(dt) {
     player.facingYaw,
     bosses,
     world.chests,
-    isSparringDojo ? [] : roamingEnemies
+    isSparringDojo ? [] : roamingEnemies,
+    isSparringDojo ? null : questSystem.activeEvent
   );
 }
 

@@ -69,6 +69,7 @@ export class AudioEngine {
     this.noiseBuffer = this._createNoiseBuffer(2.0);
     this.pinkNoiseBuffer = this._createPinkNoiseBuffer(2.0);
     this._startAmbientRain();
+    this._initSpatialFoley();
     this._loadCustomSfxManifest();
 
     this.unlocked = true;
@@ -1228,5 +1229,107 @@ export class AudioEngine {
       wood.start(now);
       wood.stop(now + 0.05);
     }
+  }
+
+  /**
+   * M25: Subtle positional Web Audio ambient world foley loops
+   * (rushing river/waterfalls, soft bamboo wind rustle, warm village murmur, temple chimes)
+   * mixed softly beneath musicGain so they enrich exploration without overpowering the soundtrack.
+   */
+  _initSpatialFoley() {
+    if (!this.ctx || !this.pinkNoiseBuffer || this._foleyInitialized) return;
+    this._foleyInitialized = true;
+    this._foleyChimeTimer = 2.8;
+
+    const createLoop = (filterType, freq, Q) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkNoiseBuffer;
+      src.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.value = freq;
+      filter.Q.value = Q;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.0001;
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start();
+      return { src, filter, gain };
+    };
+
+    this._foleyWater = createLoop('bandpass', 620, 0.85);
+    this._foleyBamboo = createLoop('highpass', 1450, 0.7);
+    this._foleyVillage = createLoop('lowpass', 390, 0.9);
+  }
+
+  updateSpatialFoley(
+    dt,
+    { waterProx = 0, bambooProx = 0, villageProx = 0, shrineProx = 0, inCombat = false } = {}
+  ) {
+    if (!this.unlocked || !this.ctx || !this._foleyInitialized || this.muted) return;
+    if (this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const combatDuck = inCombat ? 0.35 : 1.0;
+
+    // Gentle breeze modulation
+    const breeze = 0.72 + 0.28 * Math.sin(now * 0.55);
+
+    const waterVol = Math.min(0.075, waterProx * 0.075) * combatDuck;
+    const bambooVol = Math.min(0.048, bambooProx * 0.048 * breeze) * combatDuck;
+    const villageVol = Math.min(0.052, villageProx * 0.052) * combatDuck;
+
+    this._foleyWater.gain.gain.setTargetAtTime(waterVol, now, 0.25);
+    this._foleyBamboo.gain.gain.setTargetAtTime(bambooVol, now, 0.35);
+    this._foleyBamboo.filter.frequency.setTargetAtTime(1250 + breeze * 480, now, 0.35);
+    this._foleyVillage.gain.gain.setTargetAtTime(villageVol, now, 0.3);
+
+    // Distant serene pentatonic temple wind-chimes near Shrines / Sanctuaries
+    if (shrineProx > 0.15 && !inCombat) {
+      this._foleyChimeTimer -= dt;
+      if (this._foleyChimeTimer <= 0) {
+        this._foleyChimeTimer = 3.2 + Math.random() * 4.4;
+        this._playTempleChime(shrineProx);
+      }
+    }
+  }
+
+  _playTempleChime(prox = 0.6) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)];
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const shimmer = this.ctx.createOscillator();
+    shimmer.type = 'triangle';
+    shimmer.frequency.setValueAtTime(freq * 2.005, now);
+
+    const g = this.ctx.createGain();
+    const vol = Math.min(0.045, prox * 0.042);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
+
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(vol * 0.28, now);
+    g2.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+
+    osc.connect(g);
+    shimmer.connect(g2);
+    g.connect(this.sfxGain);
+    g2.connect(this.sfxGain);
+
+    osc.start(now);
+    shimmer.start(now);
+    osc.stop(now + 2.4);
+    shimmer.stop(now + 1.2);
   }
 }

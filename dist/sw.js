@@ -1,5 +1,5 @@
-const CACHE_NAME = 'inkblade-pwa-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.svg', './icons/icon-512.svg'];
+const CACHE_NAME = 'inkblade-pwa-v2';
+const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.svg', './icons/icon-512.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

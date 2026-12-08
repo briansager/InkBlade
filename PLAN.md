@@ -177,6 +177,14 @@
 
 ---
 
-## Upcoming Milestones (Queued)
+### M25: 5-Act Regressor Chronicle Quests (`[J]`) & World Events, Day/Night & Weather Atmosphere, Boss Intro Sweeps, Spatial Foley, LOD Polish, Sumi-e Photo Mode (`[P]`) & Portfolio Handoff ✅ Complete
+- **5-Act Regressor Chronicle Quests & 3 Dynamic World Events (`QuestSystem.js`, `QuestLogUI.js`, `SaveManager.js`, `Minimap.js`, `WorldMapUI.js`, `main.js`)**: Built a structured 5-Act *Jianghu Regressor* main storyline (*Act I: Fragments in the Bamboo Mist* → *Act II: Forging the Mortal Vessel* → *Act III: Seals of the Four Directions* → *Act IV: Storm Over the Three Sects* → *Act V: Echoes of the Unwritten Scroll*) persisted per save slot, rendered in a *washi* scroll `[J]` Quest Log alongside a compact HUD Active Objective Tracker, Villager Bounties, Sect Directives, and 3 recurring Dynamic Open-World Events (*Merchant Caravan Ambush*, *Faction Border Skirmish*, *Mythical Beast Surge*) marked by pulsing beacons on both Minimap and World Map.
+- **Dynamic Day/Night Cycle & Pooled GPU Biome Weather (`AtmosphereSystem.js`, `PauseMenu.js`, `OpenWorld.js`)**: Added a smooth 4-phase Day/Night atmosphere engine (`Morning Mist`, `Bright Noon`, `Golden Dusk`, `Lantern Night` + `Auto 7m Cycle` selector in Pause Menu) modulating sky dome, fog, directional sun, hemisphere lighting, lantern glow boost, and night meridian aura alongside 260 single-draw-call GPU weather particles dynamically styled per biome (Sakura petals, bamboo mist, maple leaves, alpine snow, wisteria wisps, demon embers).
+- **Skippable Boss Intro Camera Sweeps & Calligraphy Title Cards (`LockOnCamera.js`, `main.js`, `index.html`, `styles.css`)**: Triggered a 2.4-second low-to-heroic orbiting camera sweep and letterboxed calligraphy title stamp on first encounter with each of the 10 bosses (tracked per save slot and instantly skippable via `Space`, `Esc`, or `LMB`).
+- **Spatial Ambient World Foley & 60 FPS Distance LOD Culling (`AudioEngine.js`, `OpenWorld.js`, `FactionCrowdSystem.js`, `RoamingEnemy.js`)**: Layered subtle positional Web Audio foley loops (rushing rivers/lakes, bamboo breeze, village market murmur, serene shrine chimes) mixed softly beneath the soundtrack, paired with distance-based LOD culling for distant PointLights (`> 125m`), far roamers (`> 185m`), mid-far animation throttling, and far Faction Lieutenants (`> 150m`).
+- **Sumi-e Photo Mode (`[P]`) & Portfolio Handoff (`PhotoModeUI.js`, `README.md`, `PLAN.md`)**: Built a free-orbit/pan/zoom Photo Mode with live FOV slider (`28°–75°`), real-time Time-of-Day scrubbing, 4 visual filter presets (`Vibrant Murim`, `Classic Sumi-e`, `Moonlit Jade`, `Crimson Moon`), and one-click PNG capture, plus a complete portfolio showcase `README.md`.
 
-- **Milestone 25**: Jianghu Regressor Chronicle Quests (`[J]`), Day/Night & Weather Atmosphere, Boss Intro Cinematics, Sumi-e Photo Mode (`[P]`) & Portfolio Handoff.
+---
+
+## Roadmap Status
+**All 25 Milestones (M1–M25) Complete!** 🎉

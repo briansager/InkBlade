@@ -24,10 +24,24 @@ function scanPublicMedia() {
   };
 }
 
+function scanPublicModels() {
+  const modelsRoot = path.resolve(process.cwd(), 'public', 'models');
+  try {
+    if (!fs.existsSync(modelsRoot)) return [];
+    return fs
+      .readdirSync(modelsRoot)
+      .filter((f) => f.toLowerCase().endsWith('.glb'))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  } catch {
+    return [];
+  }
+}
+
 export default defineConfig({
   base: process.env.VERCEL ? '/' : '/InkBlade/',
   define: {
     __INKBLADE_MEDIA_FILES__: JSON.stringify(scanPublicMedia()),
+    __INKBLADE_MODEL_FILES__: JSON.stringify(scanPublicModels()),
   },
   server: {
     port: 5173,

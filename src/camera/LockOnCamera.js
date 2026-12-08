@@ -252,6 +252,71 @@ export class LockOnCamera {
     this.camera.lookAt(this._currentLookAt);
   }
 
+  /**
+   * M25: Dramatic skippable Boss Intro Camera Sweep (2.4s low-to-heroic orbit around the boss).
+   */
+  updateBossIntroSweep(dt, bossPos, playerPos, progress01) {
+    if (!bossPos) return;
+    const t = THREE.MathUtils.clamp(progress01, 0, 1);
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const toPlayerX = playerPos ? playerPos.x - bossPos.x : 0;
+    const toPlayerZ = playerPos ? playerPos.z - bossPos.z : 1;
+    const baseYaw = Math.atan2(toPlayerX, toPlayerZ);
+
+    // Sweeps from low left-flank (-0.95 rad) across the boss's face to right-high (+0.65 rad)
+    const sweepYaw = baseYaw - 0.95 + ease * 1.6;
+    const radius = THREE.MathUtils.lerp(7.6, 5.4, Math.sin(ease * Math.PI));
+    const camHeight = THREE.MathUtils.lerp(1.45, 3.35, ease);
+
+    const desiredX = bossPos.x + Math.sin(sweepYaw) * radius;
+    const desiredZ = bossPos.z + Math.cos(sweepYaw) * radius;
+    const groundY = getTerrainHeight(desiredX, desiredZ);
+    const desiredY = Math.max(bossPos.y + camHeight, groundY + 1.05);
+
+    this._tempDesiredPos.set(desiredX, desiredY, desiredZ);
+    this._tempDesiredLook.set(bossPos.x, bossPos.y + THREE.MathUtils.lerp(1.85, 2.35, ease), bossPos.z);
+
+    const k = 1 - Math.exp(-9.5 * Math.max(0.008, dt));
+    this._currentPos.lerp(this._tempDesiredPos, k);
+    this._currentLookAt.lerp(this._tempDesiredLook, k);
+
+    this.camera.position.copy(this._currentPos);
+    this.camera.lookAt(this._currentLookAt);
+  }
+
+  /**
+   * M25: Free Orbit / Pan / Zoom / FOV Sumi-e Photo Mode Camera.
+   */
+  updatePhotoModeCamera(dt, state, anchorPos) {
+    if (!state || !anchorPos) return;
+    const cosP = Math.cos(state.pitch);
+    const sinP = Math.sin(state.pitch);
+    const lookX = anchorPos.x + state.panX;
+    const lookY = anchorPos.y + 1.45 + state.panY;
+    const lookZ = anchorPos.z + state.panZ;
+
+    const camX = lookX + Math.sin(state.yaw) * cosP * state.dist;
+    const camY = lookY + sinP * state.dist;
+    const camZ = lookZ + Math.cos(state.yaw) * cosP * state.dist;
+    const groundY = getTerrainHeight(camX, camZ) + 0.45;
+
+    this._tempDesiredPos.set(camX, Math.max(camY, groundY), camZ);
+    this._tempDesiredLook.set(lookX, lookY, lookZ);
+
+    const k = 1 - Math.exp(-16 * Math.max(0.008, dt));
+    this._currentPos.lerp(this._tempDesiredPos, k);
+    this._currentLookAt.lerp(this._tempDesiredLook, k);
+
+    if (Math.abs(this.camera.fov - state.fov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, state.fov, k);
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.camera.position.copy(this._currentPos);
+    this.camera.lookAt(this._currentLookAt);
+  }
+
   update(dt, playerPos, bossPos = null, { isSprintingForward = false } = {}) {
     this._orbitIdleTimer += dt;
 

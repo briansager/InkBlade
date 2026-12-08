@@ -83,11 +83,23 @@ function mapAnimations(mixer, clips) {
   return actions;
 }
 
+export function hasBundledModel(role) {
+  const filename = `${role}.glb`.toLowerCase();
+  const bundled =
+    typeof __INKBLADE_MODEL_FILES__ !== 'undefined' && Array.isArray(__INKBLADE_MODEL_FILES__)
+      ? __INKBLADE_MODEL_FILES__
+      : [];
+  return bundled.some((f) => String(f).toLowerCase() === filename);
+}
+
 /**
- * Checks `public/models/<role>.glb` and loads a rigged Mixamo GLB with AnimationMixer
- * and right-hand weapon socket. Returns `null` silently if no model file exists.
+ * Checks `public/models/<role>.glb` against build-time `__INKBLADE_MODEL_FILES__` manifest
+ * and loads a rigged Mixamo GLB with AnimationMixer and right-hand weapon socket only if present.
+ * Returns `null` silently with zero network 404 requests when no `.glb` exists.
  */
 export async function loadOptionalRig(role, targetHeight = 1.82) {
+  if (!hasBundledModel(role)) return null;
+
   const url = `./models/${role}.glb`;
   const exists = await probeGlbExists(url);
   if (!exists) return null;

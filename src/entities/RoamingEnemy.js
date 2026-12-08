@@ -994,6 +994,27 @@ export class RoamingEnemy {
   update(dt, player, isLockedTarget = false, packPeers = null) {
     if (this.isDead) return;
 
+    const distToPlayer = Math.hypot(
+      player.position.x - this.position.x,
+      player.position.z - this.position.z
+    );
+
+    // M25: 60 FPS Distance LOD Culling — hide & suspend roamers beyond 185m, throttle mid-far idle anims
+    if (!isLockedTarget && !this.attack && this.aiState !== 'chase') {
+      if (distToPlayer > 185) {
+        if (this.root.visible) this.root.visible = false;
+        return;
+      }
+      if (!this.root.visible) this.root.visible = true;
+      if (distToPlayer > 85) {
+        this._lodFrame = ((this._lodFrame || 0) + 1) & 1;
+        if (this._lodFrame === 1) return;
+        dt *= 2;
+      }
+    } else if (!this.root.visible) {
+      this.root.visible = true;
+    }
+
     this.animTime += dt;
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
@@ -1019,10 +1040,6 @@ export class RoamingEnemy {
       this.posture = Math.min(this.maxPosture, this.posture + 7 * dt);
     }
 
-    const distToPlayer = Math.hypot(
-      player.position.x - this.position.x,
-      player.position.z - this.position.z
-    );
     const distFromSpawn = Math.hypot(
       this.position.x - this.spawnPos.x,
       this.position.z - this.spawnPos.z

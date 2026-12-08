@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d131c" />
     <meta name="description" content="InkBlade — 3D Wuxia Boss-Rush Action Game built with Three.js, GLSL, and Vanilla JS." />
-    <link rel="manifest" href="./manifest.json" />
+    <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
     <link rel="stylesheet" href="/src/styles.css" />
@@ -443,8 +443,10 @@
         <div class="pause-actions">
           <button id="pause-resume-btn" class="primary-btn" type="button">RESUME</button>
           <button id="pause-dojo-btn" class="secondary-btn hidden" type="button">RECONFIGURE DOJO</button>
+          <button id="pause-quests-btn" class="secondary-btn" type="button">CHRONICLE QUESTS [J]</button>
           <button id="pause-cultivate-btn" class="secondary-btn" type="button">CULTIVATION [K]</button>
           <button id="pause-factions-btn" class="secondary-btn" type="button">MURIM FACTIONS</button>
+          <button id="pause-photo-btn" class="secondary-btn" type="button">SUMI-E PHOTO MODE [P]</button>
           <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART DUEL</button>
           <button id="pause-title-btn" class="secondary-btn" type="button">RETURN TO TITLE</button>
         </div>
@@ -490,6 +492,17 @@
                 <option value="boss:boss-theme-2.mp3">Iron Titan March (Master Zenkō)</option>
                 <option value="boss:boss-theme-3.mp3">Eclipse of the Sovereign (Final Boss)</option>
               </optgroup>
+            </select>
+          </div>
+
+          <div class="quality-row">
+            <span>TIME OF DAY</span>
+            <select id="pause-tod-select" class="tod-select" aria-label="Time of Day">
+              <option value="auto">Auto Cycle (7m)</option>
+              <option value="morning">Morning Mist</option>
+              <option value="noon">Bright Noon</option>
+              <option value="dusk">Golden Dusk</option>
+              <option value="night">Lantern Night</option>
             </select>
           </div>
 
@@ -540,6 +553,83 @@
     <div id="minimap-wrap" class="minimap-wrap hud-hidden">
       <canvas id="minimap-canvas" width="132" height="132" aria-label="Sumi-e Minimap"></canvas>
       <div id="minimap-zone" class="minimap-zone">WAYFARER SHRINE</div>
+    </div>
+
+    <!-- M25: Compact Active Objective Tracker (Top Right, below Minimap) -->
+    <div id="objective-tracker" class="objective-tracker hidden" aria-live="polite">
+      <div id="obj-tracker-title" class="obj-tracker-title">ACT I &middot; FRAGMENTS IN THE BAMBOO MIST</div>
+      <div id="obj-tracker-list" class="obj-tracker-list"></div>
+    </div>
+
+    <!-- M25: Washi Scroll Regressor Chronicle Quest Log ([J]) -->
+    <div id="questlog-overlay" class="questlog-overlay hidden" role="dialog" aria-label="Regressor Chronicle Quests">
+      <div class="questlog-card">
+        <div class="questlog-header">
+          <div>
+            <div class="armory-title">REGRESSOR CHRONICLE &amp; WORLD EVENTS</div>
+            <div class="armory-sub">5-ACT MAIN STORYLINE &middot; ACTIVE WORLD EVENTS &middot; BOUNTIES &amp; SECT DIRECTIVES</div>
+          </div>
+          <div class="questlog-head-actions">
+            <button id="ql-toggle-tracker-btn" class="secondary-btn compact-btn" type="button">HUD TRACKER: ON</button>
+            <button id="ql-close-btn" class="secondary-btn compact-btn" type="button">CLOSE [J / ESC]</button>
+          </div>
+        </div>
+        <div id="ql-body" class="ql-body"></div>
+      </div>
+    </div>
+
+    <!-- M25: Skippable Boss Intro Calligraphy Title Card -->
+    <div id="boss-intro-overlay" class="boss-intro-overlay hidden" aria-live="polite">
+      <div class="boss-intro-letterbox top"></div>
+      <div class="boss-intro-card">
+        <div id="boss-intro-seal" class="boss-intro-seal">黒鉄</div>
+        <div class="boss-intro-text">
+          <div id="boss-intro-faction" class="boss-intro-faction">MURIM OVERLORD</div>
+          <div id="boss-intro-name" class="boss-intro-name">KUROGANE, THE RAIN-FORGED</div>
+          <div id="boss-intro-epithet" class="boss-intro-epithet">Wandering Blade of the Bamboo Storm</div>
+        </div>
+      </div>
+      <div class="boss-intro-skip">PRESS SPACE / ESC / CLICK TO SKIP</div>
+      <div class="boss-intro-letterbox bottom"></div>
+    </div>
+
+    <!-- M25: Sumi-e Photo Mode Overlay ([P]) -->
+    <div id="pm-shutter-flash" class="pm-shutter-flash" aria-hidden="true"></div>
+    <div id="photomode-overlay" class="photomode-overlay hidden" role="dialog" aria-label="Sumi-e Photo Mode">
+      <div class="pm-top-hint">
+        <span class="pm-badge">PHOTO MODE</span>
+        <span><b>LMB Drag</b> Orbit &middot; <b>RMB Drag / WASD / Q-E</b> Pan &middot; <b>Scroll</b> Zoom</span>
+      </div>
+      <div class="pm-bar">
+        <div class="pm-group">
+          <label class="pm-label" for="pm-fov-slider">FOV <span id="pm-fov-val">48&deg;</span></label>
+          <input id="pm-fov-slider" type="range" min="28" max="75" value="48" />
+        </div>
+        <div class="pm-group">
+          <label class="pm-label" for="pm-tod-slider">TIME <span id="pm-tod-val">NOON</span></label>
+          <input id="pm-tod-slider" type="range" min="0" max="100" value="42" />
+          <div class="pm-pills">
+            <button type="button" class="pm-pill" data-pm-tod="morning">Dawn</button>
+            <button type="button" class="pm-pill active" data-pm-tod="noon">Noon</button>
+            <button type="button" class="pm-pill" data-pm-tod="dusk">Dusk</button>
+            <button type="button" class="pm-pill" data-pm-tod="night">Night</button>
+          </div>
+        </div>
+        <div class="pm-group">
+          <span class="pm-label">FILTER PRESET</span>
+          <div class="pm-pills">
+            <button type="button" class="pm-pill active" data-pm-filter="vibrant">Vibrant</button>
+            <button type="button" class="pm-pill" data-pm-filter="sumie">Sumi-e</button>
+            <button type="button" class="pm-pill" data-pm-filter="moonlit">Moonlit</button>
+            <button type="button" class="pm-pill" data-pm-filter="crimson">Crimson</button>
+          </div>
+        </div>
+        <div class="pm-actions">
+          <button id="pm-reset-btn" class="secondary-btn compact-btn" type="button">RESET CAM</button>
+          <button id="pm-capture-btn" class="primary-btn compact-btn" type="button">CAPTURE PNG</button>
+          <button id="pm-exit-btn" class="secondary-btn compact-btn" type="button">EXIT [P]</button>
+        </div>
+      </div>
     </div>
 
     <!-- Minimalist Duel Timer & Style Tracker (Top Right, below Minimap) -->
@@ -732,7 +822,9 @@
       <span>H</span> Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
+      <span>J</span> Chronicle &middot;
       <span>M</span> Map &middot;
+      <span>P</span> Photo &middot;
       <span>E</span> Interact
     </div>
 
