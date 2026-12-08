@@ -191,3 +191,37 @@ export function getItemSvgIcon(category, id, opts = {}) {
   }
   return wrapSvg(MATERIAL_PATHS.forgingStone, cls);
 }
+
+/**
+ * Shared "Show Full Description" collapsible block renderer for all modals.
+ * Keeps cards clean by default (icon + name + compact stat badges) and reveals
+ * lore/mechanics text only when the player clicks the toggle button.
+ */
+export function renderCollapsibleDesc(text, label = 'Show Full Description') {
+  if (!text) return '';
+  return `
+    <div class="desc-toggle-wrap">
+      <button type="button" class="desc-toggle-btn" data-desc-toggle="1">${label}</button>
+      <div class="desc-collapsible">${text}</div>
+    </div>
+  `;
+}
+
+/**
+ * Attach delegated click handling once on a modal container so every
+ * [data-desc-toggle] button toggles its sibling .desc-collapsible cleanly.
+ */
+export function bindCollapsibleDescs(rootEl) {
+  if (!rootEl || rootEl.dataset.descToggleBound) return;
+  rootEl.dataset.descToggleBound = '1';
+  rootEl.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-desc-toggle]') : null;
+    if (!btn) return;
+    e.stopPropagation();
+    const wrap = btn.closest('.desc-toggle-wrap');
+    const body = wrap ? wrap.querySelector('.desc-collapsible') : null;
+    if (!body) return;
+    const isOpen = body.classList.toggle('expanded');
+    btn.textContent = isOpen ? 'Hide Description' : 'Show Full Description';
+  });
+}

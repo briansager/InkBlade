@@ -1,7 +1,7 @@
 import { PILL_CATALOG, PILL_IDS, MERCHANT_EXTRA_GOODS } from '../progression/PillCatalog.js';
 import { MOUNT_CATALOG, MOUNT_IDS } from '../world/MountSystem.js';
 import { VILLAGER_BOUNTIES } from '../entities/VillageNPC.js';
-import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
+import { getItemSvgIcon, getRarityMeta, renderCollapsibleDesc, bindCollapsibleDescs } from './IconLibrary.js';
 
 const PILL_META = {
   juqiDan: { tier: 1, tag: '+45% HP · +60% QI' },
@@ -62,6 +62,7 @@ export class NPCInteractionUI {
     this.isOpen = false;
     this.currentNpc = null;
     this.activeTab = 'talk'; // 'talk' | 'bounty' | 'alchemy' | 'stables'
+    bindCollapsibleDescs(this.overlay);
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -128,8 +129,16 @@ export class NPCInteractionUI {
     if (this.nameEl) this.nameEl.textContent = npc.name;
     if (this.titleEl) this.titleEl.textContent = npc.title;
     if (this.inkEl) this.inkEl.textContent = String(this.inventory.state.spiritInk || 0);
-    if (this.speechEl) this.speechEl.textContent = `“${npc.dialogue}”`;
-    if (this.rumorEl) this.rumorEl.textContent = npc.rumor ? `JIANGHU RUMOR · ${npc.rumor}` : '';
+    if (this.speechEl) {
+      this.speechEl.innerHTML = npc.dialogue
+        ? renderCollapsibleDesc(`“${npc.dialogue}”`, 'Show Full Description')
+        : '';
+    }
+    if (this.rumorEl) {
+      this.rumorEl.innerHTML = npc.rumor
+        ? renderCollapsibleDesc(`JIANGHU RUMOR · ${npc.rumor}`, 'Show Full Description')
+        : '';
+    }
 
     this._renderTabs(npc);
     this._renderQuickActions(npc);
@@ -232,7 +241,7 @@ export class NPCInteractionUI {
             <span class="npc-shop-name">${b.title}</span>
             <span class="npc-shop-tag">${isCurrent ? `${Math.min(progress, b.targetCount)} / ${b.targetCount}` : `GOAL: ${b.targetCount}`}</span>
           </div>
-          <div class="npc-shop-desc">${b.desc}</div>
+          ${renderCollapsibleDesc(b.desc)}
           <div class="npc-shop-reward">REWARD: +${b.inkReward} SPIRIT INK &middot; +${b.stoneReward} FORGING STONE${b.stoneReward > 1 ? 'S' : ''} &middot; +${b.xpReward} XP</div>
         `;
         const btn = document.createElement('button');
@@ -293,6 +302,7 @@ export class NPCInteractionUI {
               <div class="shop-tile-sub">${p.chineseName}${isMarrow ? ` · STOCK ${remainingStock}` : ''}</div>
             </div>
           </div>
+          ${renderCollapsibleDesc(p.desc)}
         `;
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -388,6 +398,7 @@ export class NPCInteractionUI {
               <div class="shop-tile-sub">${active ? 'ACTIVE [G]' : owned ? 'STABLED' : m.name}</div>
             </div>
           </div>
+          ${renderCollapsibleDesc(m.desc || m.lore || '')}
         `;
         const btn = document.createElement('button');
         btn.type = 'button';

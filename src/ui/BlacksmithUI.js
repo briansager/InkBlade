@@ -18,7 +18,7 @@ import {
   MAX_EQUIPPED_TALISMANS,
 } from '../progression/Talismans.js';
 import { PILL_CATALOG, PILL_IDS } from '../progression/PillCatalog.js';
-import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
+import { getItemSvgIcon, getRarityMeta, renderCollapsibleDesc, bindCollapsibleDescs } from './IconLibrary.js';
 
 const ARMOR_SET_RARITY = {
   initiate: 1,
@@ -103,6 +103,7 @@ export class BlacksmithUI {
     this.isOpen = false;
     this.activeTab = 'weapons'; // 'weapons' | 'armor' | 'items'
     this.selectedItem = { kind: 'weapon', id: 'barehanded' };
+    bindCollapsibleDescs(this.inspectorEl);
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -470,7 +471,7 @@ export class BlacksmithUI {
           ${renderStatBar('REACH', `${(w.rangeMeters || 3).toFixed(1)}m`, ((w.rangeMeters || 3) / 4.6) * 100, '', '#42d48f')}
           ${renderStatBar('CRIT RATE', `${Math.round((w.critChance || 0.12) * 100)}%`, ((w.critChance || 0.12) / 0.3) * 100, '', '#ff5268')}
         </div>
-        <div class="insp-desc">${w.desc}</div>
+        ${renderCollapsibleDesc(w.desc)}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
 
@@ -561,7 +562,7 @@ export class BlacksmithUI {
           ${renderStatBar('AREA RADIUS', `${m.range.toFixed(1)}m`, (m.range / 16) * 100, '', '#48b8ff')}
           ${renderStatBar('COOLDOWN', `${m.cooldown}s`, Math.max(15, 100 - m.cooldown * 3.5), '', '#42d48f')}
         </div>
-        <div class="insp-desc">${m.desc}</div>
+        ${renderCollapsibleDesc(m.desc)}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
       const act = this.inspectorEl.querySelector('#insp-actions-wrap');
@@ -624,7 +625,7 @@ export class BlacksmithUI {
           ${renderStatBar('MOBILITY SPD', b.speedMult ? `+${(b.speedMult * 100).toFixed(1)}%` : 'BASE', (b.speedMult || 0.005) * 2000, '', '#42d48f')}
           ${renderStatBar('QI & CRIT', b.qiCritMult ? `+${Math.round(b.qiCritMult * 100)}%` : 'BASE', (b.qiCritMult || 0.01) * 1400, '', '#c848ff')}
         </div>
-        <div class="insp-desc">${set.bonusSummary}</div>
+        ${renderCollapsibleDesc(set.bonusSummary)}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
       const act = this.inspectorEl.querySelector('#insp-actions-wrap');
@@ -674,7 +675,7 @@ export class BlacksmithUI {
           ${renderStatBar('CHARGES', `${maxG} / ${MAX_GOURD_CHARGES}`, (maxG / MAX_GOURD_CHARGES) * 100, isMax ? '' : '+1', '#42d48f')}
           ${renderStatBar('RECOVERY', '38%+ MAX HP', 75, 'VIT SCALES', '#48b8ff')}
         </div>
-        <div class="insp-desc">Press [H] (or D-Pad Up) during battle to sip rejuvenating ink-dew. Refills automatically at any Wayfarer Shrine or Inn.</div>
+        ${renderCollapsibleDesc('Press [H] (or D-Pad Up) during battle to sip rejuvenating ink-dew. Refills automatically at any Wayfarer Shrine or Inn.')}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
       const act = this.inspectorEl.querySelector('#insp-actions-wrap');
@@ -713,7 +714,7 @@ export class BlacksmithUI {
           ${renderStatBar('POUCH STACK', `${count} / ${p.maxStack}`, (count / p.maxStack) * 100, '', r.color)}
           ${renderStatBar('DURATION', p.duration ? `${p.duration}s` : 'INSTANT / PERM', p.duration ? (p.duration / 45) * 100 : 100, '', '#f2bf48')}
         </div>
-        <div class="insp-desc">${p.desc}</div>
+        ${renderCollapsibleDesc(p.desc)}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
       const act = this.inspectorEl.querySelector('#insp-actions-wrap');
@@ -745,8 +746,7 @@ export class BlacksmithUI {
             <div class="insp-sub">${unlocked ? `TROPHY OF ${t.bossName.toUpperCase()}` : `DEFEAT ${t.bossName.toUpperCase()}`}</div>
           </div>
         </div>
-        <div class="insp-desc">${t.desc}</div>
-        <div class="insp-lore">${t.lore}</div>
+        ${renderCollapsibleDesc(`${t.desc}${t.lore ? `<br><em style="opacity:0.78">${t.lore}</em>` : ''}`)}
         <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
       const act = this.inspectorEl.querySelector('#insp-actions-wrap');

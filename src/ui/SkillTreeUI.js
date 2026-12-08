@@ -3,7 +3,7 @@ import {
   RESPEC_COST_INK,
   SKILL_BRANCHES,
 } from '../progression/ProgressionSystem.js';
-import { getItemSvgIcon } from './IconLibrary.js';
+import { getItemSvgIcon, renderCollapsibleDesc, bindCollapsibleDescs } from './IconLibrary.js';
 
 const ATTR_STYLE = {
   vitality: { short: 'VIT', perPt: '+18 HP', color: '#42d48f' },
@@ -62,6 +62,7 @@ export class SkillTreeUI {
 
     this.isOpen = false;
     this.selectedSkillId = 'blade_keen';
+    bindCollapsibleDescs(this.overlay);
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -296,7 +297,9 @@ export class SkillTreeUI {
       this.detailBranchEl.textContent = branch.name;
       this.detailBranchEl.style.color = branch.color;
     }
-    if (this.detailDescEl) this.detailDescEl.textContent = node.desc;
+    if (this.detailDescEl) {
+      this.detailDescEl.innerHTML = renderCollapsibleDesc(node.desc);
+    }
 
     if (this.detailStatusEl) {
       if (unlocked) {

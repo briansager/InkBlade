@@ -3,7 +3,7 @@ import {
   FACTION_IDS,
   TRIBUTE_INK_COST,
 } from '../progression/FactionSystem.js';
-import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
+import { getItemSvgIcon, getRarityMeta, renderCollapsibleDesc, bindCollapsibleDescs } from './IconLibrary.js';
 
 /**
  * M20: Washi Rice-Paper Murim Factions, Sect Hierarchy, Directives & Quartermaster Modal
@@ -39,6 +39,7 @@ export class FactionUI {
     this.isOpen = false;
     this.activeFactionId = 'orthodox';
     this.activeLieutenant = null;
+    bindCollapsibleDescs(this.overlay);
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -162,7 +163,7 @@ export class FactionUI {
               <div>
                 <div class="fac-dir-kicker">ACTIVE SECT DIRECTIVE &middot; ${dirFac ? dirFac.name : ''}</div>
                 <div class="fac-dir-title">${activeDir.title} (${activeDir.progress || 0}/${activeDir.targetCount})</div>
-                <div class="fac-dir-desc">${activeDir.desc}</div>
+                ${renderCollapsibleDesc(activeDir.desc)}
               </div>
               ${
                 done
@@ -184,7 +185,7 @@ export class FactionUI {
                 <span class="fac-kind-badge">${d.kind}</span>
                 <span class="fac-item-name">${d.title}</span>
               </div>
-              <div class="fac-item-desc">${d.desc}</div>
+              ${renderCollapsibleDesc(d.desc)}
               <div class="fac-item-rewards">+${d.standingReward} Standing &middot; +${d.inkReward} Ink &middot; +${d.stoneReward} Stone &middot; +${d.xpReward} XP</div>
             </div>
             <button type="button" class="fac-action-btn" data-fac-action="accept" data-dir-id="${d.id}" ${isCurrent ? 'disabled' : ''}>
@@ -228,6 +229,7 @@ export class FactionUI {
                 <div class="shop-tile-sub">${reqLabel} RANK</div>
               </div>
             </div>
+            ${renderCollapsibleDesc(r.desc || '')}
             <button
               type="button"
               class="fac-action-btn shop-tile-btn ${unlocked && canAfford ? 'gold' : ''}"
@@ -253,7 +255,7 @@ export class FactionUI {
             ${rank.label} (${standing >= 0 ? '+' : ''}${standing})
           </div>
         </div>
-        <p class="fac-lore">${fac.lore}</p>
+        ${renderCollapsibleDesc(fac.lore)}
         <div class="fac-meter-wrap">
           <div class="fac-meter-labels">
             <span>HOSTILE (-100)</span>

@@ -561,9 +561,9 @@
       </div>
     </div>
 
-    <!-- Top-Right Sumi-e Minimap & Compass -->
-    <div id="minimap-wrap" class="minimap-wrap hud-hidden">
-      <canvas id="minimap-canvas" width="132" height="132" aria-label="Sumi-e Minimap"></canvas>
+    <!-- Top-Right Sleek Compact Sumi-e Minimap -->
+    <div id="minimap-wrap" class="minimap-wrap pbz-minimap hud-hidden">
+      <canvas id="minimap-canvas" width="112" height="112" aria-label="Sumi-e Minimap"></canvas>
       <div id="minimap-zone" class="minimap-zone">WAYFARER SHRINE</div>
     </div>
 
@@ -684,87 +684,78 @@
     <div id="toast-banner" class="toast-banner" aria-live="polite"></div>
     <div id="loot-toast-stack" class="loot-toast-stack" aria-live="polite"></div>
 
-    <!-- Ink Healing Gourd HUD Widget (Beside Player HP Bar) -->
-    <div id="gourd-hud" class="gourd-hud hud-hidden" aria-label="Ink Healing Gourd">
-      <div class="gourd-icon-wrap">
-        <svg class="gourd-svg" viewBox="0 0 28 36" aria-hidden="true">
-          <path d="M11 3 h6 v4 c3 2 4 5 2 8 c4 3 6 8 4 13 c-1.5 3.5-5 5-9 5 s-7.5-1.5-9-5 c-2-5 0-10 4-13 c-2-3-1-6 2-8 z" fill="currentColor"/>
-          <rect x="10" y="13.5" width="8" height="2.4" rx="1" fill="#d9262e"/>
-        </svg>
-        <span class="gourd-key">H</span>
+    <!-- Phantom Blade Zero-Style Bottom-Left Vital Cluster (Gourd Diamond + Razor-Thin Ivory HP & Gold Sha-Chi Bars) -->
+    <div id="player-hud" class="pbz-vital-cluster hud-hidden">
+      <div id="gourd-hud" class="pbz-diamond pbz-gourd-diamond" aria-label="Ink Healing Gourd">
+        <div class="pbz-diamond-inner">
+          <svg class="pbz-gourd-svg" viewBox="0 0 28 36" aria-hidden="true">
+            <path d="M11 3 h6 v4 c3 2 4 5 2 8 c4 3 6 8 4 13 c-1.5 3.5-5 5-9 5 s-7.5-1.5-9-5 c-2-5 0-10 4-13 c-2-3-1-6 2-8 z" fill="currentColor"/>
+            <rect x="10" y="13.5" width="8" height="2.4" rx="1" fill="#d9262e"/>
+          </svg>
+          <span id="gourd-count" class="pbz-num-badge">3</span>
+          <span class="pbz-key-tag">H</span>
+        </div>
       </div>
-      <div class="gourd-meta">
-        <div class="gourd-label">GOURD <span id="gourd-count">3/3</span></div>
-        <div id="gourd-pips" class="gourd-pips"></div>
+
+      <div class="pbz-bars-stack">
+        <div class="pbz-bars-meta">
+          <span id="player-level-badge" class="pbz-lv-tag">LV.1</span>
+          <span id="cultivate-alert" class="pbz-cultivate-pill hidden">[K] +1</span>
+          <span id="player-status" class="pbz-status-micro"></span>
+        </div>
+        <div class="pbz-bar-track pbz-hp-track">
+          <div id="player-hp-trail" class="bar-trail pbz-hp-trail"></div>
+          <div id="player-hp-fill" class="bar-fill pbz-hp-fill"></div>
+        </div>
+        <div class="pbz-bar-track pbz-posture-track">
+          <div id="player-posture-trail" class="bar-trail pbz-posture-trail"></div>
+          <div id="player-posture-fill" class="bar-fill pbz-posture-fill"></div>
+        </div>
+        <div class="pbz-xp-hairline" aria-label="Experience Progress">
+          <div id="player-xp-fill" class="pbz-xp-fill"></div>
+        </div>
       </div>
     </div>
 
-    <!-- M18: Murim Enhancement Pill Pouch & Active Buff Timer Widget (Beside Healing Gourd) -->
-    <div id="pill-hud" class="pill-hud hud-hidden" aria-label="Murim Enhancement Pills">
-      <div class="pill-seal-wrap">
-        <span id="pill-seal" class="pill-seal">気</span>
-        <span class="pill-key">C</span>
-      </div>
-      <div class="pill-meta">
-        <div class="pill-top-row">
-          <span id="pill-name" class="pill-name">JUQI DAN</span>
-          <span id="pill-count" class="pill-count">&times;2</span>
-        </div>
-        <div class="pill-sub-row"><span>[Z] CYCLE</span></div>
-        <div id="pill-buff-bar" class="pill-buff-bar"></div>
-      </div>
-    </div>
+    <!-- Phantom Blade Zero-Style Bottom-Right Interlocking Diamond Clusters -->
+    <div id="mobility-hud" class="pbz-action-cluster hud-hidden" aria-label="Combat, Item & Mobility Diamonds">
+      <div id="pill-buff-bar" class="pbz-buff-bar"></div>
 
-    <!-- Compact Mobility, Secret Art & Mount Cooldown Indicators (Right of Player HUD) -->
-    <div id="mobility-hud" class="mobility-hud hud-hidden" aria-label="Mobility, Secret Art & Mount Skills">
-      <div id="mob-ult-pill" class="mob-pill">
-        <span class="mob-key">R</span>
-        <span id="mob-ult-name" class="mob-name">GALE CRESCENT</span>
-        <span id="mob-ult-cd" class="mob-val">READY</span>
+      <!-- Item & Mobility Interlocking Pair (Top: Pill [C/Z], Bottom: Mount [G]) -->
+      <div class="pbz-diamond-pair pbz-pair-utility">
+        <div id="pill-hud" class="pbz-diamond pbz-diamond-sm pbz-pill-diamond" aria-label="Murim Enhancement Pill">
+          <div class="pbz-diamond-inner">
+            <span id="pill-icon" class="pbz-svg-slot" aria-hidden="true"></span>
+            <span id="pill-count" class="pbz-num-badge">2</span>
+            <span class="pbz-key-tag">C</span>
+          </div>
+        </div>
+        <div id="mob-mount-pill" class="pbz-diamond pbz-diamond-sm pbz-mount-diamond" aria-label="Murim Mount">
+          <div class="pbz-diamond-inner">
+            <span id="mount-icon" class="pbz-svg-slot" aria-hidden="true"></span>
+            <span id="mob-mount-val" class="pbz-micro-state"></span>
+            <span class="pbz-key-tag">G</span>
+          </div>
+        </div>
       </div>
-      <div id="mob-vault-pill" class="mob-pill">
-        <span class="mob-key">V</span>
-        <span class="mob-name">VAULT</span>
-        <span class="mob-val">2/2</span>
-      </div>
-      <div id="mob-blink-pill" class="mob-pill cobalt">
-        <span class="mob-key">B</span>
-        <span class="mob-name">BLINK</span>
-        <span id="mob-blink-cd" class="mob-val">READY</span>
-      </div>
-      <div id="mob-mount-pill" class="mob-pill jade">
-        <span class="mob-key">G</span>
-        <span class="mob-name">MOUNT</span>
-        <span id="mob-mount-val" class="mob-val">NONE</span>
-      </div>
-    </div>
 
-    <!-- Sumi-e Player HUD (Bottom Center) -->
-    <div id="player-hud" class="hud-panel player-hud hud-hidden">
-      <div id="cultivate-alert" class="cultivate-alert hidden">[K] CULTIVATE &middot; 1 PT</div>
-      <div class="hud-header">
-        <div class="player-title-wrap">
-          <span id="player-level-badge" class="level-badge">LV. 1</span>
-          <span class="hud-title">INKBLADE</span>
+      <!-- Combat Interlocking Pair (Primary: Weapon [Q], Secondary: Secret Art [R] with radial cooldown) -->
+      <div class="pbz-diamond-pair pbz-pair-combat">
+        <div id="weapon-badge" class="pbz-diamond pbz-diamond-lg pbz-weapon-diamond" aria-label="Active Weapon">
+          <div class="pbz-diamond-inner">
+            <span id="weapon-icon" class="pbz-svg-slot pbz-wpn-slot" aria-hidden="true"></span>
+            <span id="weapon-tier-stamp" class="pbz-tier-badge">I</span>
+            <span id="weapon-key" class="pbz-key-tag">Q</span>
+          </div>
         </div>
-        <div class="weapon-badge" id="weapon-badge">
-          <span id="weapon-key" class="weapon-key">Q</span>
-          <span id="weapon-icon" class="weapon-icon" aria-hidden="true"></span>
-          <span id="weapon-name" class="weapon-name">TWIN BLADES</span>
-          <span id="weapon-tier-stamp" class="weapon-tier-stamp">+0</span>
+        <div id="mob-ult-pill" class="pbz-diamond pbz-diamond-md pbz-ult-diamond" aria-label="Secret Martial Art">
+          <div class="pbz-ult-cd-ring" id="mob-ult-ring"></div>
+          <div class="pbz-diamond-inner">
+            <span id="ult-icon" class="pbz-svg-slot" aria-hidden="true"></span>
+            <span id="mob-ult-cd" class="pbz-num-badge pbz-cd-num"></span>
+            <span class="pbz-key-tag">R</span>
+          </div>
         </div>
-        <span id="player-status" class="hud-status">SHA-CHI</span>
-      </div>
-      <div class="bar-track hp-track brush-track">
-        <div id="player-hp-trail" class="bar-trail hp-trail"></div>
-        <div id="player-hp-fill" class="bar-fill player-hp-fill"></div>
-      </div>
-      <div class="bar-track posture-track brush-track">
-        <div id="player-posture-trail" class="bar-trail posture-trail"></div>
-        <div id="player-posture-fill" class="bar-fill player-posture-fill"></div>
-      </div>
-      <div class="xp-track" aria-label="Experience Progress">
-        <div id="player-xp-fill" class="xp-fill"></div>
       </div>
     </div>
 
@@ -817,24 +808,24 @@
     <!-- Contextual Interact Prompt -->
     <div id="interact-prompt" class="interact-prompt hidden">[E] REST AT WAYFARER SHRINE</div>
 
-    <!-- Bottom-Left Dynamic Control Hint (Swaps between Keyboard/Mouse & Gamepad) -->
-    <div id="controls-hint" class="controls-hint hud-hidden">
+    <!-- Collapsible Minimalist Key Legend Toggle (Hidden by default so 90%+ of screen stays clear!) -->
+    <button id="controls-toggle-btn" class="controls-toggle-btn hud-hidden" type="button" title="Toggle Key Legend">?</button>
+    <div id="controls-hint" class="controls-hint pbz-controls-popover hidden hud-hidden">
       <span>LMB</span> Attack &middot;
-      <span>X</span> Kick Chain &middot;
-      <span>F / Hold LMB</span> Heavy &middot;
+      <span>X</span> Kick &middot;
+      <span>Hold LMB/F</span> Heavy &middot;
       <span>RMB</span> Deflect &middot;
-      <span>Space</span> Roll / Sprint / Wall-Jump &middot;
-      <span>V</span> Leap / Climb &middot;
+      <span>Space</span> Roll/Sprint &middot;
+      <span>V</span> Jump &middot;
       <span>B</span> Blink &middot;
       <span>G</span> Mount &middot;
-      <span>Z / C</span> Pill &middot;
-      <span>0</span> Barehanded &middot;
-      <span>Q</span> Switch &middot;
+      <span>Z/C</span> Pill &middot;
+      <span>Q/0</span> Weapon &middot;
       <span>R</span> Secret Art &middot;
       <span>H</span> Gourd &middot;
       <span>K</span> Skills &middot;
       <span>I</span> Armory &middot;
-      <span>J</span> Chronicle &middot;
+      <span>J</span> Quests &middot;
       <span>M</span> Map &middot;
       <span>P</span> Photo &middot;
       <span>E</span> Interact

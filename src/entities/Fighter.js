@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { applyInkOutline } from '../vfx/InkStyle.js';
+import { getPbrTextureSet } from '../vfx/PBRTextures.js';
 import { loadOptionalRig, hasBundledModel } from './ModelLoader.js';
 import { ARMOR_SETS, computeArmorModifiers } from '../progression/ArmorCatalog.js';
 import {
@@ -1114,59 +1115,86 @@ export class Fighter {
 
   _buildRig() {
     const p = this.palette;
+    const fabricPbr = getPbrTextureSet('fabric', 3, 3);
+    const leatherPbr = getPbrTextureSet('leather', 2, 2);
+    const steelPbr = getPbrTextureSet('steel', 1, 3);
+    const fabricScale = new THREE.Vector2(0.55, 0.55);
+    const leatherScale = new THREE.Vector2(0.7, 0.7);
+    const steelScale = new THREE.Vector2(0.65, 0.65);
 
-    // Colorful Shadow-Fight-2-inspired rich martial-arts fabrics & metallic armor materials
+    // Gritty Wuxia PBR martial-arts woven linen, lacquered leather & forged-steel materials
     const inkMat = new THREE.MeshStandardMaterial({
       color: p.ink,
-      roughness: 0.68,
-      metalness: 0.16,
+      roughness: 0.78,
+      metalness: 0.12,
+      normalMap: fabricPbr.normalMap,
+      normalScale: fabricScale,
+      roughnessMap: fabricPbr.roughnessMap,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-    applySubtleInkRim(inkMat, 0xb6ccf0, 0.38);
+    applySubtleInkRim(inkMat, 0xb6ccf0, 0.34);
     this.inkMat = inkMat;
 
     const inkDarkMat = new THREE.MeshStandardMaterial({
       color: p.inkSecondary,
-      roughness: 0.74,
-      metalness: 0.14,
+      roughness: 0.82,
+      metalness: 0.1,
+      normalMap: fabricPbr.normalMap,
+      normalScale: fabricScale,
+      roughnessMap: fabricPbr.roughnessMap,
       emissive: 0x000000,
       emissiveIntensity: 0,
     });
-    applySubtleInkRim(inkDarkMat, 0x9ab4da, 0.34);
+    applySubtleInkRim(inkDarkMat, 0x9ab4da, 0.3);
     this.inkDarkMat = inkDarkMat;
 
     // Dedicated per-slot armor materials (updated live in applyArmorLoadout!)
     this.headArmorMat = new THREE.MeshStandardMaterial({
       color: p.ink,
-      roughness: 0.56,
+      roughness: 0.6,
       metalness: 0.24,
+      normalMap: leatherPbr.normalMap,
+      normalScale: leatherScale,
+      roughnessMap: leatherPbr.roughnessMap,
     });
-    applySubtleInkRim(this.headArmorMat, 0xc8daf4, 0.34);
+    applySubtleInkRim(this.headArmorMat, 0xc8daf4, 0.3);
 
     this.chestArmorMat = new THREE.MeshStandardMaterial({
       color: p.ink,
-      roughness: 0.62,
+      roughness: 0.66,
       metalness: 0.22,
+      normalMap: fabricPbr.normalMap,
+      normalScale: fabricScale,
+      roughnessMap: fabricPbr.roughnessMap,
     });
-    applySubtleInkRim(this.chestArmorMat, 0xc8daf4, 0.36);
+    applySubtleInkRim(this.chestArmorMat, 0xc8daf4, 0.32);
 
     this.chestMetalMat = new THREE.MeshStandardMaterial({
       color: p.metal || 0x8a99b0,
-      roughness: 0.34,
-      metalness: 0.64,
+      roughness: 0.28,
+      metalness: 0.82,
+      normalMap: steelPbr.normalMap,
+      normalScale: steelScale,
+      roughnessMap: steelPbr.roughnessMap,
     });
 
     this.bracerArmorMat = new THREE.MeshStandardMaterial({
       color: p.inkSecondary,
-      roughness: 0.44,
-      metalness: 0.46,
+      roughness: 0.42,
+      metalness: 0.52,
+      normalMap: leatherPbr.normalMap,
+      normalScale: leatherScale,
+      roughnessMap: leatherPbr.roughnessMap,
     });
 
     this.greaveArmorMat = new THREE.MeshStandardMaterial({
       color: p.inkSecondary,
-      roughness: 0.46,
-      metalness: 0.44,
+      roughness: 0.44,
+      metalness: 0.5,
+      normalMap: leatherPbr.normalMap,
+      normalScale: leatherScale,
+      roughnessMap: leatherPbr.roughnessMap,
     });
 
     this.armorTrimMat = new THREE.MeshStandardMaterial({
@@ -1196,8 +1224,11 @@ export class Fighter {
 
     this.bladeMat = new THREE.MeshStandardMaterial({
       color: p.blade,
-      roughness: 0.22,
-      metalness: 0.78,
+      roughness: 0.24,
+      metalness: 0.86,
+      normalMap: steelPbr.normalMap,
+      normalScale: steelScale,
+      roughnessMap: steelPbr.roughnessMap,
       emissive: 0x0c0e14,
       emissiveIntensity: 0.12,
     });

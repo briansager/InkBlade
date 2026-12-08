@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBiomeAt, FACTION_STRONGHOLDS } from './OpenWorld.js';
+import { getBiomeAt, FACTION_STRONGHOLDS, getRiverCenterZ } from './OpenWorld.js';
 
 /**
  * InkBlade — Milestone 25: Dynamic Day/Night Cycle & Pooled GPU Biome Weather Atmosphere
@@ -102,6 +102,7 @@ export class AtmosphereSystem {
     this._weatherCol = new THREE.Color(0xffb2d2);
 
     this._buildWeatherParticles();
+    this._buildGroundMist();
   }
 
   setMode(mode) {
@@ -157,6 +158,49 @@ export class AtmosphereSystem {
     this._wPoints = new THREE.Points(this._wGeo, this._wMat);
     this._wPoints.frustumCulled = false;
     this.scene.add(this._wPoints);
+  }
+
+  _buildGroundMist() {
+    // Soft procedural radial mist texture for low-lying bamboo & riverbank ground mist
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    g.addColorStop(0, 'rgba(232, 240, 236, 0.34)');
+    g.addColorStop(0.5, 'rgba(220, 232, 228, 0.14)');
+    g.addColorStop(1, 'rgba(220, 232, 228, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(c);
+
+    const count = 44;
+    this._mistCount = count;
+    const positions = new Float32Array(count * 3);
+    this._mistSeeds = [];
+    for (let i = 0; i < count; i++) {
+      const ox = (Math.random() - 0.5) * 68;
+      const oy = 0.55 + Math.random() * 1.65;
+      const oz = (Math.random() - 0.5) * 68;
+      positions[i * 3] = ox;
+      positions[i * 3 + 1] = oy;
+      positions[i * 3 + 2] = oz;
+      this._mistSeeds.push({ ox, oy, oz, phase: Math.random() * Math.PI * 2, spd: 0.45 + Math.random() * 0.55 });
+    }
+    this._mistGeo = new THREE.BufferGeometry();
+    this._mistGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this._mistMat = new THREE.PointsMaterial({
+      map: mistTex,
+      color: 0xe6efe9,
+      size: 10.5,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    this._mistPoints = new THREE.Points(this._mistGeo, this._mistMat);
+    this._mistPoints.frustumCulled = false;
+    this.scene.add(this._mistPoints);
   }
 
   _sampleKeyframe(t) {
@@ -272,6 +316,34 @@ export class AtmosphereSystem {
         attr.setXYZ(i, fx + s.ox, fy + s.oy, fz + s.oz);
       }
       attr.needsUpdate = true;
+
+      // Update low-lying bamboo & riverbank ground mist wisps
+      if (this._mistGeo && this._mistMat) {
+        const distRiver = Math.abs(fz - getRiverCenterZ(fx));
+        const mistTarget =
+          wKey === 'bamboo'
+            ? 0.34
+            : distRiver < 48
+              ? 0.36
+              : k.isNight > 0.3
+                ? 0.26
+                : 0.16;
+        this._mistMat.opacity = THREE.MathUtils.lerp(this._mistMat.opacity, mistTarget, Math.min(1, dt * 1.8));
+        this._mistMat.color.lerp(this._fogCol, Math.min(1, dt * 1.5));
+
+        const mAttr = this._mistGeo.attributes.position;
+        for (let i = 0; i < this._mistCount; i++) {
+          const ms = this._mistSeeds[i];
+          ms.ox += Math.sin(elapsedTime * 0.25 + ms.phase) * ms.spd * dt;
+          ms.oz += Math.cos(elapsedTime * 0.2 + ms.phase) * ms.spd * 0.65 * dt;
+          if (ms.ox > 34) ms.ox = -34;
+          if (ms.ox < -34) ms.ox = 34;
+          if (ms.oz > 34) ms.oz = -34;
+          if (ms.oz < -34) ms.oz = 34;
+          mAttr.setXYZ(i, fx + ms.ox, fy + ms.oy + Math.sin(elapsedTime * 0.4 + ms.phase) * 0.22, fz + ms.oz);
+        }
+        mAttr.needsUpdate = true;
+      }
     }
   }
 }

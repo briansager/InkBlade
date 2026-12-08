@@ -1,6 +1,6 @@
 import { CHRONICLE_ACTS } from '../progression/QuestSystem.js';
 import { FACTIONS } from '../progression/FactionSystem.js';
-import { getItemSvgIcon } from './IconLibrary.js';
+import { getItemSvgIcon, renderCollapsibleDesc, bindCollapsibleDescs } from './IconLibrary.js';
 
 /**
  * InkBlade — Milestone 25: Washi Scroll [J] Regressor Chronicle Quest Log & Compact HUD Objective Tracker
@@ -21,6 +21,7 @@ export class QuestLogUI {
     this.trackerListEl = document.getElementById('obj-tracker-list');
 
     this.isOpen = false;
+    bindCollapsibleDescs(this.overlay);
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -46,6 +47,7 @@ export class QuestLogUI {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    bindCollapsibleDescs(this.overlay);
     if (this.overlay) {
       this.overlay.classList.remove('visible');
       this.overlay.classList.add('hidden');
@@ -146,7 +148,7 @@ export class QuestLogUI {
             </div>
             <div class="ql-rew-row">${rewardChips(act.rewards)}</div>
           </div>
-          <div class="ql-act-lore">${act.lore}</div>
+          ${renderCollapsibleDesc(act.lore)}
           <div class="ql-obj-list">${objsHtml}</div>
         </div>
       `;
@@ -157,7 +159,7 @@ export class QuestLogUI {
       sideBlocks.push(`
         <div class="ql-side-card event">
           <div class="ql-side-title">DYNAMIC WORLD EVENT · ${ev.def.title} (${ev.killed}/${ev.total})</div>
-          <div class="ql-side-desc">${ev.def.desc}</div>
+          ${renderCollapsibleDesc(ev.def.desc)}
         </div>
       `);
     }
@@ -174,7 +176,7 @@ export class QuestLogUI {
       sideBlocks.push(`
         <div class="ql-side-card">
           <div class="ql-side-title">SECT DIRECTIVE (${f ? f.name : ''}) · ${dir.title} (${dir.progress || 0}/${dir.targetCount})</div>
-          <div class="ql-side-desc">${dir.desc}</div>
+          ${renderCollapsibleDesc(dir.desc)}
         </div>
       `);
     }

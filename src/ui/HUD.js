@@ -1,6 +1,7 @@
 import { WEAPON_CATALOG, WEAPON_REALM_TIERS, getWeaponSvgIcon } from '../progression/Inventory.js';
 import { PILL_CATALOG } from '../progression/PillCatalog.js';
 import { MOUNT_CATALOG } from '../world/MountSystem.js';
+import { getItemSvgIcon } from './IconLibrary.js';
 
 export function formatDuelTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -42,6 +43,7 @@ export class HUD {
     this.gourdCountEl = document.getElementById('gourd-count');
     this.gourdPipsEl = document.getElementById('gourd-pips');
     this.pillHudEl = document.getElementById('pill-hud');
+    this.pillIconEl = document.getElementById('pill-icon');
     this.pillSealEl = document.getElementById('pill-seal');
     this.pillNameEl = document.getElementById('pill-name');
     this.pillCountEl = document.getElementById('pill-count');
@@ -51,10 +53,22 @@ export class HUD {
     this.blinkPillEl = document.getElementById('mob-blink-pill');
     this.blinkCdEl = document.getElementById('mob-blink-cd');
     this.mountPillEl = document.getElementById('mob-mount-pill');
+    this.mountIconEl = document.getElementById('mount-icon');
     this.mountValEl = document.getElementById('mob-mount-val');
     this.ultPillEl = document.getElementById('mob-ult-pill');
+    this.ultIconEl = document.getElementById('ult-icon');
+    this.ultRingEl = document.getElementById('mob-ult-ring');
     this.ultNameEl = document.getElementById('mob-ult-name');
     this.ultCdEl = document.getElementById('mob-ult-cd');
+    this.controlsToggleBtn = document.getElementById('controls-toggle-btn');
+    this.controlsHintEl = document.getElementById('controls-hint');
+
+    if (this.controlsToggleBtn && this.controlsHintEl) {
+      this.controlsToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controlsHintEl.classList.toggle('hidden');
+      });
+    }
 
     this.weaponBadge = document.getElementById('weapon-badge');
     this.weaponIconEl = document.getElementById('weapon-icon');
@@ -89,15 +103,15 @@ export class HUD {
       this.bossHud,
       this.nowPlayingHud,
       this.playerHud,
-      this.gourdHudEl,
-      this.pillHudEl,
       this.mobilityHudEl,
-      document.getElementById('style-tracker'),
-      document.getElementById('controls-hint'),
+      this.controlsToggleBtn,
+      this.controlsHintEl,
     ];
     hudEls.forEach((el) => {
       if (el) el.classList.toggle('hud-hidden', !visible);
     });
+    const st = document.getElementById('style-tracker');
+    if (st) st.classList.add('hud-hidden');
   }
 
   reset() {
@@ -237,7 +251,7 @@ export class HUD {
     const needed = Math.max(1, progression.getXpNeeded());
     const pct = Math.max(0, Math.min(100, (st.xp / needed) * 100));
     if (this.levelBadgeEl) {
-      this.levelBadgeEl.textContent = `LV. ${st.level}`;
+      this.levelBadgeEl.textContent = `LV.${st.level}`;
     }
     if (this.xpFillEl) {
       this.xpFillEl.style.width = `${pct}%`;
@@ -246,7 +260,7 @@ export class HUD {
       const pts = progression.getUnspentTotal();
       this.cultivateAlertEl.classList.toggle('hidden', pts <= 0);
       if (pts > 0) {
-        this.cultivateAlertEl.textContent = `[K] CULTIVATE · ${pts} PT${pts > 1 ? 'S' : ''}`;
+        this.cultivateAlertEl.textContent = `[K] +${pts}`;
       }
     }
   }
@@ -266,22 +280,11 @@ export class HUD {
   updateGourd(inventory) {
     if (!inventory) return;
     const cur = inventory.state.gourdCharges;
-    const max = inventory.state.gourdMaxCharges;
     if (this.gourdCountEl) {
-      this.gourdCountEl.textContent = `${cur}/${max}`;
+      this.gourdCountEl.textContent = String(cur);
     }
     if (this.gourdHudEl) {
       this.gourdHudEl.classList.toggle('empty', cur <= 0);
-    }
-    if (this.gourdPipsEl) {
-      this.gourdPipsEl.innerHTML = '';
-      for (let i = 0; i < max; i++) {
-        const pip = document.createElement('span');
-        pip.className = `gourd-vessel${i < cur ? ' filled' : ''}`;
-        pip.innerHTML =
-          '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M4.5 1h3v2c1.5 1 2 2.2 1 3.6 2 1.4 2.8 3.6 1.8 6-.7 1.6-2.3 2.4-4.3 2.4s-3.6-.8-4.3-2.4c-1-2.4-.2-4.6 1.8-6-1-1.4-.5-2.6 1-3.6z" fill="currentColor"/></svg>';
-        this.gourdPipsEl.appendChild(pip);
-      }
     }
   }
 
@@ -292,14 +295,12 @@ export class HUD {
     const count = inventory.getPillCount(id);
 
     this.pillHudEl.classList.toggle('empty', count <= 0);
-    this.pillHudEl.style.borderLeftColor = def.color;
-    if (this.pillSealEl) {
-      this.pillSealEl.textContent = def.seal;
-      this.pillSealEl.style.color = def.color;
-      this.pillSealEl.style.borderColor = def.color;
+    this.pillHudEl.style.setProperty('--diamond-accent', def.color);
+    if (this.pillIconEl) {
+      this.pillIconEl.innerHTML = getItemSvgIcon('pill', id);
+      this.pillIconEl.style.color = def.color;
     }
-    if (this.pillNameEl) this.pillNameEl.textContent = def.shortName;
-    if (this.pillCountEl) this.pillCountEl.textContent = `×${count}`;
+    if (this.pillCountEl) this.pillCountEl.textContent = String(count);
 
     if (this.pillBuffBarEl && pillBuffs) {
       const chips = [];
@@ -317,42 +318,62 @@ export class HUD {
   }
 
   updateMount(mountSystem, inventory) {
-    if (!this.mountPillEl || !this.mountValEl) return;
+    if (!this.mountPillEl) return;
     const isMounted = Boolean(mountSystem && mountSystem.isMounted);
     const activeId = inventory && inventory.state.activeMountId;
     const cfg = activeId ? MOUNT_CATALOG[activeId] : null;
     this.mountPillEl.classList.toggle('mounted', isMounted);
     this.mountPillEl.classList.toggle('cooling', !cfg);
-    this.mountValEl.textContent = isMounted ? 'RIDING' : cfg ? cfg.shortName : 'NONE';
+    if (this.mountIconEl) {
+      this.mountIconEl.innerHTML = getItemSvgIcon('mount', activeId || 'cloudSteed');
+      this.mountIconEl.style.color = isMounted ? '#5ef0b4' : cfg ? '#e8dcc6' : 'rgba(220,214,200,0.4)';
+    }
+    if (this.mountValEl) {
+      this.mountValEl.textContent = isMounted ? 'ON' : '';
+    }
   }
 
   updateUltimate(manual, cooldownSec = 0) {
     if (!this.ultPillEl) return;
+    const maxCd = (manual && manual.cooldown) || 14;
     if (manual) {
-      this.ultPillEl.style.borderLeftColor = manual.color;
-      if (this.ultNameEl) this.ultNameEl.textContent = manual.shortName;
+      this.ultPillEl.style.setProperty('--diamond-accent', manual.color || '#f2c95c');
+      if (this.ultIconEl) {
+        this.ultIconEl.innerHTML = getItemSvgIcon('manual', manual.id);
+        this.ultIconEl.style.color = manual.color || '#f2c95c';
+      }
     }
     const cooling = cooldownSec > 0.05;
+    const pct = cooling ? Math.max(0, Math.min(100, (cooldownSec / maxCd) * 100)) : 0;
     this.ultPillEl.classList.toggle('cooling', cooling);
+    if (this.ultRingEl) {
+      this.ultRingEl.style.setProperty('--cd-pct', `${pct}%`);
+    }
     if (this.ultCdEl) {
-      this.ultCdEl.textContent = cooling ? `${cooldownSec.toFixed(1)}s` : 'READY';
+      this.ultCdEl.textContent = cooling ? `${Math.ceil(cooldownSec)}` : '';
     }
   }
 
   updateWeapon(weaponType, upgradeLevel = 0) {
-    const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
     const realm = WEAPON_REALM_TIERS[Math.max(0, Math.min(5, upgradeLevel))] || WEAPON_REALM_TIERS[0];
     if (this.weaponIconEl) {
       this.weaponIconEl.innerHTML = getWeaponSvgIcon(weaponType);
       this.weaponIconEl.style.color = realm.color;
     }
-    this.weaponName.textContent = def.shortName;
+    if (this.weaponName) {
+      const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
+      this.weaponName.textContent = def.shortName;
+    }
     if (this.weaponTierEl) {
-      this.weaponTierEl.textContent = realm.shortName;
+      const romans = ['I', 'II', 'III', 'IV', 'V', 'V+'];
+      this.weaponTierEl.textContent = romans[Math.max(0, Math.min(5, upgradeLevel))] || 'I';
       this.weaponTierEl.style.color = realm.color;
     }
-    this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 2);
-    this.weaponBadge.classList.toggle('barehanded', weaponType === 'barehanded');
+    if (this.weaponBadge) {
+      this.weaponBadge.style.setProperty('--diamond-accent', realm.color);
+      this.weaponBadge.classList.toggle('odachi', weaponType !== 'twinBlades' || upgradeLevel >= 2);
+      this.weaponBadge.classList.toggle('barehanded', weaponType === 'barehanded');
+    }
   }
 
   flashSwitchStrike() {
@@ -438,15 +459,17 @@ export class HUD {
     this.playerHud.classList.toggle('staggered', player.isStaggered);
     this.playerHud.classList.toggle('near-break', !player.isStaggered && pPosPct > 0 && pPosPct <= 30);
 
-    this.playerStatus.textContent = traversalStatus
-      ? traversalStatus
-      : player.isStaggered
-        ? 'GUARD BROKEN'
-        : player.isAirborne
-          ? 'CLOUD-VAULT'
-          : player.isGuarding
-            ? 'GUARDING'
-            : 'SHA-CHI';
+    if (this.playerStatus) {
+      this.playerStatus.textContent = traversalStatus
+        ? traversalStatus
+        : player.isStaggered
+          ? 'GUARD BROKEN'
+          : player.isAirborne
+            ? 'CLOUD-VAULT'
+            : player.isGuarding
+              ? 'GUARDING'
+              : '';
+    }
 
     // Mobility Skill Cooldown Indicators (Cloud-Vault & Shadow-Blink)
     if (this.vaultPillEl) {

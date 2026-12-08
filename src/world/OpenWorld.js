@@ -4,6 +4,7 @@ import rainFrag from '../shaders/rain.frag.glsl?raw';
 import waterVert from '../shaders/water.vert.glsl?raw';
 import waterFrag from '../shaders/water.frag.glsl?raw';
 import { applyInkOutline, syncInkOutlineFog } from '../vfx/InkStyle.js';
+import { getPbrTextureSet, getGroundContactShadowTexture } from '../vfx/PBRTextures.js';
 import { TREASURE_CHESTS } from '../progression/Inventory.js';
 
 export const WORLD_SIZE = 10000;
@@ -1425,10 +1426,24 @@ export class OpenWorld {
   }
 
   _buildArchedBridges() {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.8 });
+    const timberPbr = getPbrTextureSet('timber', 2, 2);
+    const stonePbr = getPbrTextureSet('stone', 2, 2);
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2c26,
+      roughness: 0.82,
+      normalMap: timberPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: timberPbr.roughnessMap,
+    });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xc22a2e, roughness: 0.55 });
-    const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.4, metalness: 0.55 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x4e525c, roughness: 0.9 });
+    const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.36, metalness: 0.68 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x4e525c,
+      roughness: 0.86,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: stonePbr.roughnessMap,
+    });
 
     BRIDGES.forEach((b) => {
       const grp = new THREE.Group();
@@ -1592,8 +1607,16 @@ export class OpenWorld {
       }
     });
 
-    // Emerald mossy boulders around sanctuary rim — ground-snapped & solid colliders!
-    const mossRockMat = new THREE.MeshStandardMaterial({ color: 0x4b7054, roughness: 0.92 });
+    // Emerald mossy boulders around sanctuary rim — damp rock PBR sheen & solid colliders!
+    const dampRockPbr = getPbrTextureSet('rock', 2, 2);
+    const mossRockMat = new THREE.MeshStandardMaterial({
+      color: 0x4b7054,
+      roughness: 0.46,
+      metalness: 0.14,
+      normalMap: dampRockPbr.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: dampRockPbr.roughnessMap,
+    });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.35;
       const r = 12.6 + (i % 2) * 1.8;
@@ -2188,10 +2211,41 @@ export class OpenWorld {
    *  2. Cloud-Mist Ridge Outpost (-78, -54) — Stone-walled mountain inn, martial-arts practice yard, caravan stables, scroll pavilion.
    */
   _buildMurimVillages() {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a24, roughness: 0.8 });
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x352218, roughness: 0.82 });
-    const plasterMat = new THREE.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.88 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6e7075, roughness: 0.86 });
+    const timberPbr = getPbrTextureSet('timber', 2, 2);
+    const stonePbr = getPbrTextureSet('stone', 3, 2);
+    const contactShadowMat = new THREE.MeshBasicMaterial({
+      map: getGroundContactShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+    });
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3a24,
+      roughness: 0.82,
+      normalMap: timberPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: timberPbr.roughnessMap,
+    });
+    const darkWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x352218,
+      roughness: 0.84,
+      normalMap: timberPbr.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: timberPbr.roughnessMap,
+    });
+    const plasterMat = new THREE.MeshStandardMaterial({
+      color: 0xefe7d6,
+      roughness: 0.88,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x6e7075,
+      roughness: 0.84,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: stonePbr.roughnessMap,
+    });
     const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x2a3444, roughness: 0.72 });
     const roofCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x8f2428, roughness: 0.68 });
     const roofJadeMat = new THREE.MeshStandardMaterial({ color: 0x265c4c, roughness: 0.68 });
@@ -2209,12 +2263,17 @@ export class OpenWorld {
       b.position.set(bx, baseY, bz);
       b.rotation.y = yaw;
 
-      // Raised monumental stone plinth
+      // Raised monumental stone plinth + grounded contact shadow decal
       const plinthH = 0.85;
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(bw + 1.4, plinthH, bd + 1.4), stoneMat);
       plinth.position.y = plinthH * 0.5;
       plinth.receiveShadow = true;
       b.add(plinth);
+      const bShadow = new THREE.Mesh(new THREE.PlaneGeometry(bw + 5.2, bd + 5.2), contactShadowMat);
+      bShadow.rotation.x = -Math.PI * 0.5;
+      bShadow.position.y = 0.05;
+      bShadow.userData.skipInkOutline = true;
+      b.add(bShadow);
 
       // Plaster & timber walls
       const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), plasterMat);
@@ -2835,11 +2894,45 @@ export class OpenWorld {
       const yawFaceGate = dir > 0 ? 0 : Math.PI;
       const grp = new THREE.Group();
 
-      const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wallHex, roughness: 0.72, metalness: cfg.metal });
-      const roofMat = new THREE.MeshStandardMaterial({ color: cfg.roofHex, roughness: 0.56, metalness: 0.26 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: cfg.trimHex, roughness: 0.4, metalness: 0.62 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: cfg.floorHex, roughness: 0.84 });
-      const stairMat = new THREE.MeshStandardMaterial({ color: cfg.stairHex, roughness: 0.8 });
+      const stonePbr = getPbrTextureSet('stone', 4, 3);
+      const steelPbr = getPbrTextureSet('steel', 2, 2);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: cfg.wallHex,
+        roughness: 0.76,
+        metalness: cfg.metal,
+        normalMap: stonePbr.normalMap,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        roughnessMap: stonePbr.roughnessMap,
+      });
+      const roofMat = new THREE.MeshStandardMaterial({
+        color: cfg.roofHex,
+        roughness: 0.52,
+        metalness: 0.28,
+        normalMap: stonePbr.normalMap,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: cfg.trimHex,
+        roughness: 0.34,
+        metalness: 0.72,
+        normalMap: steelPbr.normalMap,
+        normalScale: new THREE.Vector2(0.6, 0.6),
+        roughnessMap: steelPbr.roughnessMap,
+      });
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: cfg.floorHex,
+        roughness: 0.84,
+        normalMap: stonePbr.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: stonePbr.roughnessMap,
+      });
+      const stairMat = new THREE.MeshStandardMaterial({
+        color: cfg.stairHex,
+        roughness: 0.78,
+        normalMap: stonePbr.normalMap,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughnessMap: stonePbr.roughnessMap,
+      });
 
       // --- 3 Stepped Paved Courtyard Terrace Floors ---
       const addTerracePad = (lzCenter, padW, padD, yVal) => {
@@ -3189,11 +3282,36 @@ export class OpenWorld {
     const cy = getGroundOnlyHeight(cx, cz);
 
     const grp = new THREE.Group();
-    const oldWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.92 });
-    const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x2f231a, roughness: 0.9 });
-    const crackedPlasterMat = new THREE.MeshStandardMaterial({ color: 0xcabca4, roughness: 0.94 });
+    const hutTimberPbr = getPbrTextureSet('timber', 2, 2);
+    const hutStonePbr = getPbrTextureSet('stone', 2, 2);
+    const oldWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x4b3828,
+      roughness: 0.9,
+      normalMap: hutTimberPbr.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: hutTimberPbr.roughnessMap,
+    });
+    const darkTimberMat = new THREE.MeshStandardMaterial({
+      color: 0x2f231a,
+      roughness: 0.88,
+      normalMap: hutTimberPbr.normalMap,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: hutTimberPbr.roughnessMap,
+    });
+    const crackedPlasterMat = new THREE.MeshStandardMaterial({
+      color: 0xcabca4,
+      roughness: 0.92,
+      normalMap: hutStonePbr.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+    });
     const thatchMat = new THREE.MeshStandardMaterial({ color: 0x8a7446, roughness: 0.96 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5c5e62, roughness: 0.9 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x5c5e62,
+      roughness: 0.86,
+      normalMap: hutStonePbr.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: hutStonePbr.roughnessMap,
+    });
     const bambooMat = new THREE.MeshStandardMaterial({ color: 0x2b7a44, roughness: 0.54 });
     const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6b28 });
 
@@ -3826,9 +3944,17 @@ export class OpenWorld {
       rockPositions.push({ x, y, z, sc: 0.9 + rand() * 2.1 });
     }
     if (rockPositions.length > 0) {
+      const rockPbr = getPbrTextureSet('rock', 2, 2);
       const rMesh = new THREE.InstancedMesh(
         new THREE.DodecahedronGeometry(0.95, 0),
-        new THREE.MeshStandardMaterial({ color: 0x6c756c, roughness: 0.92 }),
+        new THREE.MeshStandardMaterial({
+          color: 0x626b64,
+          roughness: 0.44,
+          metalness: 0.14,
+          normalMap: rockPbr.normalMap,
+          normalScale: new THREE.Vector2(1.0, 1.0),
+          roughnessMap: rockPbr.roughnessMap,
+        }),
         rockPositions.length
       );
       rMesh.castShadow = false;
