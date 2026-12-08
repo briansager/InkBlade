@@ -999,14 +999,14 @@ export class RoamingEnemy {
       player.position.z - this.position.z
     );
 
-    // M25: 60 FPS Distance LOD Culling — hide & suspend roamers beyond 185m, throttle mid-far idle anims
+    // 60 FPS Distance LOD Culling — hide & suspend roamers beyond 280m, throttle mid-far idle anims
     if (!isLockedTarget && !this.attack && this.aiState !== 'chase') {
-      if (distToPlayer > 185) {
+      if (distToPlayer > 280) {
         if (this.root.visible) this.root.visible = false;
         return;
       }
       if (!this.root.visible) this.root.visible = true;
-      if (distToPlayer > 85) {
+      if (distToPlayer > 110) {
         this._lodFrame = ((this._lodFrame || 0) + 1) & 1;
         if (this._lodFrame === 1) return;
         dt *= 2;

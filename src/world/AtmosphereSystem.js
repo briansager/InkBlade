@@ -20,55 +20,59 @@ export const TIME_PRESETS = {
 
 const KEYFRAMES = [
   {
-    t: 0.0, // Morning Mist
-    skyTop: new THREE.Color(0x5b8ec4),
-    skyHor: new THREE.Color(0xf6d8c0),
-    fogTint: new THREE.Color(0xebd8ca),
-    sunColor: new THREE.Color(0xffd2a0),
-    sunIntensity: 1.58,
-    hemiIntensity: 1.24,
-    fogMult: 1.25,
-    lanternBoost: 1.1,
-    sunDir: new THREE.Vector3(0.75, 0.34, -0.56).normalize(),
-    isNight: 0.15,
+    t: 0.0, // Bright Sunlit Morning
+    skyTop: new THREE.Color(0x64a2dc),
+    skyHor: new THREE.Color(0xfae2cc),
+    fogTint: new THREE.Color(0xf2e4d6),
+    sunColor: new THREE.Color(0xffe4b8),
+    sunIntensity: 2.38,
+    hemiIntensity: 1.48,
+    ambientIntensity: 0.82,
+    fogMult: 1.05,
+    lanternBoost: 1.0,
+    sunDir: new THREE.Vector3(0.68, 0.44, -0.58).normalize(),
+    isNight: 0.08,
   },
   {
-    t: 0.28, // Sunlit Noon
-    skyTop: new THREE.Color(0x4f92d4),
-    skyHor: new THREE.Color(0xedf0e8),
-    fogTint: new THREE.Color(0xe6ece4),
-    sunColor: new THREE.Color(0xfff1cf),
-    sunIntensity: 1.95,
-    hemiIntensity: 1.44,
-    fogMult: 0.92,
+    t: 0.28, // Golden Sunlit Noon
+    skyTop: new THREE.Color(0x58a0e6),
+    skyHor: new THREE.Color(0xf4f6ee),
+    fogTint: new THREE.Color(0xedf2ea),
+    sunColor: new THREE.Color(0xfff6dc),
+    sunIntensity: 2.65,
+    hemiIntensity: 1.62,
+    ambientIntensity: 0.88,
+    fogMult: 0.86,
     lanternBoost: 0.72,
-    sunDir: new THREE.Vector3(-0.34, 0.72, -0.6).normalize(),
+    sunDir: new THREE.Vector3(-0.34, 0.76, -0.56).normalize(),
     isNight: 0.0,
   },
   {
     t: 0.58, // Amber Dusk
-    skyTop: new THREE.Color(0x3a3264),
-    skyHor: new THREE.Color(0xf4945c),
-    fogTint: new THREE.Color(0xdc9a7a),
-    sunColor: new THREE.Color(0xff9858),
-    sunIntensity: 1.62,
-    hemiIntensity: 1.05,
-    fogMult: 1.18,
-    lanternBoost: 1.42,
-    sunDir: new THREE.Vector3(-0.82, 0.24, 0.52).normalize(),
-    isNight: 0.35,
+    skyTop: new THREE.Color(0x463d76),
+    skyHor: new THREE.Color(0xf8a46c),
+    fogTint: new THREE.Color(0xe4aa8a),
+    sunColor: new THREE.Color(0xffac6c),
+    sunIntensity: 1.98,
+    hemiIntensity: 1.28,
+    ambientIntensity: 0.78,
+    fogMult: 1.12,
+    lanternBoost: 1.45,
+    sunDir: new THREE.Vector3(-0.82, 0.28, 0.5).normalize(),
+    isNight: 0.28,
   },
   {
-    t: 0.84, // Moonlit Night
-    skyTop: new THREE.Color(0x0c1428),
-    skyHor: new THREE.Color(0x283858),
-    fogTint: new THREE.Color(0x1f2b44),
-    sunColor: new THREE.Color(0x9ec0f8),
-    sunIntensity: 0.95,
-    hemiIntensity: 0.72,
-    fogMult: 1.22,
-    lanternBoost: 2.05,
-    sunDir: new THREE.Vector3(0.42, 0.58, 0.68).normalize(),
+    t: 0.84, // Bright Moonlit Night (clear terrain & road readability!)
+    skyTop: new THREE.Color(0x14203c),
+    skyHor: new THREE.Color(0x3a4f78),
+    fogTint: new THREE.Color(0x2f4062),
+    sunColor: new THREE.Color(0xc4dcff),
+    sunIntensity: 1.32,
+    hemiIntensity: 0.94,
+    ambientIntensity: 0.74,
+    fogMult: 1.15,
+    lanternBoost: 2.15,
+    sunDir: new THREE.Vector3(0.42, 0.62, 0.66).normalize(),
     isNight: 1.0,
   },
 ];
@@ -78,15 +82,15 @@ const BIOME_WEATHER = {
   bamboo: { color: 0xc2f5dc, vy: -2.2, drift: 0.65, size: 0.26 },
   maple: { color: 0xf05828, vy: -1.1, drift: 1.65, size: 0.38 },
   ginkgo: { color: 0xf4f8ff, vy: -1.35, drift: 1.05, size: 0.32 }, // Alpine Summit Snow Flurries
-  wisteria: { color: 0xc688ff, vy: 0.65, drift: 0.85, size: 0.34 }, // Rising Wisteria / Ash Embers
-  demonAsh: { color: 0xff4658, vy: 1.25, drift: 1.15, size: 0.38 }, // Rising Ash Peak Embers
+  wisteria: { color: 0xc688ff, vy: 0.65, drift: 0.85, size: 0.34 }, // Rising Wisteria Wisps
+  demonAsh: { color: 0xc258ff, vy: 1.25, drift: 1.15, size: 0.38 }, // Rising Violet Obsidian Embers
 };
 
 export class AtmosphereSystem {
   constructor(scene) {
     this.scene = scene;
     this.mode = 'auto'; // 'auto' | 'morning' | 'noon' | 'dusk' | 'night'
-    this.timeOfDay = 0.24; // Start in crisp sunlit late morning!
+    this.timeOfDay = 0.28; // Start in bright sunlit Golden Noon!
     this.cycleDurationSec = 420; // Full 7-minute serene Day/Night cycle
     this.isNightFactor = 0;
 
@@ -182,6 +186,7 @@ export class AtmosphereSystem {
     return {
       sunIntensity: THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, s),
       hemiIntensity: THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, s),
+      ambientIntensity: THREE.MathUtils.lerp(a.ambientIntensity, b.ambientIntensity, s),
       fogMult: THREE.MathUtils.lerp(a.fogMult, b.fogMult, s),
       lanternBoost: THREE.MathUtils.lerp(a.lanternBoost, b.lanternBoost, s),
       isNight: THREE.MathUtils.lerp(a.isNight, b.isNight, s),
@@ -217,7 +222,10 @@ export class AtmosphereSystem {
         world.keyLight.intensity = THREE.MathUtils.lerp(k.sunIntensity, 1.45, eclipse);
       }
       if (world.hemiLight) {
-        world.hemiLight.intensity = THREE.MathUtils.lerp(k.hemiIntensity, 0.9, eclipse);
+        world.hemiLight.intensity = THREE.MathUtils.lerp(k.hemiIntensity, 1.05, eclipse);
+      }
+      if (world.ambientLight) {
+        world.ambientLight.intensity = THREE.MathUtils.lerp(k.ambientIntensity, 0.72, eclipse);
       }
       if (world.lanternLights) {
         for (let i = 0; i < world.lanternLights.length; i++) {

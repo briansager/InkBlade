@@ -4,6 +4,7 @@ const DEFAULT_CONFIG = {
   classId: 'shadowRonin',
   headgear: 'strawHat',
   mantle: 'scarf',
+  robe: 'indigo',
   accent: 'crimson',
 };
 
@@ -27,6 +28,7 @@ export class CharacterCreator {
     this._bindOptionGroup('classId', '[data-class]');
     this._bindOptionGroup('headgear', '[data-headgear]');
     this._bindOptionGroup('mantle', '[data-mantle]');
+    this._bindOptionGroup('robe', '[data-robe]');
     this._bindOptionGroup('accent', '[data-accent]');
 
     if (this.doneBtn) {
@@ -48,6 +50,7 @@ export class CharacterCreator {
         classId: p.classId || DEFAULT_CONFIG.classId,
         headgear: p.headgear || DEFAULT_CONFIG.headgear,
         mantle: p.mantle || DEFAULT_CONFIG.mantle,
+        robe: p.robe || DEFAULT_CONFIG.robe,
         accent: p.accent || DEFAULT_CONFIG.accent,
       };
     } catch {
@@ -93,6 +96,7 @@ export class CharacterCreator {
     syncGroup('data-class', this.config.classId);
     syncGroup('data-headgear', this.config.headgear);
     syncGroup('data-mantle', this.config.mantle);
+    syncGroup('data-robe', this.config.robe);
     syncGroup('data-accent', this.config.accent);
 
     if (this.classDescEl) {
@@ -113,6 +117,7 @@ export class CharacterCreator {
         classId: raw.classId || DEFAULT_CONFIG.classId,
         headgear: raw.headgear || DEFAULT_CONFIG.headgear,
         mantle: raw.mantle || DEFAULT_CONFIG.mantle,
+        robe: raw.robe || DEFAULT_CONFIG.robe,
         accent: raw.accent || DEFAULT_CONFIG.accent,
       };
     }

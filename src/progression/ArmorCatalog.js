@@ -144,17 +144,17 @@ export const ARMOR_SETS = {
     shortName: 'HEAVENLY DEMON',
     tier: 'MYTHIC',
     starter: false,
-    swatch: '#3a1a52',
-    trimSwatch: '#e83868',
-    bonusSummary: 'Obsidian & violet-crimson meridians · Up to +20% Qi & Crit Damage.',
+    swatch: '#1a112b',
+    trimSwatch: '#f2c242',
+    bonusSummary: 'Pitch obsidian, royal violet & molten gold meridians · Up to +20% Qi & Crit Damage.',
     palette: {
-      primary: 0x29183b, // Deep imperial obsidian-violet
-      secondary: 0x160d22, // Abyssal lacquer
-      trim: 0xe8366a, // Glowing demon-crimson trim
-      metal: 0x8e42d6, // Amethyst-edged dark steel
-      meridian: 0xd84dff, // Luminous violet-crimson Qi
+      primary: 0x150e24, // Pitch obsidian-violet lacquer
+      secondary: 0x0b0714, // Deep void silk
+      trim: 0xf2c242, // Molten imperial gold trim
+      metal: 0x9b42e8, // Luminous amethyst-edged dark steel
+      meridian: 0xc858ff, // Pure royal-violet Qi meridians
       roughness: 0.28,
-      metalness: 0.62,
+      metalness: 0.64,
       armorStyle: 'demon',
     },
     costs: {

@@ -24,10 +24,11 @@ const FACTION_PALETTES = {
     },
   },
   unorthodox: {
-    outer: { robe: 0x4b2a22, sash: 0xc94228, hat: 0x2b1c18, weapon: 0x8a8e98 },
-    inner: { robe: 0x642220, sash: 0xe63828, hat: 0x3b1818, weapon: 0xb8b2b0 },
-    elder: { robe: 0x361418, sash: 0xf08c28, hat: 0xa62020, weapon: 0xff5a36 },
-    lieutenantOrb: 0xff5632,
+    // Blood-Scarlet + Tarnished Bronze + Bone-Ivory / Wolf-Pelt (ZERO violet/obsidian!)
+    outer: { robe: 0x7c221c, sash: 0xc28a3e, hat: 0xd6cbb2, weapon: 0xb88642 },
+    inner: { robe: 0x9c1e1a, sash: 0xd89c42, hat: 0x7a624a, weapon: 0xd69e4a },
+    elder: { robe: 0xb4241c, sash: 0xe6a83e, hat: 0xe2d6be, weapon: 0xff7b28 },
+    lieutenantOrb: 0xff7824,
     skin: 0xdcb492,
     archetypes: {
       outer: 'unorthodoxBandit',
@@ -36,10 +37,11 @@ const FACTION_PALETTES = {
     },
   },
   demon: {
-    outer: { robe: 0x231630, sash: 0xa82664, hat: 0x160e20, weapon: 0x786888 },
-    inner: { robe: 0x1c102a, sash: 0xd438ff, hat: 0x421230, weapon: 0xc458ff },
-    elder: { robe: 0x150a22, sash: 0xff3668, hat: 0xd4962c, weapon: 0xff4678 },
-    lieutenantOrb: 0xd438ff,
+    // Pitch Obsidian Black + Luminous Amethyst/Royal Violet + Molten Gold (ZERO red/crimson!)
+    outer: { robe: 0x140f20, sash: 0x9b38f0, hat: 0x100b1a, weapon: 0x8c52d4 },
+    inner: { robe: 0x180f2a, sash: 0xc248ff, hat: 0x361466, weapon: 0xd268ff },
+    elder: { robe: 0x0e0918, sash: 0xf2c242, hat: 0xf2c242, weapon: 0xe078ff },
+    lieutenantOrb: 0xc84eff,
     skin: 0xdfc0ac,
     archetypes: {
       outer: 'demonBloodAcolyte',

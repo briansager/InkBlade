@@ -103,6 +103,15 @@ export const ACCENT_COLORS = {
   violet: { hex: 0x9b4dff, eye: 0xc285ff },
 };
 
+export const ROBE_COLORS = {
+  indigo: { primary: 0x223352, secondary: 0x162238 },
+  obsidian: { primary: 0x1e212a, secondary: 0x12141b },
+  ivory: { primary: 0xd6d2c6, secondary: 0x969186 },
+  emerald: { primary: 0x195848, secondary: 0x103830 },
+  crimson: { primary: 0x7a1e24, secondary: 0x481216 },
+  violet: { primary: 0x3b225c, secondary: 0x221338 },
+};
+
 const BOSS_COLOR_PALETTES = {
   kurogane: { ink: 0x1c212c, inkSecondary: 0x121620, metal: 0xc99638 },
   vermilion: { ink: 0x6e1828, inkSecondary: 0x3b101a, metal: 0xe6a84c },
@@ -110,10 +119,10 @@ const BOSS_COLOR_PALETTES = {
   kageyama: { ink: 0x1d234a, inkSecondary: 0x121530, metal: 0x5c8aff },
   sovereign: { ink: 0x28163a, inkSecondary: 0x170d24, metal: 0xffc845 },
   'sword-saint': { ink: 0xe4ecf4, inkSecondary: 0xbfd0e2, metal: 0xe8c45a },
-  'blood-warlord': { ink: 0x64191e, inkSecondary: 0x2c1216, metal: 0xd93830 },
+  'blood-warlord': { ink: 0x8c1e1a, inkSecondary: 0x4c3024, metal: 0xc68b3e },
   'phantom-courtesan': { ink: 0x762458, inkSecondary: 0x421434, metal: 0xf0a6c8 },
   'jade-dragon': { ink: 0x146e5a, inkSecondary: 0x0d453b, metal: 0xe8c84e },
-  'heavenly-demon': { ink: 0x201032, inkSecondary: 0x12091e, metal: 0xd438ff },
+  'heavenly-demon': { ink: 0x130d20, inkSecondary: 0x0a0612, metal: 0xf2c242 },
 };
 
 const PALETTES = {
@@ -680,7 +689,7 @@ export class Fighter {
     }
   }
 
-  _buildBladeMesh({ length, width = 0.056, hiltLength = 0.3, guardColor, inkMat }) {
+  _buildBladeMesh({ length, width = 0.056, hiltLength = 0.3, guardColor, guardMat: customGuardMat = null, inkMat }) {
     const group = new THREE.Group();
 
     // Wrapped tsuka hilt + diamond-wrap accents + kashira pommel
@@ -691,11 +700,13 @@ export class Fighter {
     hilt.position.y = -hiltLength * 0.25;
     group.add(hilt);
 
-    const guardMat = new THREE.MeshStandardMaterial({
-      color: guardColor,
-      roughness: 0.36,
-      metalness: 0.55,
-    });
+    const guardMat =
+      customGuardMat ||
+      new THREE.MeshStandardMaterial({
+        color: guardColor,
+        roughness: 0.36,
+        metalness: 0.55,
+      });
     const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.04, 8), guardMat);
     pommel.position.y = -hiltLength * 0.72;
     group.add(pommel);
@@ -2035,6 +2046,7 @@ export class Fighter {
         width: 0.046,
         hiltLength: 0.24,
         guardColor: p.guard,
+        guardMat: accentMat,
         inkMat,
       });
       this.weapon.add(this.twinRight.group);
@@ -2044,6 +2056,7 @@ export class Fighter {
         width: 0.044,
         hiltLength: 0.24,
         guardColor: p.guard,
+        guardMat: accentMat,
         inkMat,
       });
       this.offhandWeapon.add(this.twinLeft.group);
@@ -2406,6 +2419,7 @@ export class Fighter {
     classId = 'shadowRonin',
     headgear = 'strawHat',
     mantle = 'scarf',
+    robe = 'indigo',
     accent = 'crimson',
   } = {}) {
     if (this.role !== 'player') return;
@@ -2422,14 +2436,46 @@ export class Fighter {
       grp.visible = key === mantle;
     }
 
+    const robeCol = ROBE_COLORS[robe] || ROBE_COLORS.indigo;
     const col = ACCENT_COLORS[accent] || ACCENT_COLORS.crimson;
+    this.customRobeId = robe;
+    this.customAccentId = accent;
     this.accentColorHex = col.hex;
+    this.eyeColorHex = col.eye;
+    this.palette.accent = col.hex;
+    this.palette.eyeGlow = col.eye;
+    this.palette.iframeGlow = col.hex;
+
+    // Update ALL reactive accent materials (headband ribbons, scarf, shoulder ribbons, cape trim, guards, obi/hat trim)
     if (this.accentMat) {
       this.accentMat.color.setHex(col.hex);
       this.accentMat.emissive.setHex(col.hex);
     }
+    if (this.armorTrimMat) {
+      this.armorTrimMat.color.setHex(col.hex);
+      this.armorTrimMat.emissive.setHex(col.hex);
+    }
     if (this.eyeMat) {
       this.eyeMat.color.setHex(col.eye);
+    }
+    if (this.meridianMat && this.qiPulseTimer <= 0) {
+      this.meridianMat.color.setHex(col.eye);
+    }
+    if (this._statusRingMat) {
+      this._statusRingMat.color.setHex(col.hex);
+    }
+
+    const eq = this.equippedArmor || { head: 'initiate', chest: 'initiate', bracers: 'initiate', greaves: 'initiate' };
+    if (eq.chest === 'initiate') {
+      if (this.inkMat) this.inkMat.color.setHex(robeCol.primary);
+      if (this.inkDarkMat) this.inkDarkMat.color.setHex(robeCol.secondary);
+      if (this.chestArmorMat) this.chestArmorMat.color.setHex(robeCol.primary);
+    }
+    if (eq.head === 'initiate' && this.headArmorMat) {
+      this.headArmorMat.color.setHex(robeCol.primary);
+    }
+    if (eq.greaves === 'initiate' && this.greaveArmorMat) {
+      this.greaveArmorMat.color.setHex(robeCol.primary);
     }
   }
 
@@ -2458,16 +2504,27 @@ export class Fighter {
     const bracerSet = ARMOR_SETS[this.equippedArmor.bracers] || ARMOR_SETS.initiate;
     const greaveSet = ARMOR_SETS[this.equippedArmor.greaves] || ARMOR_SETS.initiate;
 
+    const customRobe = ROBE_COLORS[this.customRobeId] || ROBE_COLORS.indigo;
+    const customAccentHex = this.accentColorHex || 0xd9262e;
+    const customEyeHex = this.eyeColorHex || customAccentHex;
+
+    const chestPrimary = this.equippedArmor.chest === 'initiate' ? customRobe.primary : chestSet.palette.primary;
+    const chestSecondary = this.equippedArmor.chest === 'initiate' ? customRobe.secondary : chestSet.palette.secondary;
+    const headPrimary = this.equippedArmor.head === 'initiate' ? customRobe.primary : headSet.palette.primary;
+    const greavePrimary = this.equippedArmor.greaves === 'initiate' ? customRobe.primary : greaveSet.palette.primary;
+    const trimHex = this.equippedArmor.chest === 'initiate' ? customAccentHex : chestSet.palette.trim;
+    const meridianHex = this.equippedArmor.chest === 'initiate' ? customEyeHex : chestSet.palette.meridian;
+
     if (this.inkMat) {
-      this.inkMat.color.setHex(chestSet.palette.primary);
+      this.inkMat.color.setHex(chestPrimary);
       this.inkMat.roughness = chestSet.palette.roughness;
       this.inkMat.metalness = chestSet.palette.metalness * 0.7;
     }
     if (this.inkDarkMat) {
-      this.inkDarkMat.color.setHex(chestSet.palette.secondary);
+      this.inkDarkMat.color.setHex(chestSecondary);
     }
     if (this.headArmorMat) {
-      this.headArmorMat.color.setHex(headSet.palette.primary);
+      this.headArmorMat.color.setHex(headPrimary);
       this.headArmorMat.roughness = headSet.palette.roughness;
       this.headArmorMat.metalness = headSet.palette.metalness;
     }
@@ -2475,7 +2532,7 @@ export class Fighter {
       this.headArmorCrest.visible = this.equippedArmor.head !== 'initiate';
     }
     if (this.chestArmorMat) {
-      this.chestArmorMat.color.setHex(chestSet.palette.primary);
+      this.chestArmorMat.color.setHex(chestPrimary);
       this.chestArmorMat.roughness = chestSet.palette.roughness;
       this.chestArmorMat.metalness = chestSet.palette.metalness;
     }
@@ -2495,18 +2552,18 @@ export class Fighter {
       this.bracerArmorMat.metalness = Math.min(0.82, bracerSet.palette.metalness + 0.22);
     }
     if (this.greaveArmorMat) {
-      this.greaveArmorMat.color.setHex(greaveSet.palette.primary);
+      this.greaveArmorMat.color.setHex(greavePrimary);
       this.greaveArmorMat.roughness = greaveSet.palette.roughness;
       this.greaveArmorMat.metalness = Math.min(0.75, greaveSet.palette.metalness + 0.14);
     }
     if (this.armorTrimMat) {
-      this.armorTrimMat.color.setHex(chestSet.palette.trim);
-      this.armorTrimMat.emissive.setHex(chestSet.palette.trim);
+      this.armorTrimMat.color.setHex(trimHex);
+      this.armorTrimMat.emissive.setHex(trimHex);
       this.armorTrimMat.emissiveIntensity = chestSet.id === 'heavenlyDemon' ? 0.55 : 0.22;
     }
-    this._armorMeridianHex = chestSet.palette.meridian;
+    this._armorMeridianHex = meridianHex;
     if (this.meridianMat && this.qiPulseTimer <= 0) {
-      this.meridianMat.color.setHex(chestSet.palette.meridian);
+      this.meridianMat.color.setHex(meridianHex);
     }
 
     this._recalculateDerivedStats(false);
@@ -4239,7 +4296,7 @@ export class Fighter {
         this.bladeMat.emissive.setHex(0xff1a24);
         this.bladeMat.emissiveIntensity = 1.5 + p * 1.7;
       } else {
-        const glintColor = this.role === 'boss' ? 0xe6a82e : 0xe62e36;
+        const glintColor = this.role === 'boss' ? 0xe6a82e : (this.accentColorHex || 0xe62e36);
         this.bladeMat.emissive.setHex(glintColor);
         this.bladeMat.emissiveIntensity = 0.55 + p * 0.9;
       }

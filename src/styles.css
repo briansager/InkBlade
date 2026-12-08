@@ -39,11 +39,24 @@ body.victory-vignette::after {
 
 .hidden {
   display: none !important;
+  pointer-events: none !important;
 }
 
 .hud-hidden {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+.hud-panel,
+.minimap-wrap,
+.style-tracker,
+.gourd-hud,
+.pill-hud,
+.mobility-hud,
+.controls-hint,
+.interact-prompt,
+.pointer-lock-pill {
+  pointer-events: none;
 }
 
 /* === Shared Sumi-e Buttons === */

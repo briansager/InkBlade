@@ -1014,6 +1014,8 @@ export class OpenWorld {
     this._buildFactionStrongholds();
     this._buildRegressorBrokenHutAndForkroad();
     this._buildRoadsideMilestones();
+    this._buildScenicPointsOfInterest();
+    this._buildDenseInstancedNature();
     this._buildClimbablePlateauAccents();
     this._buildFiveBiomeForests();
     this._buildWisteriaArchesAndWisps();
@@ -1095,10 +1097,13 @@ export class OpenWorld {
     // M22: Clean atmospheric horizon fog scaled for the 10000x10000 realm
     this.scene.fog = new THREE.FogExp2(this._curFog.getHex(), 0.00085);
 
-    this.hemiLight = new THREE.HemisphereLight(0xf6faee, 0x5c8c4c, 1.38);
+    this.ambientLight = new THREE.AmbientLight(0xfff6e6, 0.86);
+    this.group.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight(0xfcfef6, 0x8ab86e, 1.56);
     this.group.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffe6b8, 1.88);
+    this.keyLight = new THREE.DirectionalLight(0xfff2d2, 2.55);
     this.keyLight.position.set(-28, 56, -32);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
@@ -1154,31 +1159,42 @@ export class OpenWorld {
   }
 
   _sampleTerrainColor(x, z, y, slope, outCol) {
-    // M22: Lush Vibrant Green Grasslands (#3f7d3a -> #5a9e48) + High-Contrast Light Sandy Pathways (#d8be94 / #bfa074)!
+    // Bright Sunlit Natural Green Grasslands + High-Contrast Warm Sandy Pathways!
     const w = getBiomeWeights(x, z);
     const grassVar = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 0.5 + 0.5;
-    // Biome-tinted vibrant natural greens
-    const r =
-      0.34 * w.sakura +
-      0.26 * w.bamboo +
-      0.46 * w.maple +
-      0.42 * w.ginkgo +
-      0.28 * w.wisteria +
-      grassVar * 0.045;
-    const g =
-      0.62 * w.sakura +
-      0.56 * w.bamboo +
-      0.48 * w.maple +
-      0.58 * w.ginkgo +
-      0.49 * w.wisteria +
-      grassVar * 0.075;
-    const b =
-      0.27 * w.sakura +
-      0.24 * w.bamboo +
-      0.24 * w.maple +
-      0.24 * w.ginkgo +
-      0.34 * w.wisteria +
-      grassVar * 0.02;
+    const dSpawn = Math.hypot(x - BROKEN_HUT_POS.x, z - BROKEN_HUT_POS.z);
+    const spawnSunBoost = dSpawn < 110 ? (1 - smoothstep(24, 110, dSpawn)) * 0.11 : 0;
+    // Lifted sunlit biome-tinted greens so footing & terrain contours read brightly at spawn
+    const r = Math.min(
+      1,
+      0.44 * w.sakura +
+        0.38 * w.bamboo +
+        0.56 * w.maple +
+        0.54 * w.ginkgo +
+        0.39 * w.wisteria +
+        grassVar * 0.055 +
+        spawnSunBoost
+    );
+    const g = Math.min(
+      1,
+      0.74 * w.sakura +
+        0.70 * w.bamboo +
+        0.59 * w.maple +
+        0.70 * w.ginkgo +
+        0.61 * w.wisteria +
+        grassVar * 0.08 +
+        spawnSunBoost * 0.9
+    );
+    const b = Math.min(
+      1,
+      0.35 * w.sakura +
+        0.33 * w.bamboo +
+        0.31 * w.maple +
+        0.32 * w.ginkgo +
+        0.44 * w.wisteria +
+        grassVar * 0.025 +
+        spawnSunBoost * 0.65
+    );
     outCol.setRGB(r, g, b);
 
     // High-Contrast Bright Sandy / Packed-Dirt Roads & Forkroads (#d8be94 center, #bfa074 shoulder edges)
@@ -1207,11 +1223,11 @@ export class OpenWorld {
   }
 
   _buildTerrainMesh() {
-    this._colRoadCenter = new THREE.Color(0xd8be94);
-    this._colRoadShoulder = new THREE.Color(0xbfa074);
-    this._colMossBank = new THREE.Color(0x52884c);
-    this._colCliffRock = new THREE.Color(0x4c525e);
-    this._colLakeBed = new THREE.Color(0x284e5a);
+    this._colRoadCenter = new THREE.Color(0xead6b0);
+    this._colRoadShoulder = new THREE.Color(0xd2b688);
+    this._colMossBank = new THREE.Color(0x68a05c);
+    this._colCliffRock = new THREE.Color(0x646c7a);
+    this._colLakeBed = new THREE.Color(0x366474);
     this._terrainColorTmp = new THREE.Color();
 
     const grainCanvas = document.createElement('canvas');
@@ -3008,25 +3024,96 @@ export class OpenWorld {
       });
 
       // Summit Atmosphere Light
-      const keepLight = new THREE.PointLight(cfg.glowHex, 3.2, 110, 1.4);
+      const keepLight = new THREE.PointLight(cfg.glowHex, 3.4, 118, 1.35);
       keepLight.position.set(cx, y3 + 18, cz - dir * 108);
       grp.add(keepLight);
-      this.lanternLights.push({ light: keepLight, baseIntensity: 3.2, phase: cfg.phase });
+      this.lanternLights.push({ light: keepLight, baseIntensity: 3.4, phase: cfg.phase });
+
+      // Faction-Distinct Signature Architectural Motifs (Heavenly Demon vs Unorthodox)
+      if (sh.id === 'demon') {
+        // Pitch Obsidian + Molten Gold Crescent-Moon Demon Crests & Horned Spire Finials!
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c242, roughness: 0.28, metalness: 0.82, emissive: 0x3b2806 });
+        const violetOrbMat = new THREE.MeshBasicMaterial({ color: 0xc858ff });
+        [
+          [cx, y1 + 19.5, cz + dir * 156, 3.6],
+          [cx, y3 + 35.5, cz - dir * 142, 5.2],
+        ].forEach(([mx, my, mz, rad]) => {
+          const crescent = new THREE.Mesh(new THREE.TorusGeometry(rad, rad * 0.14, 8, 24, Math.PI * 1.25), goldMat);
+          crescent.position.set(mx, my, mz);
+          crescent.rotation.z = Math.PI * 0.88;
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(rad * 0.36, 0), violetOrbMat);
+          orb.position.set(mx, my + rad * 0.12, mz);
+          orb.userData.skipInkOutline = true;
+          grp.add(crescent, orb);
+        });
+        // Horned obsidian eaves flanking Tier 1 & Tier 3
+        [-28, 28].forEach((hx) => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(1.4, 9.5, 5), wallMat);
+          horn.position.set(cx + hx, y3 + 16.0, cz - dir * 136);
+          horn.rotation.z = hx < 0 ? 0.36 : -0.36;
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.18, 6, 14), goldMat);
+          ring.position.set(cx + hx, y3 + 13.5, cz - dir * 136);
+          ring.rotation.x = Math.PI * 0.5;
+          grp.add(horn, ring);
+        });
+      } else if (sh.id === 'unorthodox') {
+        // Spiked Iron Palisade Ramparts, Bone-Ivory / Wolf-Pelt Trophy Banners & Roaring Orange-Fire Cauldrons!
+        const ironSpikeMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.52, metalness: 0.72 });
+        const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb8823c, roughness: 0.38, metalness: 0.7 });
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0xded3bc, roughness: 0.72 });
+        const wolfPeltMat = new THREE.MeshStandardMaterial({ color: 0x735c48, roughness: 0.92 });
+        const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7b22 });
+
+        // Spiked iron palisade teeth across front Tier-1 walls
+        for (let sx = -96; sx <= 96; sx += 12) {
+          if (Math.abs(sx) < 18) continue;
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.6, 5), ironSpikeMat);
+          spike.position.set(cx + sx, y1 + 8.4, cz + dir * 156);
+          grp.add(spike);
+        }
+        // Jagged Cleaver + Wolf-Pelt Trophy Standards & Roaring Iron Fire Cauldrons flanking Gate & Keep
+        [
+          [-20, 148, y1],
+          [20, 148, y1],
+          [-24, -108, y3],
+          [24, -108, y3],
+        ].forEach(([tx, tlz, ty]) => {
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.3, 1.7, 8), ironSpikeMat);
+          bowl.position.set(cx + tx, ty + 1.1, cz + dir * tlz);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.18, 6, 14), bronzeMat);
+          rim.rotation.x = Math.PI * 0.5;
+          rim.position.set(cx + tx, ty + 1.95, cz + dir * tlz);
+          const fire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.8, 7), fireMat);
+          fire.position.set(cx + tx, ty + 3.1, cz + dir * tlz);
+          fire.userData.skipInkOutline = true;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 11.5, 6), bronzeMat);
+          pole.position.set(cx + tx * 1.25, ty + 5.75, cz + dir * tlz);
+          const pelt = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.8, 0.25), wolfPeltMat);
+          pelt.position.set(cx + tx * 1.25, ty + 8.6, cz + dir * tlz);
+          const boneHornL = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2, 5), boneMat);
+          boneHornL.position.set(cx + tx * 1.25 - 1.2, ty + 11.1, cz + dir * tlz);
+          boneHornL.rotation.z = 0.52;
+          const boneHornR = new THREE.Mesh(new THREE.ConeGeometry(0.28, 2.2, 5), boneMat);
+          boneHornR.position.set(cx + tx * 1.25 + 1.2, ty + 11.1, cz + dir * tlz);
+          boneHornR.rotation.z = -0.52;
+          grp.add(bowl, rim, fire, pole, pelt, boneHornL, boneHornR);
+        });
+      }
 
       applyInkOutline(grp, { thickness: 0.022 });
       this.group.add(grp);
     };
 
-    // 1. HEAVENLY DEMON CULT GRAND CASTLE — Nine-Nether Obsidian Citadel
+    // 1. HEAVENLY DEMON CULT GRAND CASTLE — Nine-Nether Obsidian Citadel (Obsidian Black + Royal Violet + Molten Gold, ZERO crimson!)
     buildCitadel(FACTION_STRONGHOLDS[0], {
-      wallHex: 0x1b1526,
-      roofHex: 0x641226,
-      trimHex: 0x9b2442,
-      floorHex: 0x241d30,
-      stairHex: 0x352842,
-      glowHex: 0xd438ff,
-      flameHex: 0xff3058,
-      metal: 0.35,
+      wallHex: 0x130f1e,
+      roofHex: 0x2a1448,
+      trimHex: 0xe8b83a,
+      floorHex: 0x1d172c,
+      stairHex: 0x2b2040,
+      glowHex: 0xc248ff,
+      flameHex: 0xb84aff,
+      metal: 0.42,
       phase: 0.4,
     });
 
@@ -3043,16 +3130,16 @@ export class OpenWorld {
       phase: 1.5,
     });
 
-    // 3. UNORTHODOX ALLIANCE CRIMSON FORTRESS — Black-Iron Ravine Crimson Fortress
+    // 3. UNORTHODOX ALLIANCE CRIMSON FORTRESS — Black-Iron Ravine (Blood-Scarlet + Tarnished Bronze + Wolf-Pelt / Orange Fire, ZERO violet!)
     buildCitadel(FACTION_STRONGHOLDS[2], {
-      wallHex: 0x362420,
-      roofHex: 0x8c1e24,
-      trimHex: 0xc23828,
-      floorHex: 0x4c342a,
-      stairHex: 0x5c3e32,
-      glowHex: 0xff4228,
-      flameHex: 0xff5224,
-      metal: 0.42,
+      wallHex: 0x462b22,
+      roofHex: 0xa4201c,
+      trimHex: 0xc28a3e,
+      floorHex: 0x5c3e30,
+      stairHex: 0x6e4a38,
+      glowHex: 0xff6e24,
+      flameHex: 0xff7b22,
+      metal: 0.48,
       phase: 2.6,
     });
   }
@@ -3469,6 +3556,343 @@ export class OpenWorld {
       postMesh.instanceMatrix.needsUpdate = true;
       capMesh.instanceMatrix.needsUpdate = true;
       this.group.add(postMesh, capMesh);
+    }
+  }
+
+  /**
+   * 36 Scenic Points of Interest & Roadside Landmarks across the 10000x10000 realm:
+   *  - 8 Wayside Tea-Stalls
+   *  - 8 Interactive Ancient Sword-Tomb Monoliths ([E] meditate for Spirit Ink + Qi buff!)
+   *  - 6 Bamboo & Stone Watchtowers
+   *  - 8 Torii Waystations
+   *  - 6 Lotus Hot-Springs
+   * Distance-culled cleanly at 280m in OpenWorld.update() for 60 FPS!
+   */
+  _buildScenicPointsOfInterest() {
+    this.scenicPoiGroups = [];
+    this.swordMonoliths = [];
+
+    const POIS = [
+      // 8 Wayside Tea-Stalls
+      { id: 'tea_1', kind: 'teaStall', name: 'Forkroad Blossom Tea-Stall', x: -1298, z: 1418 },
+      { id: 'tea_2', kind: 'teaStall', name: 'Mirror-Lake Rest Pavilion', x: -835, z: 1222 },
+      { id: 'tea_3', kind: 'teaStall', name: 'Ink-Span Highway Tea-Stall', x: -248, z: 505 },
+      { id: 'tea_4', kind: 'teaStall', name: 'Bamboo Trail Tea-House', x: 435, z: 695 },
+      { id: 'tea_5', kind: 'teaStall', name: 'Lotus Road Wayside Tea-Stall', x: 515, z: 1732 },
+      { id: 'tea_6', kind: 'teaStall', name: 'Maple Pilgrimage Tea-Stall', x: -18, z: -980 },
+      { id: 'tea_7', kind: 'teaStall', name: 'Ginkgo Pass Tea-Stall', x: -1690, z: -552 },
+      { id: 'tea_8', kind: 'teaStall', name: 'Sky-Road Alpine Tea-Stall', x: 2210, z: -1020 },
+
+      // 8 Interactive Ancient Sword-Tomb Monoliths ([E] meditate!)
+      { id: 'tomb_1', kind: 'swordTomb', name: 'Regressor Foothill Sword-Tomb', x: -1052, z: 1444 },
+      { id: 'tomb_2', kind: 'swordTomb', name: 'Emerald Sea Blade Monolith', x: 1732, z: 332 },
+      { id: 'tomb_3', kind: 'swordTomb', name: 'Autumn Blade-Saint Monolith', x: -410, z: -1748 },
+      { id: 'tomb_4', kind: 'swordTomb', name: 'Golden Summit Qi-Sword Tomb', x: -2060, z: -460 },
+      { id: 'tomb_5', kind: 'swordTomb', name: 'Wisteria Mist Sword-Tomb', x: -2220, z: 1290 },
+      { id: 'tomb_6', kind: 'swordTomb', name: 'Orthodox Sky-Sword Stele', x: 2492, z: -1566 },
+      { id: 'tomb_7', kind: 'swordTomb', name: 'Unorthodox Broken-Cleaver Tomb', x: 2152, z: 2452 },
+      { id: 'tomb_8', kind: 'swordTomb', name: 'Nine-Nether Demon-Blade Monolith', x: -2310, z: -1928 },
+
+      // 6 Bamboo & Stone Watchtowers
+      { id: 'tower_1', kind: 'watchtower', name: 'Blossom-Road Bamboo Watchtower', x: -1255, z: 640 },
+      { id: 'tower_2', kind: 'watchtower', name: 'Emerald Canyon Watchtower', x: 1310, z: 552 },
+      { id: 'tower_3', kind: 'watchtower', name: 'Wisteria Gorge Stone Tower', x: -2048, z: 1130 },
+      { id: 'tower_4', kind: 'watchtower', name: 'Cloud-Mist Ridge Watchtower', x: -1110, z: -972 },
+      { id: 'tower_5', kind: 'watchtower', name: 'Crimson Frontier Watchtower', x: 2660, z: 2495 },
+      { id: 'tower_6', kind: 'watchtower', name: 'Cataract Valley Watchtower', x: -1590, z: -2690 },
+
+      // 8 Torii Waystations
+      { id: 'torii_1', kind: 'torii', name: 'Sanctuary South Torii', x: -520, z: 965 },
+      { id: 'torii_2', kind: 'torii', name: 'Central Bridge North Torii', x: 0, z: -185 },
+      { id: 'torii_3', kind: 'torii', name: 'Bamboo Highway Torii', x: 980, z: 590 },
+      { id: 'torii_4', kind: 'torii', name: 'Maple Ruins Approach Torii', x: 0, z: -1520 },
+      { id: 'torii_5', kind: 'torii', name: 'Ginkgo Ridge Torii', x: -1840, z: -610 },
+      { id: 'torii_6', kind: 'torii', name: 'Wisteria Crossing Torii', x: -1280, z: 365 },
+      { id: 'torii_7', kind: 'torii', name: 'Lotus Pavilion Torii', x: 1180, z: 1990 },
+      { id: 'torii_8', kind: 'torii', name: 'Orthodox Snow-Pass Torii', x: 2820, z: -2140 },
+
+      // 6 Lotus Hot-Springs
+      { id: 'spring_1', kind: 'hotSpring', name: 'Sakura Mist Hot-Spring', x: -648, z: 748 },
+      { id: 'spring_2', kind: 'hotSpring', name: 'Emerald Bamboo Thermal Pool', x: 1560, z: 820 },
+      { id: 'spring_3', kind: 'hotSpring', name: 'Crimson Maple Steam Spring', x: 572, z: -1808 },
+      { id: 'spring_4', kind: 'hotSpring', name: 'Golden Alpine Hot-Spring', x: -2420, z: -220 },
+      { id: 'spring_5', kind: 'hotSpring', name: 'Azure Sky Hot-Spring', x: 3412, z: -2068 },
+      { id: 'spring_6', kind: 'hotSpring', name: 'Wisteria Jade Hot-Spring', x: -2520, z: 1740 },
+    ];
+
+    const timberMat = new THREE.MeshStandardMaterial({ color: 0x5c3c26, roughness: 0.86 });
+    const roofTileMat = new THREE.MeshStandardMaterial({ color: 0x263442, roughness: 0.72 });
+    const redLacquerMat = new THREE.MeshStandardMaterial({ color: 0xb42422, roughness: 0.56 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x767c86, roughness: 0.88 });
+    const bladeSteelMat = new THREE.MeshStandardMaterial({ color: 0xbac8d8, roughness: 0.28, metalness: 0.82 });
+    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd272 });
+    const springWaterMat = new THREE.MeshBasicMaterial({ color: 0x4ae0d2, transparent: true, opacity: 0.82 });
+    const lotusMat = new THREE.MeshBasicMaterial({ color: 0xff9ec4 });
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0x62e8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
+
+    POIS.forEach((p, idx) => {
+      const y = getGroundOnlyHeight(p.x, p.z);
+      const grp = new THREE.Group();
+      grp.position.set(p.x, y, p.z);
+
+      if (p.kind === 'teaStall') {
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.3, 4.4), stoneMat);
+        floor.position.y = 0.15;
+        grp.add(floor);
+        [
+          [-2.3, -1.7],
+          [2.3, -1.7],
+          [-2.3, 1.7],
+          [2.3, 1.7],
+        ].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 6), timberMat);
+          post.position.set(px, 1.7, pz);
+          grp.add(post);
+        });
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 1.65, 4), roofTileMat);
+        roof.rotation.y = Math.PI * 0.25;
+        roof.position.y = 4.05;
+        const table = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 1.1), timberMat);
+        table.position.y = 0.65;
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), lanternMat);
+        lantern.position.set(2.3, 2.85, 1.7);
+        lantern.userData.skipInkOutline = true;
+        grp.add(roof, table, lantern);
+        this._registerBoxCollider(p.x, p.z, 2.6, 2.0, 4.2, { baseY: y, tag: 'poi' });
+      } else if (p.kind === 'swordTomb') {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.8, 0.55, 8), stoneMat);
+        base.position.y = 0.28;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 5.2, 0.14), bladeSteelMat);
+        blade.position.y = 2.85;
+        blade.rotation.z = 0.08;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.28), timberMat);
+        guard.position.set(0.22, 4.95, 0);
+        guard.rotation.z = 0.08;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(2.55, 2.85, 24), runeMat.clone());
+        ring.rotation.x = -Math.PI * 0.5;
+        ring.position.y = 0.14;
+        ring.userData.skipInkOutline = true;
+        grp.add(base, blade, guard, ring);
+        this._registerCylinderCollider(p.x, p.z, 1.25, 5.2, { baseY: y, tag: 'swordTomb' });
+        this.swordMonoliths.push({
+          id: p.id,
+          name: p.name,
+          x: p.x,
+          z: p.z,
+          y,
+          ring,
+          used: false,
+          phase: idx * 1.1,
+        });
+      } else if (p.kind === 'watchtower') {
+        [
+          [-1.8, -1.8],
+          [1.8, -1.8],
+          [-1.8, 1.8],
+          [1.8, 1.8],
+        ].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 9.2, 6), timberMat);
+          post.position.set(px, 4.6, pz);
+          grp.add(post);
+        });
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.45, 4.8), timberMat);
+        deck.position.y = 6.2;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.2, 4), roofTileMat);
+        roof.rotation.y = Math.PI * 0.25;
+        roof.position.y = 10.2;
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), lanternMat);
+        beacon.position.y = 7.6;
+        beacon.userData.skipInkOutline = true;
+        grp.add(deck, roof, beacon);
+        this._registerBoxCollider(p.x, p.z, 2.1, 2.1, 9.5, { baseY: y, tag: 'poi' });
+      } else if (p.kind === 'torii') {
+        [-2.7, 2.7].forEach((px) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.4, 8), redLacquerMat);
+          col.position.set(px, 3.2, 0);
+          grp.add(col);
+        });
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.44, 0.62), redLacquerMat);
+        topBeam.position.y = 6.35;
+        const subBeam = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.3, 0.4), redLacquerMat);
+        subBeam.position.y = 5.25;
+        grp.add(topBeam, subBeam);
+      } else if (p.kind === 'hotSpring') {
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(4.6, 20), springWaterMat);
+        pool.rotation.x = -Math.PI * 0.5;
+        pool.position.y = 0.14;
+        pool.userData.skipInkOutline = true;
+        grp.add(pool);
+        for (let r = 0; r < 10; r++) {
+          const a = (r / 10) * Math.PI * 2;
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 + (r % 3) * 0.22, 0), stoneMat);
+          rock.scale.set(1.2, 0.65, 1.0);
+          rock.position.set(Math.cos(a) * 4.85, 0.35, Math.sin(a) * 4.85);
+          grp.add(rock);
+        }
+        for (let l = 0; l < 4; l++) {
+          const la = l * 1.57 + idx;
+          const lotus = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.24, 6), lotusMat);
+          lotus.position.set(Math.cos(la) * 2.1, 0.26, Math.sin(la) * 2.1);
+          lotus.userData.skipInkOutline = true;
+          grp.add(lotus);
+        }
+      }
+
+      this.group.add(grp);
+      this.scenicPoiGroups.push({ group: grp, x: p.x, z: p.z });
+    });
+  }
+
+  getNearestSwordMonolith(pos, maxDist = 4.4) {
+    if (!this.swordMonoliths || !pos) return null;
+    let best = null;
+    let bestD = maxDist;
+    for (let i = 0; i < this.swordMonoliths.length; i++) {
+      const m = this.swordMonoliths[i];
+      const d = Math.hypot(pos.x - m.x, pos.z - m.z);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Dense Instanced Nature & Roadside Detail across the 10000x10000 realm in 4 GPU-instanced draw calls:
+   *  - 1,600 Wildflower Clusters
+   *  - 900 Mossy Boulder Outcrops
+   *  - 650 Roadside Stone Lanterns & Fluttering Wayfarer Banners along highways
+   */
+  _buildDenseInstancedNature() {
+    let s = 20261208;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+
+    // 1. 1,600 Wildflower Clusters scattered across sunlit valleys & near trails
+    const flowerPositions = [];
+    const flowerHexByBiome = {
+      sakura: [0xff9ec8, 0xffe4f0, 0xf8d264],
+      bamboo: [0xeaf8d8, 0x8ef0b4, 0xf6de74],
+      maple: [0xff7b42, 0xf8b84e, 0xff5248],
+      ginkgo: [0xffde58, 0xfff6c4, 0xe8b434],
+      wisteria: [0xc48eff, 0xe8c8ff, 0x88b4ff],
+    };
+    for (let i = 0; i < 1600; i++) {
+      // Bias ~35% near starting foothills/central valleys, rest across full realm
+      const nearStart = i < 420;
+      const x = nearStart ? -1400 + (rand() - 0.5) * 1800 : (rand() - 0.5) * 7600;
+      const z = nearStart ? 1300 + (rand() - 0.5) * 1800 : (rand() - 0.5) * 7600;
+      const y = getGroundOnlyHeight(x, z);
+      if (y < WATER_LEVEL + 0.45) continue;
+      if (getRoadInfoAt(x, z).dist < 4.5) continue;
+      const b = getBiomeAt(x, z);
+      const pal = flowerHexByBiome[b] || flowerHexByBiome.sakura;
+      flowerPositions.push({ x, y, z, hex: pal[Math.floor(rand() * pal.length)], sc: 0.75 + rand() * 0.9 });
+    }
+    if (flowerPositions.length > 0) {
+      const fMesh = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(0.32, 0),
+        new THREE.MeshLambertMaterial({ color: 0xffffff }),
+        flowerPositions.length
+      );
+      fMesh.userData.skipInkOutline = true;
+      flowerPositions.forEach((fp, i) => {
+        dummy.position.set(fp.x, fp.y + 0.16, fp.z);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.set(fp.sc * 1.35, fp.sc * 0.55, fp.sc * 1.35);
+        dummy.updateMatrix();
+        fMesh.setMatrixAt(i, dummy.matrix);
+        fMesh.setColorAt(i, colTmp.setHex(fp.hex));
+      });
+      fMesh.instanceMatrix.needsUpdate = true;
+      if (fMesh.instanceColor) fMesh.instanceColor.needsUpdate = true;
+      this.group.add(fMesh);
+    }
+
+    // 2. 900 Mossy Boulder Outcrops framing hillsides & valley contours
+    const rockPositions = [];
+    for (let i = 0; i < 900; i++) {
+      const x = (rand() - 0.5) * 7800;
+      const z = (rand() - 0.5) * 7800;
+      const y = getGroundOnlyHeight(x, z);
+      if (y < WATER_LEVEL + 0.4) continue;
+      if (getRoadInfoAt(x, z).dist < 7.5) continue;
+      if (Math.hypot(x - BROKEN_HUT_POS.x, z - BROKEN_HUT_POS.z) < 55) continue;
+      rockPositions.push({ x, y, z, sc: 0.9 + rand() * 2.1 });
+    }
+    if (rockPositions.length > 0) {
+      const rMesh = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(0.95, 0),
+        new THREE.MeshStandardMaterial({ color: 0x6c756c, roughness: 0.92 }),
+        rockPositions.length
+      );
+      rMesh.castShadow = false;
+      rMesh.receiveShadow = true;
+      rockPositions.forEach((rp, i) => {
+        dummy.position.set(rp.x, rp.y + rp.sc * 0.35, rp.z);
+        dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
+        dummy.scale.set(rp.sc * 1.25, rp.sc * 0.72, rp.sc);
+        dummy.updateMatrix();
+        rMesh.setMatrixAt(i, dummy.matrix);
+      });
+      rMesh.instanceMatrix.needsUpdate = true;
+      this.group.add(rMesh);
+    }
+
+    // 3. Roadside Wayfarer Banners & Stone Lantern Posts sampled along WORLD_ROADS!
+    const roadProps = [];
+    WORLD_ROADS.forEach((road) => {
+      for (let i = 0; i < road.points.length - 1; i++) {
+        const [x0, z0] = road.points[i];
+        const [x1, z1] = road.points[i + 1];
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
+        const steps = Math.max(1, Math.floor(segLen / 95));
+        const dx = (x1 - x0) / segLen;
+        const dz = (z1 - z0) / segLen;
+        const nx = -dz;
+        const nz = dx;
+        for (let st = 1; st <= steps; st++) {
+          const t = st / (steps + 1);
+          const side = (st + i) % 2 === 0 ? 1 : -1;
+          const px = x0 + (x1 - x0) * t + nx * (road.width * 0.85 + 2.4) * side;
+          const pz = z0 + (z1 - z0) * t + nz * (road.width * 0.85 + 2.4) * side;
+          const py = getGroundOnlyHeight(px, pz);
+          if (py < WATER_LEVEL + 0.5) continue;
+          roadProps.push({ x: px, y: py, z: pz, yaw: Math.atan2(dx, dz) });
+        }
+      }
+    });
+    if (roadProps.length > 0) {
+      const poleMesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 4.2, 5),
+        new THREE.MeshStandardMaterial({ color: 0x543824, roughness: 0.88 }),
+        roadProps.length
+      );
+      const clothMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.06, 1.55, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0xc8322b, roughness: 0.72 }),
+        roadProps.length
+      );
+      roadProps.forEach((rp, i) => {
+        dummy.position.set(rp.x, rp.y + 2.1, rp.z);
+        dummy.rotation.set(0, rp.yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poleMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(rp.x, rp.y + 3.2, rp.z);
+        dummy.rotation.set(0, rp.yaw + 0.25, 0);
+        dummy.updateMatrix();
+        clothMesh.setMatrixAt(i, dummy.matrix);
+      });
+      poleMesh.instanceMatrix.needsUpdate = true;
+      clothMesh.instanceMatrix.needsUpdate = true;
+      this.group.add(poleMesh, clothMesh);
     }
   }
 
@@ -4367,6 +4791,24 @@ export class OpenWorld {
         if (!b.isOpen && b.group.visible) {
           b.wallMat.opacity = 0.26 + 0.12 * Math.sin(elapsedTime * 3.6 + i * 1.4);
           b.sealRing.rotation.z += dt * 0.9;
+        }
+      }
+    }
+
+    // 60 FPS Distance LOD Culling for 36 Scenic POI Landmarks (280m radius) + Sword-Tomb Rune Rings
+    if (this.scenicPoiGroups) {
+      for (let i = 0; i < this.scenicPoiGroups.length; i++) {
+        const pg = this.scenicPoiGroups[i];
+        const dxP = pg.x - fx;
+        const dzP = pg.z - fz;
+        pg.group.visible = dxP * dxP + dzP * dzP < 280 * 280;
+      }
+    }
+    if (this.swordMonoliths) {
+      for (let i = 0; i < this.swordMonoliths.length; i++) {
+        const m = this.swordMonoliths[i];
+        if (m.ring && !m.used) {
+          m.ring.material.opacity = 0.45 + 0.25 * Math.sin(elapsedTime * 3.0 + m.phase);
         }
       }
     }

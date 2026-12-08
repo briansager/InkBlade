@@ -96,7 +96,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 // Scene & OpenWorld
@@ -490,10 +490,15 @@ function updateWeaponVisuals(weaponType) {
   hud.updateWeapon(weaponType, upgLvl);
 
   const def = WEAPON_CATALOG[weaponType] || WEAPON_CATALOG.twinBlades;
-  // Trail Evolution: +0..+2 base/accent, +3..+4 gold-crimson luminescence, +5 sovereign gold-ink aura!
-  let edgeHex = weaponType === 'twinBlades' ? player.accentColorHex : def.trailColor;
+  // Trail Evolution: respect player custom accent color on Barehanded/Twin Blades (and custom non-crimson tint!)
+  let edgeHex =
+    weaponType === 'twinBlades' || weaponType === 'barehanded'
+      ? player.accentColorHex
+      : player.customAccentId && player.customAccentId !== 'crimson'
+        ? player.accentColorHex
+        : def.trailColor;
   if (upgLvl >= 5) edgeHex = 0xffc83d;
-  else if (upgLvl >= 3) edgeHex = 0xf05a28;
+  else if (upgLvl >= 3 && (!player.customAccentId || player.customAccentId === 'crimson')) edgeHex = 0xf05a28;
 
   playerTrail.material.uniforms.uEdgeColor.value.setHex(edgeHex);
   playerOffhandTrail.material.uniforms.uEdgeColor.value.setHex(edgeHex);
@@ -1326,6 +1331,7 @@ if (dojoSelector) {
 const characterCreator = new CharacterCreator({
   onChange: (cfg) => {
     player.applyCustomization(cfg);
+    player.applyArmorLoadout(inventory.state.equippedArmor, inventory.getArmorModifiers());
     player.applyProgression(progression, true);
     updateWeaponVisuals(inventory.getActiveWeaponId());
     autoSave();
@@ -1994,6 +2000,37 @@ function handleInteract() {
     return;
   }
 
+  // 2.38. Meditate at Ancient Sword-Tomb Monolith (8 across the 10000x10000 realm!)
+  const nearMonolith = !isSparringDojo ? world.getNearestSwordMonolith(player.position, 4.4) : null;
+  if (nearMonolith) {
+    player.hp = player.maxHp;
+    player.posture = player.maxPosture;
+    player.pillBuffs.xuesha = Math.max(player.pillBuffs.xuesha || 0, 30);
+    hud.updatePill(inventory, player.pillBuffs);
+    impactVfx.spawnHealSwirl(player.position);
+    triggerQiAbsorption(new THREE.Vector3(nearMonolith.x, nearMonolith.y + 2.2, nearMonolith.z), 18, 0x62e8ff);
+    audio.playPerfectDodge();
+    if (!nearMonolith.used) {
+      nearMonolith.used = true;
+      if (nearMonolith.ring) nearMonolith.ring.material.opacity = 0.14;
+      inventory.awardSpiritInk(120, false);
+      progression.addXp(90);
+      showLootToastCards(nearMonolith.name, 3, [
+        { category: 'material', id: 'ink', name: 'SPIRIT INK', sub: 'SWORD-TOMB INSIGHT', qty: 120, tier: 3 },
+        { category: 'material', id: 'xp', name: 'CULTIVATION XP', sub: 'SWORD-TOMB INSIGHT', qty: 90, tier: 3 },
+      ]);
+      hud.showBanner(
+        nearMonolith.name.toUpperCase(),
+        'SWORD-INTENT AWAKENED (+35% ATK · 30S) · +120 SPIRIT INK · +90 XP',
+        3.6
+      );
+      autoSave();
+    } else {
+      hud.showCallout('SWORD-TOMB MEDITATION · HP RESTORED & +35% ATK (30S)', 'blue');
+    }
+    return;
+  }
+
   // 2.4. Talk to nearest Named Sect Lieutenant / Envoy (9 interactive Lieutenants across 3 Strongholds!)
   const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
   if (nearLt) {
@@ -2288,14 +2325,12 @@ const input = new InputManager({
       skipBossIntro();
       return true;
     }
-    if (
-      appMode === 'playing' &&
-      !isAnyOverlayOpen() &&
-      !combat.duelEnded &&
-      !input.isPointerLocked()
-    ) {
-      input.lockPointer();
+    if (appMode !== 'playing' || isAnyOverlayOpen() || combat.duelEnded) {
       return true;
+    }
+    if (!input.isPointerLocked()) {
+      // Request pointer lock without swallowing the LMB basic attack!
+      input.lockPointer();
     }
     return false;
   },
@@ -2623,6 +2658,7 @@ function fixedUpdate(dt) {
     const nearSignpost =
       !isSparringDojo &&
       Math.hypot(player.position.x - FORKROAD_POS.x, player.position.z - FORKROAD_POS.z) < 4.5;
+    const nearMonolith = !isSparringDojo ? world.getNearestSwordMonolith(player.position, 4.4) : null;
     const nearLt = !isSparringDojo ? factionCrowd.getNearestLieutenant(player.position, 4.0) : null;
     const nearNpc = getNearestVillageNpc(3.4);
     const distShrineApoth = Math.hypot(
@@ -2651,6 +2687,9 @@ function fixedUpdate(dt) {
       interactPrompt.classList.remove('hidden');
     } else if (nearSignpost && !combat.duelEnded) {
       interactPrompt.textContent = '[E] READ FORKROAD SIGNPOST (LEFT: VILLAGE · RIGHT: LAKE & SHRINE)';
+      interactPrompt.classList.remove('hidden');
+    } else if (nearMonolith && !combat.duelEnded) {
+      interactPrompt.textContent = `[E] MEDITATE AT ${nearMonolith.name.toUpperCase()} (+QI BUFF & SPIRIT INK)`;
       interactPrompt.classList.remove('hidden');
     } else if (nearLt && !combat.duelEnded) {
       interactPrompt.textContent = `[E] SPEAK WITH ${nearLt.name.toUpperCase()} (${nearLt.title.toUpperCase()})`;
@@ -3147,7 +3186,7 @@ function fixedUpdate(dt) {
   if (playerEmitting) {
     if (player.attack.isKick) {
       playerTrail.material.uniforms.uEdgeColor.value.setHex(
-        player.attack.isHeavy ? 0xe84238 : 0xf2c248
+        player.attack.isHeavy ? (player.accentColorHex || 0xe84238) : 0xf2c248
       );
     } else {
       const def = WEAPON_CATALOG[player.weaponType] || WEAPON_CATALOG.barehanded;
@@ -3155,11 +3194,13 @@ function fixedUpdate(dt) {
       const wHex =
         upg >= 5
           ? 0xffc83d
-          : upg >= 3
-            ? 0xf05a28
-            : player.weaponType === 'twinBlades'
+          : player.weaponType === 'twinBlades' || player.weaponType === 'barehanded'
+            ? player.accentColorHex
+            : player.customAccentId && player.customAccentId !== 'crimson'
               ? player.accentColorHex
-              : def.trailColor;
+              : upg >= 3
+                ? 0xf05a28
+                : def.trailColor;
       playerTrail.material.uniforms.uEdgeColor.value.setHex(wHex);
     }
     player.getBladeBaseWorld(bladeBase);
