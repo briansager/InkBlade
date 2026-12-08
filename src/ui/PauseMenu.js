@@ -25,6 +25,7 @@ export class PauseMenu {
     onTrackSelect = null,
     onTimeOfDaySelect = null,
     onToggleMute = null,
+    onToggleFullscreen = null,
   }) {
     this.overlay = document.getElementById('pause-overlay');
     this.resumeBtn = document.getElementById('pause-resume-btn');
@@ -44,6 +45,7 @@ export class PauseMenu {
     this.musicVal = document.getElementById('val-music');
     this.styleBtn = document.getElementById('toggle-style-btn');
     this.qualityBtn = document.getElementById('toggle-quality-btn');
+    this.fullscreenBtn = document.getElementById('btn-pause-fullscreen');
     this.muteBtn = document.getElementById('pause-mute-btn');
     this.trackSelect = document.getElementById('pause-track-select');
     this.todSelect = document.getElementById('pause-tod-select');
@@ -110,6 +112,14 @@ export class PauseMenu {
         this.settings.quality = this.settings.quality === 'high' ? 'performance' : 'high';
         this._syncControlsFromSettings();
         this._saveAndEmit();
+      });
+    }
+
+    if (this.fullscreenBtn && onToggleFullscreen) {
+      this.fullscreenBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      this.fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onToggleFullscreen();
       });
     }
 

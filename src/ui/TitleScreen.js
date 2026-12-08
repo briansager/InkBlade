@@ -7,8 +7,10 @@ export class TitleScreen {
     onSelectSlot = null,
     onDeleteSlot = null,
     onImportSlot = null,
+    onToggleFullscreen = null,
   }) {
     this.overlay = document.getElementById('title-screen-overlay');
+    this.fullscreenBtn = document.getElementById('btn-title-fullscreen');
     this.enterBtn = document.getElementById('title-enter-btn');
     this.sparringBtn = document.getElementById('title-sparring-btn');
     this.customizeBtn = document.getElementById('title-customize-btn');
@@ -47,6 +49,14 @@ export class TitleScreen {
 
     if (this.enterBtn) {
       this.enterBtn.addEventListener('click', () => this.triggerEnter());
+    }
+
+    if (this.fullscreenBtn && onToggleFullscreen) {
+      this.fullscreenBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      this.fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onToggleFullscreen();
+      });
     }
 
     if (this.sparringBtn && onEnterSparring) {

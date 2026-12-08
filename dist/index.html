@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="/InkBlade/assets/index-DzTa14li.js"></script>
-    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-CTSAaVCZ.css">
+    <script type="module" crossorigin src="/InkBlade/assets/index-DNgDemrs.js"></script>
+    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-BNsZDxL1.css">
   </head>
   <body>
     <!-- Inline SVG Sumi-e Brush-Stroke Clip-Path for Ink-Bleed HUD Bars -->
@@ -25,6 +25,14 @@
 
     <!-- Live 3D Wayfarer Shrine Diorama Title Screen (Translucent Washi Left Panel) -->
     <div id="title-screen-overlay" class="title-screen-overlay visible">
+      <button id="btn-title-fullscreen" class="fs-icon-btn title-fs-btn" type="button" title="Toggle Fullscreen (Alt+Enter / F11)" aria-label="Toggle Fullscreen">
+        <svg class="fs-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+        <svg class="fs-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+      </button>
       <div class="title-card">
         <div class="title-brand-row">
           <div class="title-seal">墨刃</div>
@@ -79,6 +87,7 @@
             <div class="bind-row"><span>Cycle &amp; Consume Enhancement Pill</span><span>Z (Cycle) / C (Consume)</span></div>
             <div class="bind-row"><span>Summon / Dismiss Mount</span><span>G (Attack to Dismount Strike)</span></div>
             <div class="bind-row"><span>Lock-On / Interact / Pause</span><span>MMB-Tab / E / Esc</span></div>
+            <div class="bind-row"><span>Fullscreen Mode</span><span>Alt + Enter / F11</span></div>
           </div>
           <div class="controls-col">
             <div class="controls-col-title">GAMEPAD (XBOX / PS)</div>
@@ -528,6 +537,11 @@
             <span>VISUAL QUALITY</span>
             <button id="toggle-quality-btn" class="quality-btn" type="button">HIGH</button>
           </div>
+
+          <div class="quality-row">
+            <span>FULLSCREEN</span>
+            <button id="btn-pause-fullscreen" class="quality-btn" type="button">OFF</button>
+          </div>
         </div>
       </div>
     </div>
@@ -562,7 +576,15 @@
       </div>
     </div>
 
-    <!-- Top-Right Sleek Compact Sumi-e Minimap -->
+    <!-- Top-Right Sleek Compact Sumi-e Minimap & Fullscreen Toggle -->
+    <button id="btn-hud-fullscreen" class="fs-icon-btn hud-fs-btn hud-hidden" type="button" title="Toggle Fullscreen (Alt+Enter / F11)" aria-label="Toggle Fullscreen">
+      <svg class="fs-icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+      </svg>
+      <svg class="fs-icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>
+      </svg>
+    </button>
     <div id="minimap-wrap" class="minimap-wrap pbz-minimap hud-hidden">
       <canvas id="minimap-canvas" width="112" height="112" aria-label="Sumi-e Minimap"></canvas>
       <div id="minimap-zone" class="minimap-zone">WAYFARER SHRINE</div>
@@ -829,7 +851,8 @@
       <span>J</span> Quests &middot;
       <span>M</span> Map &middot;
       <span>P</span> Photo &middot;
-      <span>E</span> Interact
+      <span>E</span> Interact &middot;
+      <span>Alt+Enter / F11</span> Fullscreen
     </div>
 
   </body>

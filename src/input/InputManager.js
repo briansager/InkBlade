@@ -16,6 +16,7 @@ export class InputManager {
     onToggleWorldMap = null,
     onToggleQuestLog = null,
     onTogglePhotoMode = null,
+    onToggleFullscreen = null,
     onUseGourd = null,
     onTriggerUltimate = null,
     onCyclePill = null,
@@ -80,6 +81,7 @@ export class InputManager {
     this.onToggleWorldMap = onToggleWorldMap;
     this.onToggleQuestLog = onToggleQuestLog;
     this.onTogglePhotoMode = onTogglePhotoMode;
+    this.onToggleFullscreen = onToggleFullscreen;
     this.onUseGourd = onUseGourd;
     this.onTriggerUltimate = onTriggerUltimate;
     this.onCyclePill = onCyclePill;
@@ -179,6 +181,17 @@ export class InputManager {
   _onKeyDown(event) {
     this._setInputMode('keyboard');
     const code = event.code;
+
+    // Alt + Enter or F11: Toggle DOM Fullscreen Mode (keeps UI button state synced)
+    if (((code === 'Enter' && event.altKey) || code === 'F11') && this.onToggleFullscreen) {
+      if (document.fullscreenEnabled !== false || document.webkitFullscreenEnabled !== false) {
+        event.preventDefault();
+        if (!event.repeat) {
+          this.onToggleFullscreen();
+        }
+        return;
+      }
+    }
 
     if (code === 'Escape' && !event.repeat && this.onTogglePause) {
       this.onTogglePause();

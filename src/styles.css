@@ -5769,3 +5769,73 @@ body.victory-vignette::after {
 .desc-collapsible.expanded {
   display: block;
 }
+
+/* Minimalist Sumi-e / Phantom Blade Zero Fullscreen Icon Buttons */
+.fs-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 3px;
+  background: rgba(12, 14, 20, 0.72);
+  border: 1px solid rgba(235, 224, 204, 0.3);
+  color: rgba(244, 238, 226, 0.88);
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.fs-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.fs-icon-btn .fs-icon-exit {
+  display: none;
+}
+
+.fs-icon-btn.is-fullscreen .fs-icon-enter {
+  display: none;
+}
+
+.fs-icon-btn.is-fullscreen .fs-icon-exit {
+  display: block;
+}
+
+.fs-icon-btn:hover,
+.fs-icon-btn.is-fullscreen {
+  border-color: rgba(242, 198, 92, 0.82);
+  color: #f6d57a;
+  background: rgba(18, 20, 28, 0.88);
+}
+
+.fs-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.title-fs-btn {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 42;
+  width: 36px;
+  height: 36px;
+}
+
+.hud-fs-btn {
+  position: fixed;
+  top: 16px;
+  right: 138px;
+  z-index: 25;
+  width: 28px;
+  height: 28px;
+  opacity: 0.78;
+}
+
+.hud-fs-btn:hover {
+  opacity: 1;
+}

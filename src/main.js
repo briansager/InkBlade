@@ -1407,6 +1407,7 @@ function loadActiveSaveSlot() {
 // Title Screen
 const titleScreen = new TitleScreen({
   saveManager,
+  onToggleFullscreen: () => toggleFullscreen(),
   onSelectSlot: (slotNum) => {
     saveManager.setActiveSlot(slotNum);
     loadActiveSaveSlot();
@@ -1496,6 +1497,7 @@ const endScreen = new EndScreen({
 
 // Pause & Settings Menu
 pauseMenu = new PauseMenu({
+  onToggleFullscreen: () => toggleFullscreen(),
   onResume: () => {
     pauseMenu.close();
     input.clearBuffers();
@@ -2276,6 +2278,7 @@ const input = new InputManager({
   onToggleWorldMap: toggleWorldMap,
   onToggleQuestLog: toggleQuestLog,
   onTogglePhotoMode: togglePhotoMode,
+  onToggleFullscreen: () => toggleFullscreen(),
   onCyclePill: handleCyclePill,
   onUsePill: handleConsumePill,
   onToggleMount: handleToggleMount,
@@ -2361,6 +2364,60 @@ function onResize() {
   lockOnCamera.resize(width / height);
 }
 window.addEventListener('resize', onResize);
+
+// Fullscreen Mode Manager (Title Screen, HUD, Pause Menu, Alt+Enter & F11)
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenUI() {
+  const active = isFullscreenActive();
+  const titleFsBtn = document.getElementById('btn-title-fullscreen');
+  const hudFsBtn = document.getElementById('btn-hud-fullscreen');
+  const pauseFsBtn = document.getElementById('btn-pause-fullscreen');
+  if (titleFsBtn) titleFsBtn.classList.toggle('is-fullscreen', active);
+  if (hudFsBtn) hudFsBtn.classList.toggle('is-fullscreen', active);
+  if (pauseFsBtn) {
+    pauseFsBtn.textContent = active ? 'ON' : 'OFF';
+    pauseFsBtn.classList.toggle('active', active);
+  }
+}
+
+function toggleFullscreen() {
+  try {
+    if (isFullscreenActive()) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFn) {
+        const res = exitFn.call(document);
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => showToast('FULLSCREEN EXIT BLOCKED'));
+        }
+      }
+    } else {
+      const el = document.documentElement;
+      const reqFn = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!reqFn) {
+        showToast('FULLSCREEN NOT SUPPORTED');
+        return;
+      }
+      const res = reqFn.call(el);
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => showToast('FULLSCREEN BLOCKED BY BROWSER'));
+      }
+    }
+  } catch {
+    showToast('FULLSCREEN UNAVAILABLE');
+  }
+}
+
+hud.bindFullscreen(toggleFullscreen);
+const handleFullscreenChange = () => {
+  syncFullscreenUI();
+  onResize();
+};
+document.addEventListener('fullscreenchange', handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+syncFullscreenUI();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

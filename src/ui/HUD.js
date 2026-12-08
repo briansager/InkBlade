@@ -62,8 +62,10 @@ export class HUD {
     this.ultCdEl = document.getElementById('mob-ult-cd');
     this.controlsToggleBtn = document.getElementById('controls-toggle-btn');
     this.controlsHintEl = document.getElementById('controls-hint');
+    this.fullscreenBtn = document.getElementById('btn-hud-fullscreen');
 
     if (this.controlsToggleBtn && this.controlsHintEl) {
+      this.controlsToggleBtn.addEventListener('mousedown', (e) => e.stopPropagation());
       this.controlsToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.controlsHintEl.classList.toggle('hidden');
@@ -98,6 +100,15 @@ export class HUD {
     this._switchFlashTimer = 0;
   }
 
+  bindFullscreen(onToggleFullscreen) {
+    if (!this.fullscreenBtn || !onToggleFullscreen) return;
+    this.fullscreenBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+    this.fullscreenBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onToggleFullscreen();
+    });
+  }
+
   setVisible(visible) {
     const hudEls = [
       this.bossHud,
@@ -106,6 +117,7 @@ export class HUD {
       this.mobilityHudEl,
       this.controlsToggleBtn,
       this.controlsHintEl,
+      this.fullscreenBtn,
     ];
     hudEls.forEach((el) => {
       if (el) el.classList.toggle('hud-hidden', !visible);
