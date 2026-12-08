@@ -1,6 +1,22 @@
 import { PILL_CATALOG, PILL_IDS, MERCHANT_EXTRA_GOODS } from '../progression/PillCatalog.js';
 import { MOUNT_CATALOG, MOUNT_IDS } from '../world/MountSystem.js';
 import { VILLAGER_BOUNTIES } from '../entities/VillageNPC.js';
+import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
+
+const PILL_META = {
+  juqiDan: { tier: 1, tag: '+45% HP · +60% QI' },
+  cuitiDan: { tier: 2, tag: '+30% DEF · POISE 35s' },
+  qingfengDan: { tier: 2, tag: '+30% SPD · 40s' },
+  xueshaDan: { tier: 3, tag: '+35% ATK · 30s' },
+  jiutianSui: { tier: 5, tag: 'PERM +1 ATTR · +25 HP' },
+};
+
+const MOUNT_TIER = {
+  ferghanaSteed: 2,
+  crimsonCharger: 3,
+  jadeStag: 4,
+  obsidianQilin: 5,
+};
 
 /**
  * InkBlade — Milestone 18: Washi Rice-Paper NPC Dialogue, Bounty, Alchemist Shop & Stable UI
@@ -247,10 +263,12 @@ export class NPCInteractionUI {
 
     if (this.activeTab === 'alchemy') {
       const grid = document.createElement('div');
-      grid.className = 'npc-shop-grid';
+      grid.className = 'shop-tile-grid';
 
       PILL_IDS.forEach((pid) => {
         const p = PILL_CATALOG[pid];
+        const pm = PILL_META[pid] || { tier: 1, tag: '' };
+        const r = getRarityMeta(pm.tier);
         const count = (this.inventory.state.pills && this.inventory.state.pills[pid]) || 0;
         const isMarrow = Boolean(p.stockPerCycle);
         const remainingStock = isMarrow
@@ -260,28 +278,32 @@ export class NPCInteractionUI {
         const canBuy = canAfford && count < p.maxStack && remainingStock > 0;
 
         const card = document.createElement('div');
-        card.className = 'npc-shop-card';
+        card.className = 'shop-tile-card';
+        card.style.setProperty('--rarity-color', r.color);
+        card.style.setProperty('--rarity-bg', r.bg);
         card.innerHTML = `
-          <div class="npc-shop-head">
-            <span class="npc-pill-seal" style="border-color:${p.color};color:${p.color}">${p.seal}</span>
-            <div class="npc-shop-titles">
-              <div class="npc-shop-name">${p.name}</div>
-              <div class="npc-shop-sub">${p.chineseName}</div>
+          <div class="shop-tile-top">
+            <div class="shop-tile-icon">
+              ${getItemSvgIcon('pill', pid)}
+              <span class="shop-tile-stack">×${count}/${p.maxStack}</span>
             </div>
-            <span class="npc-shop-tag">OWNED: ${count}/${p.maxStack}${isMarrow ? ` · STOCK ${remainingStock}` : ''}</span>
+            <div class="shop-tile-info">
+              <div class="shop-tile-name">${p.shortName}</div>
+              <div class="shop-tile-stat">${pm.tag}</div>
+              <div class="shop-tile-sub">${p.chineseName}${isMarrow ? ` · STOCK ${remainingStock}` : ''}</div>
+            </div>
           </div>
-          <div class="npc-shop-desc">${p.desc}</div>
         `;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'armory-btn forge-btn';
+        btn.className = 'armory-btn forge-btn shop-tile-btn';
         btn.disabled = !canBuy;
         btn.textContent =
           remainingStock <= 0
             ? isMarrow
-              ? 'SOLD OUT (NEXT NG+)'
-              : 'POUCH FULL'
-            : `BUY · ${p.cost} SPIRIT INK`;
+              ? 'SOLD OUT'
+              : 'FULL'
+            : `BUY · ${p.cost} INK`;
         btn.addEventListener('click', () => {
           if (this.onBuyPill && this.onBuyPill(pid)) {
             this.render();
@@ -294,25 +316,32 @@ export class NPCInteractionUI {
       // Merchant extra materials (Forging Stones & Gourd Dew)
       if (npc.role === 'merchant' || npc.role === 'alchemist') {
         MERCHANT_EXTRA_GOODS.forEach((g) => {
+          const isStone = g.id === 'buy_forging_stone';
+          const r = getRarityMeta(isStone ? 3 : 4);
           const canBuy = this.inventory.state.spiritInk >= g.cost;
+          const owned = isStone ? this.inventory.state.forgingStones : this.inventory.state.gourdDew;
           const card = document.createElement('div');
-          card.className = 'npc-shop-card';
+          card.className = 'shop-tile-card';
+          card.style.setProperty('--rarity-color', r.color);
+          card.style.setProperty('--rarity-bg', r.bg);
           card.innerHTML = `
-            <div class="npc-shop-head">
-              <span class="npc-pill-seal" style="border-color:${g.color};color:${g.color}">${g.seal}</span>
-              <div class="npc-shop-titles">
-                <div class="npc-shop-name">${g.name}</div>
-                <div class="npc-shop-sub">MERCHANT SUPPLY</div>
+            <div class="shop-tile-top">
+              <div class="shop-tile-icon">
+                ${getItemSvgIcon('material', isStone ? 'forgingStone' : 'gourdDew')}
+                <span class="shop-tile-stack">×${owned}</span>
               </div>
-              <span class="npc-shop-tag">${g.id === 'buy_forging_stone' ? `OWNED: ${this.inventory.state.forgingStones}` : `OWNED: ${this.inventory.state.gourdDew}`}</span>
+              <div class="shop-tile-info">
+                <div class="shop-tile-name">${g.name}</div>
+                <div class="shop-tile-stat">${isStone ? '+1 REALM FORGE ORE' : '+1 GOURD CHARGE DEW'}</div>
+                <div class="shop-tile-sub">MERCHANT SUPPLY</div>
+              </div>
             </div>
-            <div class="npc-shop-desc">${g.desc}</div>
           `;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'armory-btn';
+          btn.className = 'armory-btn shop-tile-btn';
           btn.disabled = !canBuy;
-          btn.textContent = `BUY · ${g.cost} SPIRIT INK`;
+          btn.textContent = `BUY · ${g.cost} INK`;
           btn.addEventListener('click', () => {
             if (this.onBuyExtra && this.onBuyExtra(g)) {
               this.render();
@@ -329,31 +358,36 @@ export class NPCInteractionUI {
 
     if (this.activeTab === 'stables') {
       const grid = document.createElement('div');
-      grid.className = 'npc-shop-grid';
+      grid.className = 'shop-tile-grid';
 
       MOUNT_IDS.forEach((mid) => {
         const m = MOUNT_CATALOG[mid];
+        const r = getRarityMeta(MOUNT_TIER[mid] || 2);
         const owned = (this.inventory.state.unlockedMounts || []).includes(mid);
         const active = this.inventory.state.activeMountId === mid;
         const canBuy = !owned && this.inventory.state.spiritInk >= m.cost;
 
-        const traits = [`${m.speedMult.toFixed(2)}× SPEED`];
-        if (m.trample) traits.push('GALLOP TRAMPLE');
+        const traits = [`${m.speedMult.toFixed(2)}× SPD`];
+        if (m.trample) traits.push('TRAMPLE');
         if (m.waterSkim) traits.push('WATER-SKIM');
-        if (m.airDash) traits.push('DOUBLE-JUMP AIR-DASH');
+        if (m.airDash) traits.push('AIR-DASH');
 
         const card = document.createElement('div');
-        card.className = `npc-shop-card${active ? ' active-card' : ''}`;
+        card.className = `shop-tile-card${active ? ' active-card' : ''}`;
+        card.style.setProperty('--rarity-color', r.color);
+        card.style.setProperty('--rarity-bg', r.bg);
         card.innerHTML = `
-          <div class="npc-shop-head">
-            <span class="npc-pill-seal" style="border-color:#${m.accentHex.toString(16).padStart(6, '0')};color:#${m.accentHex.toString(16).padStart(6, '0')}">${m.seal}</span>
-            <div class="npc-shop-titles">
-              <div class="npc-shop-name">${m.name}</div>
-              <div class="npc-shop-sub">${traits.join(' · ')}</div>
+          <div class="shop-tile-top">
+            <div class="shop-tile-icon">
+              ${getItemSvgIcon('mount', mid)}
+              <span class="shop-tile-stack">T${r.tier}</span>
             </div>
-            <span class="npc-shop-tag">${active ? 'ACTIVE [G]' : owned ? 'STABLED' : `${m.cost} INK`}</span>
+            <div class="shop-tile-info">
+              <div class="shop-tile-name">${m.shortName}</div>
+              <div class="shop-tile-stat">${traits.join(' · ')}</div>
+              <div class="shop-tile-sub">${active ? 'ACTIVE [G]' : owned ? 'STABLED' : m.name}</div>
+            </div>
           </div>
-          <div class="npc-shop-desc">${m.desc}</div>
         `;
         const btn = document.createElement('button');
         btn.type = 'button';

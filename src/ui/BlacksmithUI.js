@@ -4,7 +4,6 @@ import {
   WEAPON_REALM_TIERS,
   MAX_UPGRADE_LEVEL,
   MAX_GOURD_CHARGES,
-  getWeaponSvgIcon,
 } from '../progression/Inventory.js';
 import { MARTIAL_MANUALS, MARTIAL_MANUAL_IDS } from '../progression/MartialManuals.js';
 import {
@@ -18,7 +17,57 @@ import {
   TALISMAN_IDS,
   MAX_EQUIPPED_TALISMANS,
 } from '../progression/Talismans.js';
+import { PILL_CATALOG, PILL_IDS } from '../progression/PillCatalog.js';
+import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
 
+const ARMOR_SET_RARITY = {
+  initiate: 1,
+  azureWind: 2,
+  crimsonLamellar: 3,
+  xuanBrigandine: 4,
+  heavenlyDemon: 5,
+};
+
+const PILL_RARITY = {
+  juqiDan: 1,
+  cuitiDan: 2,
+  qingfengDan: 2,
+  xueshaDan: 3,
+  jiutianSui: 5,
+};
+
+const TALISMAN_RARITY = {
+  rainForgedSeal: 2,
+  crimsonLotusCrest: 2,
+  stoneHermitBead: 3,
+  mirageVeilFang: 3,
+  ninePetalMirror: 3,
+  skySwordPendant: 4,
+  bloodCleaverFang: 4,
+  azureDragonScale: 4,
+  heavenlyDemonSeal: 5,
+};
+
+function renderStatBar(label, valueText, pct, deltaText = '', color = '#f2bf48') {
+  const clamped = Math.max(4, Math.min(100, Math.round(pct)));
+  return `
+    <div class="insp-stat-row">
+      <div class="insp-stat-top">
+        <span class="insp-stat-lbl">${label}</span>
+        <span class="insp-stat-val">${valueText}${deltaText ? ` <b class="insp-delta">${deltaText}</b>` : ''}</span>
+      </div>
+      <div class="insp-bar-track">
+        <div class="insp-bar-fill" style="width:${clamped}%;background:${color}"></div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * InkBlade — Milestone 24: Icon-First "Gamey" RPG Grid Armory, Inventory & Forge UI
+ * Left Pane: Rarity-framed square SVG icon tiles across 3 tabs (Weapons & Manuals, 4-Piece Armor, Pills & Talismans)
+ * Right Pane: Compact Visual Stat-Bar Inspector with live upgrade deltas & crisp 1-click Forge/Equip actions.
+ */
 export class BlacksmithUI {
   constructor({
     inventory,
@@ -45,17 +94,15 @@ export class BlacksmithUI {
     this.inkEl = document.getElementById('armory-ink');
     this.stonesEl = document.getElementById('armory-stones');
     this.dewEl = document.getElementById('armory-dew');
-    this.gourdBarEl = document.getElementById('armory-gourd-bar');
-    this.manualListEl = document.getElementById('armory-manual-list');
-    this.armorSummaryEl = document.getElementById('armory-armor-summary');
-    this.armorListEl = document.getElementById('armory-armor-list');
-    this.listEl = document.getElementById('armory-weapon-list');
-    this.talismanListEl = document.getElementById('armory-talisman-list');
-    this.talismanCountEl = document.getElementById('armory-talisman-count');
+    this.tabsEl = document.getElementById('armory-tabs');
+    this.gridPaneEl = document.getElementById('armory-grid-pane');
+    this.inspectorEl = document.getElementById('armory-inspector');
     this.resetBossesBtn = document.getElementById('armory-reset-bosses-btn');
     this.closeBtn = document.getElementById('armory-close-btn');
 
     this.isOpen = false;
+    this.activeTab = 'weapons'; // 'weapons' | 'armor' | 'items'
+    this.selectedItem = { kind: 'weapon', id: 'barehanded' };
 
     if (this.closeBtn) {
       this.closeBtn.addEventListener('click', () => this.close());
@@ -66,10 +113,27 @@ export class BlacksmithUI {
         this.render();
       });
     }
+    if (this.tabsEl) {
+      this.tabsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-armory-tab]');
+        if (!btn) return;
+        this.activeTab = btn.dataset.armoryTab;
+        if (this.activeTab === 'weapons') {
+          this.selectedItem = { kind: 'weapon', id: this.inventory.getActiveWeaponId() || 'barehanded' };
+        } else if (this.activeTab === 'armor') {
+          this.selectedItem = { kind: 'armor', setId: this.inventory.state.equippedArmor?.chest || 'initiate', slot: 'chest' };
+        } else {
+          this.selectedItem = { kind: 'gourd', id: 'gourd' };
+        }
+        this.render();
+      });
+    }
   }
 
   open() {
     this.isOpen = true;
+    this.selectedItem = { kind: 'weapon', id: this.inventory.getActiveWeaponId() || 'barehanded' };
+    this.activeTab = 'weapons';
     this.render();
     if (this.overlay) {
       this.overlay.classList.remove('hidden');
@@ -94,30 +158,532 @@ export class BlacksmithUI {
   }
 
   render() {
-    if (!this.listEl) return;
+    if (!this.gridPaneEl || !this.inspectorEl) return;
     const st = this.inventory.state;
 
     if (this.inkEl) this.inkEl.textContent = String(st.spiritInk);
     if (this.stonesEl) this.stonesEl.textContent = String(st.forgingStones);
     if (this.dewEl) this.dewEl.textContent = String(st.gourdDew || 0);
 
-    // Ink Healing Gourd upgrade bar
-    if (this.gourdBarEl) {
+    if (this.tabsEl) {
+      this.tabsEl.querySelectorAll('[data-armory-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.armoryTab === this.activeTab);
+      });
+    }
+
+    this._renderGridPane(st);
+    this._renderInspector(st);
+  }
+
+  _makeTile({
+    category,
+    iconId,
+    iconAccent = null,
+    label,
+    tier = 1,
+    topLeft = '',
+    topRight = '',
+    locked = false,
+    equipped = false,
+    selected = false,
+    onClick = null,
+  }) {
+    const r = getRarityMeta(tier);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `game-item-tile${locked ? ' locked' : ''}${equipped ? ' equipped' : ''}${selected ? ' selected' : ''}`;
+    tile.style.setProperty('--rarity-color', r.color);
+    tile.style.setProperty('--rarity-bg', r.bg);
+    tile.style.setProperty('--rarity-glow', r.glow);
+    tile.innerHTML = `
+      ${topLeft ? `<span class="tile-badge-tl">${topLeft}</span>` : ''}
+      ${topRight ? `<span class="tile-badge-tr${equipped ? ' eq' : ''}">${topRight}</span>` : ''}
+      <span class="tile-svg-wrap" style="color:${r.color}">${getItemSvgIcon(category, iconId, { accent: iconAccent || r.color })}</span>
+      <span class="tile-label">${label}</span>
+    `;
+    if (onClick) {
+      tile.addEventListener('click', onClick);
+    }
+    return tile;
+  }
+
+  _renderGridPane(st) {
+    this.gridPaneEl.innerHTML = '';
+
+    if (this.activeTab === 'weapons') {
+      // 1. Weapons Icon Grid (9 tiles)
+      const wHead = document.createElement('div');
+      wHead.className = 'grid-sec-head';
+      wHead.innerHTML = `<span>MURIM ARSENAL (${st.unlockedWeapons.length}/${WEAPON_IDS.length})</span><small>SLOTS I / II &middot; [0] BAREHANDED</small>`;
+      this.gridPaneEl.appendChild(wHead);
+
+      const wGrid = document.createElement('div');
+      wGrid.className = 'game-icon-grid';
+      for (const id of WEAPON_IDS) {
+        const w = WEAPON_CATALOG[id];
+        const unlocked = this.inventory.isUnlocked(id);
+        const lvl = this.inventory.getUpgradeLevel(id);
+        const realm = WEAPON_REALM_TIERS[lvl] || WEAPON_REALM_TIERS[0];
+        const isPrimary = st.primarySlot === id;
+        const isSecondary = st.secondarySlot === id;
+        const selected = this.selectedItem.kind === 'weapon' && this.selectedItem.id === id;
+
+        wGrid.appendChild(
+          this._makeTile({
+            category: 'weapon',
+            iconId: id,
+            label: w.shortName,
+            tier: unlocked ? realm.tier : 1,
+            topLeft: unlocked ? `T${realm.tier}${lvl === 5 ? '+' : ''}` : 'LOCK',
+            topRight: isPrimary ? 'I' : isSecondary ? 'II' : id === 'barehanded' ? '[0]' : '',
+            locked: !unlocked,
+            equipped: isPrimary || isSecondary,
+            selected,
+            onClick: () => {
+              this.selectedItem = { kind: 'weapon', id };
+              this.render();
+            },
+          })
+        );
+      }
+      this.gridPaneEl.appendChild(wGrid);
+
+      // 2. Secret Martial Arts Manuals ([R] Ultimate) Icon Grid (5 tiles)
+      const mHead = document.createElement('div');
+      mHead.className = 'grid-sec-head';
+      mHead.innerHTML = `<span>SECRET MARTIAL ARTS [R] (${(st.unlockedManuals || []).length}/${MARTIAL_MANUAL_IDS.length})</span><small>EQUIP ULTIMATE</small>`;
+      this.gridPaneEl.appendChild(mHead);
+
+      const mGrid = document.createElement('div');
+      mGrid.className = 'game-icon-grid cols-5';
+      for (const id of MARTIAL_MANUAL_IDS) {
+        const m = MARTIAL_MANUALS[id];
+        const unlocked = this.inventory.isManualUnlocked(id);
+        const equipped = (st.equippedManualId || 'galeBladeCrescent') === id;
+        const selected = this.selectedItem.kind === 'manual' && this.selectedItem.id === id;
+
+        mGrid.appendChild(
+          this._makeTile({
+            category: 'manual',
+            iconId: id,
+            label: m.shortName,
+            tier: m.tier,
+            topLeft: `T${m.tier}`,
+            topRight: equipped ? '[R]' : unlocked ? '' : '🔒',
+            locked: !unlocked,
+            equipped,
+            selected,
+            onClick: () => {
+              this.selectedItem = { kind: 'manual', id };
+              this.render();
+            },
+          })
+        );
+      }
+      this.gridPaneEl.appendChild(mGrid);
+      return;
+    }
+
+    if (this.activeTab === 'armor') {
+      const eq = st.equippedArmor || { head: 'initiate', chest: 'initiate', bracers: 'initiate', greaves: 'initiate' };
+      const mods = this.inventory.getArmorModifiers();
+      const bonusChips = [];
+      if (mods.hpMult > 1.001) bonusChips.push(`+${Math.round((mods.hpMult - 1) * 100)}% HP`);
+      if (mods.speedMult > 1.01) bonusChips.push(`+${Math.round((mods.speedMult - 1) * 100)}% SPD`);
+      if (mods.postureDefMult > 1.001) bonusChips.push(`+${Math.round((mods.postureDefMult - 1) * 100)}% DEF`);
+      if (mods.qiCritMult > 1.001) bonusChips.push(`+${Math.round((mods.qiCritMult - 1) * 100)}% QI`);
+
+      const summary = document.createElement('div');
+      summary.className = 'armor-doll-bar';
+      summary.innerHTML = `
+        <div class="armor-doll-slots">
+          ${ARMOR_SLOTS.map((slot) => {
+            const set = ARMOR_SETS[eq[slot]] || ARMOR_SETS.initiate;
+            const r = getRarityMeta(ARMOR_SET_RARITY[set.id] || 1);
+            return `<span class="doll-slot-chip" style="border-color:${r.color}"><span class="doll-slot-ico" style="color:${r.color}">${getItemSvgIcon('armor', slot, { accent: set.trimSwatch })}</span><b>${set.shortName}</b></span>`;
+          }).join('')}
+        </div>
+        <div class="armor-doll-bonuses">${bonusChips.length ? bonusChips.map((b) => `<span class="stat-pill-mini">${b}</span>`).join('') : '<span class="stat-pill-mini muted">BASE ROBES</span>'}</div>
+      `;
+      this.gridPaneEl.appendChild(summary);
+
+      for (const setId of ARMOR_SET_IDS) {
+        const set = ARMOR_SETS[setId];
+        const tier = ARMOR_SET_RARITY[setId] || 1;
+        const r = getRarityMeta(tier);
+        const rowHead = document.createElement('div');
+        rowHead.className = 'grid-sec-head compact';
+        rowHead.innerHTML = `<span style="color:${r.color}">${set.name.toUpperCase()}</span><small>${set.tier}</small>`;
+        this.gridPaneEl.appendChild(rowHead);
+
+        const rowGrid = document.createElement('div');
+        rowGrid.className = 'game-icon-grid cols-4';
+        for (const slot of ARMOR_SLOTS) {
+          const unlocked = this.inventory.isArmorUnlocked(setId, slot);
+          const equipped = eq[slot] === setId;
+          const selected =
+            this.selectedItem.kind === 'armor' &&
+            this.selectedItem.setId === setId &&
+            this.selectedItem.slot === slot;
+          rowGrid.appendChild(
+            this._makeTile({
+              category: 'armor',
+              iconId: slot,
+              iconAccent: set.trimSwatch,
+              label: ARMOR_SLOT_LABELS[slot],
+              tier,
+              topLeft: `T${tier}`,
+              topRight: equipped ? 'EQ' : unlocked ? '✓' : '🔒',
+              locked: !unlocked,
+              equipped,
+              selected,
+              onClick: () => {
+                this.selectedItem = { kind: 'armor', setId, slot };
+                this.render();
+              },
+            })
+          );
+        }
+        this.gridPaneEl.appendChild(rowGrid);
+      }
+      return;
+    }
+
+    // Tab 3: Pills, Gourd & Boss Talismans
+    const pHead = document.createElement('div');
+    pHead.className = 'grid-sec-head';
+    pHead.innerHTML = `<span>GOURD &amp; ENHANCEMENT PILLS</span><small>[H] GOURD &middot; [Z/C] PILL</small>`;
+    this.gridPaneEl.appendChild(pHead);
+
+    const pGrid = document.createElement('div');
+    pGrid.className = 'game-icon-grid cols-6';
+    pGrid.appendChild(
+      this._makeTile({
+        category: 'pill',
+        iconId: 'gourd',
+        label: 'INK GOURD',
+        tier: st.gourdMaxCharges >= 6 ? 5 : st.gourdMaxCharges >= 5 ? 4 : 3,
+        topLeft: `${st.gourdCharges}/${st.gourdMaxCharges}`,
+        topRight: '[H]',
+        equipped: true,
+        selected: this.selectedItem.kind === 'gourd',
+        onClick: () => {
+          this.selectedItem = { kind: 'gourd', id: 'gourd' };
+          this.render();
+        },
+      })
+    );
+
+    for (const pid of PILL_IDS) {
+      const p = PILL_CATALOG[pid];
+      const count = this.inventory.getPillCount(pid);
+      const active = (st.activePillId || 'juqiDan') === pid;
+      pGrid.appendChild(
+        this._makeTile({
+          category: 'pill',
+          iconId: pid,
+          label: p.shortName,
+          tier: PILL_RARITY[pid] || 1,
+          topLeft: `×${count}`,
+          topRight: active ? '[C]' : '',
+          locked: count <= 0,
+          equipped: active,
+          selected: this.selectedItem.kind === 'pill' && this.selectedItem.id === pid,
+          onClick: () => {
+            this.selectedItem = { kind: 'pill', id: pid };
+            this.render();
+          },
+        })
+      );
+    }
+    this.gridPaneEl.appendChild(pGrid);
+
+    const tHead = document.createElement('div');
+    tHead.className = 'grid-sec-head';
+    tHead.innerHTML = `<span>BOSS TALISMAN SEALS (${st.equippedTalismans.length}/${MAX_EQUIPPED_TALISMANS} ATTUNED)</span><small>PASSIVE RELICS</small>`;
+    this.gridPaneEl.appendChild(tHead);
+
+    const tGrid = document.createElement('div');
+    tGrid.className = 'game-icon-grid cols-5';
+    for (const tid of TALISMAN_IDS) {
+      const t = TALISMAN_CATALOG[tid];
+      const unlocked = this.inventory.isTalismanUnlocked(tid);
+      const equipped = this.inventory.hasTalisman(tid);
+      tGrid.appendChild(
+        this._makeTile({
+          category: 'talisman',
+          iconId: tid,
+          label: t.name.split(' ').slice(0, 2).join(' '),
+          tier: TALISMAN_RARITY[tid] || 3,
+          topLeft: t.seal,
+          topRight: equipped ? 'EQ' : unlocked ? '' : '🔒',
+          locked: !unlocked,
+          equipped,
+          selected: this.selectedItem.kind === 'talisman' && this.selectedItem.id === tid,
+          onClick: () => {
+            this.selectedItem = { kind: 'talisman', id: tid };
+            this.render();
+          },
+        })
+      );
+    }
+    this.gridPaneEl.appendChild(tGrid);
+  }
+
+  _renderInspector(st) {
+    const sel = this.selectedItem;
+    this.inspectorEl.innerHTML = '';
+
+    if (sel.kind === 'weapon') {
+      const id = sel.id;
+      const w = WEAPON_CATALOG[id] || WEAPON_CATALOG.barehanded;
+      const unlocked = this.inventory.isUnlocked(id);
+      const lvl = this.inventory.getUpgradeLevel(id);
+      const realm = WEAPON_REALM_TIERS[lvl] || WEAPON_REALM_TIERS[0];
+      const nextRealm = WEAPON_REALM_TIERS[Math.min(MAX_UPGRADE_LEVEL, lvl + 1)] || realm;
+      const r = getRarityMeta(unlocked ? realm.tier : 1);
+      const cost = this.inventory.getNextUpgradeCost(id);
+      const canUpg = this.inventory.canUpgrade(id);
+      const isPrimary = st.primarySlot === id;
+      const isSecondary = st.secondarySlot === id;
+
+      const curAtk = Math.round(w.baseAtk * realm.atkMult);
+      const nextAtk = Math.round(w.baseAtk * nextRealm.atkMult);
+      const curPos = Math.round(w.basePosture * realm.posMult);
+      const nextPos = Math.round(w.basePosture * nextRealm.posMult);
+      const atkDelta = cost && unlocked ? `+${nextAtk - curAtk}` : '';
+      const posDelta = cost && unlocked ? `+${nextPos - curPos}` : '';
+
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('weapon', id)}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">${unlocked ? `${realm.shortName} · ${realm.name}` : 'LOCKED WEAPON'}</span>
+            <div class="insp-name">${w.name}</div>
+            <div class="insp-sub">SCALE: ${w.scaling} &middot; ${unlocked ? `${realm.atkMult.toFixed(2)}× REALM POWER` : w.source}</div>
+          </div>
+        </div>
+        <div class="insp-bars">
+          ${renderStatBar('ATTACK', String(curAtk), (curAtk / 290) * 100, atkDelta, r.color)}
+          ${renderStatBar('POSTURE BREAK', String(curPos), (curPos / 190) * 100, posDelta, '#f2bf48')}
+          ${renderStatBar('TEMPO / SPD', `${(w.spdRating || 1).toFixed(2)}×`, ((w.spdRating || 1) / 1.35) * 100, '', '#48b8ff')}
+          ${renderStatBar('REACH', `${(w.rangeMeters || 3).toFixed(1)}m`, ((w.rangeMeters || 3) / 4.6) * 100, '', '#42d48f')}
+          ${renderStatBar('CRIT RATE', `${Math.round((w.critChance || 0.12) * 100)}%`, ((w.critChance || 0.12) / 0.3) * 100, '', '#ff5268')}
+        </div>
+        <div class="insp-desc">${w.desc}</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
+      `;
+
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
+      if (unlocked) {
+        const b1 = document.createElement('button');
+        b1.type = 'button';
+        b1.className = `armory-btn${isPrimary ? ' active' : ''}`;
+        b1.textContent = isPrimary ? 'SLOT I ✓' : 'EQUIP SLOT I';
+        b1.addEventListener('click', () => {
+          this.inventory.equipSlot(0, id);
+          this.render();
+          if (this.onLoadoutChange) this.onLoadoutChange();
+        });
+
+        const b2 = document.createElement('button');
+        b2.type = 'button';
+        b2.className = `armory-btn${isSecondary ? ' active' : ''}`;
+        b2.textContent = isSecondary ? 'SLOT II ✓' : 'EQUIP SLOT II';
+        b2.addEventListener('click', () => {
+          this.inventory.equipSlot(1, id);
+          this.render();
+          if (this.onLoadoutChange) this.onLoadoutChange();
+        });
+
+        const upg = document.createElement('button');
+        upg.type = 'button';
+        upg.className = `armory-btn forge-btn full-w${canUpg ? '' : ' disabled'}`;
+        if (!cost) {
+          upg.textContent = 'PINNACLE SOVEREIGN (MAX)';
+          upg.disabled = true;
+        } else {
+          upg.textContent = `ASCEND ${nextRealm.shortName} · ${cost.stones} STONE · ${cost.ink} INK`;
+          upg.disabled = !canUpg;
+          upg.addEventListener('click', () => {
+            if (this.inventory.upgradeWeapon(id)) {
+              this.render();
+              if (this.onUpgrade) this.onUpgrade(id, this.inventory.getUpgradeLevel(id));
+            }
+          });
+        }
+        act.append(b1, b2, upg);
+      } else {
+        const uCost = this.inventory.getWeaponUnlockCost(id);
+        if (uCost) {
+          const canUnlock = this.inventory.canUnlockWeapon(id);
+          const craft = document.createElement('button');
+          craft.type = 'button';
+          craft.className = `armory-btn forge-btn full-w${canUnlock ? '' : ' disabled'}`;
+          craft.disabled = !canUnlock;
+          craft.textContent = `FORGE WEAPON · ${uCost.stones > 0 ? `${uCost.stones} STONE · ` : ''}${uCost.ink} INK`;
+          craft.addEventListener('click', () => {
+            if (this.inventory.unlockWeaponWithInk(id)) {
+              this.render();
+              if (this.onLoadoutChange) this.onLoadoutChange();
+            }
+          });
+          act.append(craft);
+        } else {
+          const note = document.createElement('div');
+          note.className = 'insp-lock-note';
+          note.textContent = `DISCOVER IN WORLD: ${w.source.toUpperCase()}`;
+          act.append(note);
+        }
+      }
+      return;
+    }
+
+    if (sel.kind === 'manual') {
+      const m = MARTIAL_MANUALS[sel.id] || MARTIAL_MANUALS.galeBladeCrescent;
+      const unlocked = this.inventory.isManualUnlocked(m.id);
+      const equipped = (st.equippedManualId || 'galeBladeCrescent') === m.id;
+      const canBuy = !unlocked && m.costInk > 0 && st.spiritInk >= m.costInk;
+      const r = getRarityMeta(m.tier);
+
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('manual', m.id)}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">${m.tierLabel} &middot; [R] ULTIMATE</span>
+            <div class="insp-name">${m.name}</div>
+            <div class="insp-sub">SEAL: ${m.seal} &middot; ${m.hits} HIT${m.hits > 1 ? 'S' : ''}</div>
+          </div>
+        </div>
+        <div class="insp-bars">
+          ${renderStatBar('POWER MULT', `${m.damageMult.toFixed(1)}×`, (m.damageMult / 9.2) * 100, '', r.color)}
+          ${renderStatBar('POSTURE SHATTER', String(m.postureDamage), (m.postureDamage / 250) * 100, '', '#f2bf48')}
+          ${renderStatBar('AREA RADIUS', `${m.range.toFixed(1)}m`, (m.range / 16) * 100, '', '#48b8ff')}
+          ${renderStatBar('COOLDOWN', `${m.cooldown}s`, Math.max(15, 100 - m.cooldown * 3.5), '', '#42d48f')}
+        </div>
+        <div class="insp-desc">${m.desc}</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
+      `;
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
+      if (unlocked) {
+        const eqBtn = document.createElement('button');
+        eqBtn.type = 'button';
+        eqBtn.className = `armory-btn full-w${equipped ? ' active' : ' forge-btn'}`;
+        eqBtn.textContent = equipped ? 'EQUIPPED TO [R] ✓' : 'EQUIP SECRET ART TO [R]';
+        eqBtn.addEventListener('click', () => {
+          this.inventory.equipManual(m.id);
+          this.render();
+          if (this.onManualChange) this.onManualChange(this.inventory.getEquippedManual());
+        });
+        act.append(eqBtn);
+      } else if (m.costInk > 0) {
+        const buyBtn = document.createElement('button');
+        buyBtn.type = 'button';
+        buyBtn.className = `armory-btn forge-btn full-w${canBuy ? '' : ' disabled'}`;
+        buyBtn.disabled = !canBuy;
+        buyBtn.textContent = `TRANSCRIBE MANUAL · ${m.costInk} INK`;
+        buyBtn.addEventListener('click', () => {
+          if (this.inventory.buyManual(m.id)) {
+            this.render();
+            if (this.onManualChange) this.onManualChange(this.inventory.getEquippedManual());
+          }
+        });
+        act.append(buyBtn);
+      } else {
+        const note = document.createElement('div');
+        note.className = 'insp-lock-note';
+        note.textContent = `HIDDEN CHEST: ${m.source.toUpperCase()}`;
+        act.append(note);
+      }
+      return;
+    }
+
+    if (sel.kind === 'armor') {
+      const set = ARMOR_SETS[sel.setId] || ARMOR_SETS.initiate;
+      const slot = sel.slot || 'chest';
+      const tier = ARMOR_SET_RARITY[set.id] || 1;
+      const r = getRarityMeta(tier);
+      const unlocked = this.inventory.isArmorUnlocked(set.id, slot);
+      const equipped = (st.equippedArmor?.[slot] || 'initiate') === set.id;
+      const cost = this.inventory.getArmorCraftCost(set.id, slot);
+      const canCraft = this.inventory.canCraftArmor(set.id, slot);
+      const b = set.perPieceBonus || {};
+
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('armor', slot, { accent: set.trimSwatch })}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">TIER ${r.roman} · ${set.tier}</span>
+            <div class="insp-name">${set.shortName} ${ARMOR_SLOT_LABELS[slot]}</div>
+            <div class="insp-sub">${set.name}</div>
+          </div>
+        </div>
+        <div class="insp-bars">
+          ${renderStatBar('VITALITY / HP', b.hpMult ? `+${Math.round(b.hpMult * 100)}%` : 'BASE', (b.hpMult || 0.01) * 1200, '', '#ff5268')}
+          ${renderStatBar('POSTURE DEF', b.postureDefMult ? `+${Math.round(b.postureDefMult * 100)}%` : 'BASE', (b.postureDefMult || 0.01) * 1200, '', '#f2bf48')}
+          ${renderStatBar('MOBILITY SPD', b.speedMult ? `+${(b.speedMult * 100).toFixed(1)}%` : 'BASE', (b.speedMult || 0.005) * 2000, '', '#42d48f')}
+          ${renderStatBar('QI & CRIT', b.qiCritMult ? `+${Math.round(b.qiCritMult * 100)}%` : 'BASE', (b.qiCritMult || 0.01) * 1400, '', '#c848ff')}
+        </div>
+        <div class="insp-desc">${set.bonusSummary}</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
+      `;
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (unlocked) {
+        btn.className = `armory-btn full-w${equipped ? ' active' : ' forge-btn'}`;
+        btn.textContent = equipped ? 'EQUIPPED ✓' : `EQUIP ${ARMOR_SLOT_LABELS[slot]}`;
+        btn.addEventListener('click', () => {
+          if (this.inventory.equipArmor(slot, set.id)) {
+            this.render();
+            if (this.onArmorChange) this.onArmorChange(set, slot, false);
+          }
+        });
+      } else {
+        btn.className = `armory-btn forge-btn full-w${canCraft ? '' : ' disabled'}`;
+        btn.disabled = !canCraft;
+        btn.textContent = `FORGE PIECE · ${cost.stones} STONE · ${cost.ink} INK`;
+        btn.addEventListener('click', () => {
+          if (this.inventory.craftArmor(set.id, slot)) {
+            this.render();
+            if (this.onArmorChange) this.onArmorChange(set, slot, true);
+          }
+        });
+      }
+      act.append(btn);
+      return;
+    }
+
+    if (sel.kind === 'gourd') {
       const maxG = st.gourdMaxCharges;
       const isMax = maxG >= MAX_GOURD_CHARGES;
-      const canUpgGourd = this.inventory.canUpgradeGourd();
+      const canUpg = this.inventory.canUpgradeGourd();
       const inkCost = this.inventory.getGourdUpgradeInkCost();
-      this.gourdBarEl.innerHTML = `
-        <div class="gourd-bar-info">
-          <div class="armory-wname">INK HEALING GOURD <span class="armory-plus">${st.gourdCharges}/${maxG} CHARGES</span></div>
-          <div class="armory-desc">Press [H] (or D-Pad Up) to restore 38%+ Max HP. Refills at Wayfarer Shrine.</div>
+      const r = getRarityMeta(maxG >= 6 ? 5 : maxG >= 5 ? 4 : 3);
+
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('pill', 'gourd')}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">REFILLABLE RELIC · [H] KEY</span>
+            <div class="insp-name">INK HEALING GOURD</div>
+            <div class="insp-sub">CHARGES: ${st.gourdCharges} / ${maxG} (MAX ${MAX_GOURD_CHARGES})</div>
+          </div>
         </div>
-        <button type="button" id="armory-gourd-upg-btn" class="armory-btn forge-btn${canUpgGourd ? '' : ' disabled'}" ${canUpgGourd ? '' : 'disabled'}>
-          ${isMax ? `MAX GOURD (${MAX_GOURD_CHARGES})` : `INFUSE +1 CHARGE (1 Dew · ${inkCost} Ink)`}
-        </button>
+        <div class="insp-bars">
+          ${renderStatBar('CHARGES', `${maxG} / ${MAX_GOURD_CHARGES}`, (maxG / MAX_GOURD_CHARGES) * 100, isMax ? '' : '+1', '#42d48f')}
+          ${renderStatBar('RECOVERY', '38%+ MAX HP', 75, 'VIT SCALES', '#48b8ff')}
+        </div>
+        <div class="insp-desc">Press [H] (or D-Pad Up) during battle to sip rejuvenating ink-dew. Refills automatically at any Wayfarer Shrine or Inn.</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
-      const btn = this.gourdBarEl.querySelector('#armory-gourd-upg-btn');
-      if (btn && !isMax) {
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `armory-btn forge-btn full-w${canUpg ? '' : ' disabled'}`;
+      btn.disabled = !canUpg;
+      btn.textContent = isMax ? `MAX GOURD (${MAX_GOURD_CHARGES} CHARGES)` : `INFUSE +1 CHARGE · 1 DEW · ${inkCost} INK`;
+      if (!isMax) {
         btn.addEventListener('click', () => {
           if (this.inventory.upgradeGourd()) {
             this.render();
@@ -125,307 +691,82 @@ export class BlacksmithUI {
           }
         });
       }
+      act.append(btn);
+      return;
     }
 
-    // Boss Talisman Attunement (2 Active Slots)
-    if (this.talismanCountEl) {
-      this.talismanCountEl.textContent = `${st.equippedTalismans.length} / ${MAX_EQUIPPED_TALISMANS} ATTUNED`;
-    }
-    if (this.talismanListEl) {
-      this.talismanListEl.innerHTML = '';
-      for (const tid of TALISMAN_IDS) {
-        const t = TALISMAN_CATALOG[tid];
-        const unlocked = this.inventory.isTalismanUnlocked(tid);
-        const equipped = this.inventory.hasTalisman(tid);
-        const card = document.createElement('div');
-        card.className = `talisman-card${unlocked ? '' : ' locked'}${equipped ? ' equipped' : ''}`;
-        card.style.setProperty('--talisman-color', t.color);
-        card.innerHTML = `
-          <div class="talisman-head">
-            <span class="talisman-seal">${t.seal}</span>
-            <div class="talisman-titles">
-              <div class="talisman-name">${t.name}</div>
-              <div class="talisman-source">${unlocked ? t.bossName : `DEFEAT ${t.bossName.toUpperCase()}`}</div>
-            </div>
-            ${
-              unlocked
-                ? `<button type="button" class="armory-btn${equipped ? ' active' : ''}">${equipped ? 'ATTUNED ✓' : 'ATTUNE'}</button>`
-                : `<span class="armory-slot-pill locked-pill">SEALED</span>`
-            }
+    if (sel.kind === 'pill') {
+      const p = PILL_CATALOG[sel.id] || PILL_CATALOG.juqiDan;
+      const count = this.inventory.getPillCount(p.id);
+      const r = getRarityMeta(PILL_RARITY[p.id] || 1);
+      const isActive = (st.activePillId || 'juqiDan') === p.id;
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('pill', p.id)}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">${r.label} ELIXIR · ${p.chineseName}</span>
+            <div class="insp-name">${p.name}</div>
+            <div class="insp-sub">POUCH: ${count} / ${p.maxStack} &middot; [C] CONSUME</div>
           </div>
-          <div class="talisman-desc">${t.desc}</div>
-          <div class="talisman-lore">${t.lore}</div>
-        `;
-        if (unlocked) {
-          const btn = card.querySelector('button');
-          btn.addEventListener('click', () => {
-            this.inventory.toggleEquipTalisman(tid);
-            this.render();
-            if (this.onTalismanChange) this.onTalismanChange();
-          });
-        }
-        this.talismanListEl.appendChild(card);
-      }
-    }
-
-    // M23: Secret Martial Arts Manuals ([R] Ultimate) Section
-    this._renderManualsSection(st);
-
-    // M16: 4-Piece Murim Armor Forge & Equipment Section
-    this._renderArmorSection(st);
-
-    this.listEl.innerHTML = '';
-
-    for (const id of WEAPON_IDS) {
-      const w = WEAPON_CATALOG[id];
-      const unlocked = this.inventory.isUnlocked(id);
-      const lvl = this.inventory.getUpgradeLevel(id);
-      const realm = WEAPON_REALM_TIERS[lvl] || WEAPON_REALM_TIERS[0];
-      const nextRealm = WEAPON_REALM_TIERS[Math.min(MAX_UPGRADE_LEVEL, lvl + 1)] || realm;
-      const isPrimary = st.primarySlot === id;
-      const isSecondary = st.secondarySlot === id;
-      const cost = this.inventory.getNextUpgradeCost(id);
-      const canUpg = this.inventory.canUpgrade(id);
-
-      const curAtk = Math.round(w.baseAtk * realm.atkMult);
-      const curPos = Math.round(w.basePosture * realm.posMult);
-      const nextAtk = Math.round(w.baseAtk * nextRealm.atkMult);
-      const nextPos = Math.round(w.basePosture * nextRealm.posMult);
-
-      const tierNote = `${realm.shortName} · ${realm.name} (${realm.atkMult.toFixed(2)}×)`;
-
-      const card = document.createElement('div');
-      card.className = `armory-item${unlocked ? '' : ' locked'}${isPrimary || isSecondary ? ' equipped' : ''}`;
-
-      const badgeText = isPrimary ? 'SLOT I' : isSecondary ? 'SLOT II' : unlocked ? realm.shortName : 'LOCKED';
-
-      card.innerHTML = `
-        <div class="armory-item-head">
-          <div class="armory-whead-wrap">
-            <span class="armory-wpn-icon" style="color:${realm.color}">${getWeaponSvgIcon(id)}</span>
-            <div>
-              <span class="armory-wname">${w.name}${unlocked ? ` <span class="armory-plus" style="color:${realm.color}">${realm.shortName}</span>` : ''}</span>
-              <span class="armory-tier" style="${unlocked ? `color:${realm.color}` : ''}">${unlocked ? tierNote : w.source}</span>
-            </div>
-          </div>
-          ${badgeText ? `<span class="armory-slot-pill ${unlocked ? '' : 'locked-pill'}">${badgeText}</span>` : ''}
         </div>
-        <div class="armory-desc">${w.desc}</div>
-        <div class="armory-stats">
-          <span>ATK <b>${curAtk}</b>${cost && unlocked ? ` → <b class="stat-up">${nextAtk}</b>` : ''}</span>
-          <span>SPD <b>${(w.spdRating || 1.0).toFixed(2)}×</b></span>
-          <span>POSTURE <b>${curPos}</b>${cost && unlocked ? ` → <b class="stat-up">${nextPos}</b>` : ''}</span>
-          <span>RANGE <b>${(w.rangeMeters || 3.0).toFixed(1)}m</b></span>
-          <span>CRIT <b>${Math.round((w.critChance || 0.12) * 100)}%</b></span>
-          <span>SCALE <b>${w.scaling || 'STR'}</b></span>
+        <div class="insp-bars">
+          ${renderStatBar('POUCH STACK', `${count} / ${p.maxStack}`, (count / p.maxStack) * 100, '', r.color)}
+          ${renderStatBar('DURATION', p.duration ? `${p.duration}s` : 'INSTANT / PERM', p.duration ? (p.duration / 45) * 100 : 100, '', '#f2bf48')}
         </div>
+        <div class="insp-desc">${p.desc}</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
       `;
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
+      const eqBtn = document.createElement('button');
+      eqBtn.type = 'button';
+      eqBtn.className = `armory-btn full-w${isActive ? ' active' : ''}`;
+      eqBtn.textContent = isActive ? 'ACTIVE ON [C] POUCH ✓' : 'SET ACTIVE ON [C] POUCH';
+      eqBtn.addEventListener('click', () => {
+        this.inventory.state.activePillId = p.id;
+        this.inventory.save();
+        this.render();
+      });
+      act.append(eqBtn);
+      return;
+    }
 
+    if (sel.kind === 'talisman') {
+      const t = TALISMAN_CATALOG[sel.id] || TALISMAN_CATALOG[TALISMAN_IDS[0]];
+      const unlocked = this.inventory.isTalismanUnlocked(t.id);
+      const equipped = this.inventory.hasTalisman(t.id);
+      const r = getRarityMeta(TALISMAN_RARITY[t.id] || 3);
+
+      this.inspectorEl.innerHTML = `
+        <div class="insp-hero" style="--rarity-color:${r.color};--rarity-bg:${r.bg}">
+          <div class="insp-icon-frame">${getItemSvgIcon('talisman', t.id)}</div>
+          <div class="insp-titles">
+            <span class="insp-rarity-tag">BOSS TALISMAN · SEAL ${t.seal}</span>
+            <div class="insp-name">${t.name}</div>
+            <div class="insp-sub">${unlocked ? `TROPHY OF ${t.bossName.toUpperCase()}` : `DEFEAT ${t.bossName.toUpperCase()}`}</div>
+          </div>
+        </div>
+        <div class="insp-desc">${t.desc}</div>
+        <div class="insp-lore">${t.lore}</div>
+        <div class="insp-actions" id="insp-actions-wrap"></div>
+      `;
+      const act = this.inspectorEl.querySelector('#insp-actions-wrap');
       if (unlocked) {
-        const actions = document.createElement('div');
-        actions.className = 'armory-actions';
-
-        const btn1 = document.createElement('button');
-        btn1.type = 'button';
-        btn1.className = `armory-btn${isPrimary ? ' active' : ''}`;
-        btn1.textContent = isPrimary ? 'SLOT I ✓' : 'EQUIP I';
-        btn1.addEventListener('click', () => {
-          this.inventory.equipSlot(0, id);
-          this.render();
-          if (this.onLoadoutChange) this.onLoadoutChange();
-        });
-
-        const btn2 = document.createElement('button');
-        btn2.type = 'button';
-        btn2.className = `armory-btn${isSecondary ? ' active' : ''}`;
-        btn2.textContent = isSecondary ? 'SLOT II ✓' : 'EQUIP II';
-        btn2.addEventListener('click', () => {
-          this.inventory.equipSlot(1, id);
-          this.render();
-          if (this.onLoadoutChange) this.onLoadoutChange();
-        });
-
-        const upgBtn = document.createElement('button');
-        upgBtn.type = 'button';
-        upgBtn.className = `armory-btn forge-btn${canUpg ? '' : ' disabled'}`;
-        if (!cost) {
-          upgBtn.textContent = 'PINNACLE SOVEREIGN (MAX)';
-          upgBtn.disabled = true;
-        } else {
-          upgBtn.textContent = `ASCEND ${nextRealm.shortName} (${cost.stones} Stone · ${cost.ink} Ink)`;
-          upgBtn.disabled = !canUpg;
-          upgBtn.addEventListener('click', () => {
-            if (this.inventory.upgradeWeapon(id)) {
-              this.render();
-              if (this.onUpgrade) this.onUpgrade(id, this.inventory.getUpgradeLevel(id));
-            }
-          });
-        }
-
-        actions.append(btn1, btn2, upgBtn);
-        card.appendChild(actions);
-      } else {
-        const unlockCost = this.inventory.getWeaponUnlockCost(id);
-        if (unlockCost) {
-          const canUnlock = this.inventory.canUnlockWeapon(id);
-          const actions = document.createElement('div');
-          actions.className = 'armory-actions';
-          const craftBtn = document.createElement('button');
-          craftBtn.type = 'button';
-          craftBtn.className = `armory-btn forge-btn${canUnlock ? '' : ' disabled'}`;
-          craftBtn.disabled = !canUnlock;
-          const stonePart = unlockCost.stones > 0 ? `${unlockCost.stones} Stone · ` : '';
-          craftBtn.textContent = `FORGE WEAPON (${stonePart}${unlockCost.ink} Ink)`;
-          craftBtn.addEventListener('click', () => {
-            if (this.inventory.unlockWeaponWithInk(id)) {
-              this.render();
-              if (this.onLoadoutChange) this.onLoadoutChange();
-            }
-          });
-          actions.appendChild(craftBtn);
-          card.appendChild(actions);
-        }
-      }
-
-      this.listEl.appendChild(card);
-    }
-  }
-
-  _renderManualsSection(st) {
-    if (!this.manualListEl) return;
-    this.manualListEl.innerHTML = '';
-    const eqId = st.equippedManualId || 'galeBladeCrescent';
-
-    for (const id of MARTIAL_MANUAL_IDS) {
-      const m = MARTIAL_MANUALS[id];
-      const unlocked = this.inventory.isManualUnlocked(id);
-      const equipped = eqId === id;
-      const canBuy = !unlocked && m.costInk > 0 && st.spiritInk >= m.costInk;
-
-      const card = document.createElement('div');
-      card.className = `talisman-card${unlocked ? '' : ' locked'}${equipped ? ' equipped' : ''}`;
-      card.style.setProperty('--talisman-color', m.color);
-      card.innerHTML = `
-        <div class="talisman-head">
-          <span class="talisman-seal" style="border-color:${m.color}; color:${m.color}">${m.seal}</span>
-          <div class="talisman-titles">
-            <div class="talisman-name">${m.name}</div>
-            <div class="talisman-source" style="color:${m.color}">${m.tierLabel} · ${m.damageMult.toFixed(1)}× DMG · ${m.cooldown}s CD</div>
-          </div>
-          ${
-            unlocked
-              ? `<button type="button" class="armory-btn${equipped ? ' active' : ''}">${equipped ? 'EQUIPPED [R] ✓' : 'EQUIP [R]'}</button>`
-              : m.costInk > 0
-                ? `<button type="button" class="armory-btn forge-btn${canBuy ? '' : ' disabled'}" ${canBuy ? '' : 'disabled'}>LEARN (${m.costInk} Ink)</button>`
-                : `<span class="armory-slot-pill locked-pill">HIDDEN CHEST</span>`
-          }
-        </div>
-        <div class="talisman-desc">${m.desc}</div>
-        <div class="talisman-lore">${unlocked ? `Origin: ${m.source}` : `Hidden Location: ${m.source}`}</div>
-      `;
-      const btn = card.querySelector('button');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          if (unlocked) {
-            this.inventory.equipManual(id);
-          } else {
-            this.inventory.buyManual(id);
-          }
-          this.render();
-          if (this.onManualChange) this.onManualChange(this.inventory.getEquippedManual());
-        });
-      }
-      this.manualListEl.appendChild(card);
-    }
-  }
-
-  _renderArmorSection(st) {
-    if (!this.armorListEl) return;
-    const eq = st.equippedArmor || {
-      head: 'initiate',
-      chest: 'initiate',
-      bracers: 'initiate',
-      greaves: 'initiate',
-    };
-    const mods = this.inventory.getArmorModifiers();
-
-    if (this.armorSummaryEl) {
-      const bonusTags = [];
-      if (mods.hpMult > 1.001) bonusTags.push(`+${Math.round((mods.hpMult - 1) * 100)}% HP`);
-      if (mods.speedMult > 1.01) bonusTags.push(`+${Math.round((mods.speedMult - 1) * 100)}% SPD`);
-      if (mods.postureDefMult > 1.001)
-        bonusTags.push(`+${Math.round((mods.postureDefMult - 1) * 100)}% POSTURE DEF`);
-      if (mods.qiCritMult > 1.001)
-        bonusTags.push(`+${Math.round((mods.qiCritMult - 1) * 100)}% QI/CRIT`);
-
-      this.armorSummaryEl.innerHTML = `
-        <div class="armor-equipped-pills">
-          ${ARMOR_SLOTS.map(
-            (slot) =>
-              `<span class="armor-eq-pill"><b>${ARMOR_SLOT_LABELS[slot]}:</b> ${(ARMOR_SETS[eq[slot]] || ARMOR_SETS.initiate).shortName}</span>`
-          ).join('')}
-        </div>
-        <div class="armor-bonus-pills">
-          ${bonusTags.length ? bonusTags.map((b) => `<span class="armor-bonus-tag">${b}</span>`).join('') : '<span class="armor-bonus-tag muted">BASE ROBES</span>'}
-        </div>
-      `;
-    }
-
-    this.armorListEl.innerHTML = '';
-    for (const setId of ARMOR_SET_IDS) {
-      const set = ARMOR_SETS[setId];
-      const equippedCount = ARMOR_SLOTS.filter((slot) => eq[slot] === setId).length;
-      const card = document.createElement('div');
-      card.className = `armor-set-card${equippedCount > 0 ? ' equipped' : ''}`;
-      card.innerHTML = `
-        <div class="armor-set-head">
-          <div class="armor-set-title-wrap">
-            <span class="armor-swatch" style="background:${set.swatch}; border-color:${set.trimSwatch}"></span>
-            <div>
-              <div class="armory-wname">${set.name}</div>
-              <div class="armory-tier">${set.tier} SET${equippedCount > 0 ? ` · ${equippedCount}/4 EQUIPPED` : ''}</div>
-            </div>
-          </div>
-        </div>
-        <div class="armory-desc">${set.bonusSummary}</div>
-        <div class="armor-slot-grid"></div>
-      `;
-
-      const slotGrid = card.querySelector('.armor-slot-grid');
-      for (const slot of ARMOR_SLOTS) {
-        const unlocked = this.inventory.isArmorUnlocked(setId, slot);
-        const isEq = eq[slot] === setId;
-        const cost = this.inventory.getArmorCraftCost(setId, slot);
-        const canCraft = this.inventory.canCraftArmor(setId, slot);
-
         const btn = document.createElement('button');
         btn.type = 'button';
-        if (unlocked) {
-          btn.className = `armory-btn armor-slot-btn${isEq ? ' active' : ''}`;
-          btn.textContent = isEq
-            ? `${ARMOR_SLOT_LABELS[slot]} ✓`
-            : `EQUIP ${ARMOR_SLOT_LABELS[slot]}`;
-          btn.addEventListener('click', () => {
-            if (this.inventory.equipArmor(slot, setId)) {
-              this.render();
-              if (this.onArmorChange) this.onArmorChange(set, slot, false);
-            }
-          });
-        } else {
-          btn.className = `armory-btn forge-btn armor-slot-btn${canCraft ? '' : ' disabled'}`;
-          btn.disabled = !canCraft;
-          btn.textContent = `CRAFT ${ARMOR_SLOT_LABELS[slot]} (${cost.stones}S · ${cost.ink}I)`;
-          btn.addEventListener('click', () => {
-            if (this.inventory.craftArmor(setId, slot)) {
-              this.render();
-              if (this.onArmorChange) this.onArmorChange(set, slot, true);
-            }
-          });
-        }
-        slotGrid.appendChild(btn);
+        btn.className = `armory-btn full-w${equipped ? ' active' : ' forge-btn'}`;
+        btn.textContent = equipped ? 'ATTUNED ✓ (CLICK TO REMOVE)' : `ATTUNE TALISMAN (${st.equippedTalismans.length}/${MAX_EQUIPPED_TALISMANS})`;
+        btn.addEventListener('click', () => {
+          this.inventory.toggleEquipTalisman(t.id);
+          this.render();
+          if (this.onTalismanChange) this.onTalismanChange();
+        });
+        act.append(btn);
+      } else {
+        const note = document.createElement('div');
+        note.className = 'insp-lock-note';
+        note.textContent = `SEALED · VANQUISH ${t.bossName.toUpperCase()}`;
+        act.append(note);
       }
-
-      this.armorListEl.appendChild(card);
     }
   }
 }

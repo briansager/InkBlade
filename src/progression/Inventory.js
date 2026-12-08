@@ -903,6 +903,7 @@ export class Inventory {
     let blueprintNote = null;
     let unlockedManualName = null;
     let elixirGranted = false;
+    const lootItems = [];
 
     if (reward.weaponId && !this.isUnlocked(reward.weaponId)) {
       this.state.unlockedWeapons.push(reward.weaponId);
@@ -912,6 +913,14 @@ export class Inventory {
       } else if (this.state.secondarySlot === 'barehanded') {
         this.state.secondarySlot = reward.weaponId;
       }
+      lootItems.push({
+        category: 'weapon',
+        id: reward.weaponId,
+        name: WEAPON_CATALOG[reward.weaponId].shortName,
+        sub: 'WEAPON UNLOCKED',
+        qty: 1,
+        tier: Math.min(5, (reward.blueprintLevel || 0) + 1),
+      });
     }
     // M23: Tier III-V Weapon Blueprints automatically elevate a weapon to that Realm Tier!
     if (reward.weaponId && reward.blueprintLevel) {
@@ -920,12 +929,29 @@ export class Inventory {
         this.state.upgradeLevels[reward.weaponId] = Math.min(MAX_UPGRADE_LEVEL, reward.blueprintLevel);
         const tierDef = WEAPON_REALM_TIERS[this.state.upgradeLevels[reward.weaponId]];
         blueprintNote = `${WEAPON_CATALOG[reward.weaponId].shortName} → ${tierDef.shortName} (${tierDef.name})`;
+        lootItems.push({
+          category: 'weapon',
+          id: reward.weaponId,
+          name: `${WEAPON_CATALOG[reward.weaponId].shortName} ${tierDef.shortName}`,
+          sub: `${tierDef.name} BLUEPRINT`,
+          qty: 1,
+          tier: tierDef.tier,
+        });
       }
     }
     // M23: Secret Martial Arts Manual Discovery
     if (reward.manualId && MARTIAL_MANUALS[reward.manualId]) {
       if (this.unlockManual(reward.manualId)) {
-        unlockedManualName = MARTIAL_MANUALS[reward.manualId].name;
+        const mDef = MARTIAL_MANUALS[reward.manualId];
+        unlockedManualName = mDef.name;
+        lootItems.push({
+          category: 'manual',
+          id: reward.manualId,
+          name: mDef.shortName,
+          sub: 'SECRET ART [R]',
+          qty: 1,
+          tier: mDef.tier,
+        });
       }
     }
     // M23: Permanent Cultivation Elixir (+1 Nine-Heavens Marrow Elixir)
@@ -936,10 +962,48 @@ export class Inventory {
         (this.state.pills.jiutianSui || 0) + 1
       );
       elixirGranted = true;
+      lootItems.push({
+        category: 'pill',
+        id: 'jiutianSui',
+        name: 'MARROW ELIXIR',
+        sub: '+1 ATTR · +25 MAX HP',
+        qty: 1,
+        tier: 5,
+      });
     }
-    if (reward.stones) this.state.forgingStones += reward.stones;
-    if (reward.ink) this.state.spiritInk += reward.ink;
-    if (reward.dew) this.state.gourdDew += reward.dew;
+    if (reward.dew) {
+      this.state.gourdDew += reward.dew;
+      lootItems.push({
+        category: 'material',
+        id: 'gourdDew',
+        name: 'GOURD DEW',
+        sub: 'UPGRADE GOURD',
+        qty: reward.dew,
+        tier: 3,
+      });
+    }
+    if (reward.stones) {
+      this.state.forgingStones += reward.stones;
+      lootItems.push({
+        category: 'material',
+        id: 'forgingStone',
+        name: 'FORGING STONES',
+        sub: 'REALM FORGE ORE',
+        qty: reward.stones,
+        tier: chestDef.tier >= 4 ? 4 : 2,
+      });
+    }
+    if (reward.ink) {
+      this.state.spiritInk += reward.ink;
+      lootItems.push({
+        category: 'material',
+        id: 'spiritInk',
+        name: 'SPIRIT INK',
+        sub: 'JIANGHU CURRENCY',
+        qty: reward.ink,
+        tier: 1,
+      });
+    }
 
     this.save();
     return {
@@ -950,6 +1014,7 @@ export class Inventory {
       stones: reward.stones || 0,
       ink: reward.ink || 0,
       dew: reward.dew || 0,
+      lootItems,
     };
   }
 

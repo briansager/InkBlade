@@ -168,7 +168,15 @@
 
 ---
 
+### M24: Icon-First "Gamey" SVG Grid UI Overhaul & 5 Distinct 3D Chest Designs ✅ Complete
+- **5 Sculpted 3D Chest Designs & Icon+Rarity Loot Popups (`OpenWorld.js`, `Inventory.js`, `main.js`, `index.html`, `styles.css`)**: Replaced uniform world chests across all 18 treasure locations with 5 tiered 3D models featuring hinged animated lids and floating shimmer motes — **Weathered Bamboo Coffer** *(Tier I)*, **Reinforced Iron Strongbox** *(Tier II)*, **Carved Jade Reliquary** *(Tier III)*, **Obsidian Demon-Seal Chest** *(Tier IV)*, and **Gilded Sovereign Treasury** *(Tier V)* — paired with an animated Icon + Rarity Loot Toast Stack on open.
+- **Centralized SVG Game Icon Library (`IconLibrary.js`)**: Built a unified `getItemSvgIcon(category, id)` vector icon library and 5-tier rarity system (**Mortal Slate**, **Earth Jade**, **Sky Azure**, **Saint Gold**, **Sovereign Crimson**) covering Barehanded + all 8 Murim weapons, all 4 armor slots, all 5 Enhancement Pills + Healing Gourd, all 5 `[R]` Secret Martial Manuals, all 9 Boss Talismans, forging materials, mounts, attributes, and skill nodes.
+- **Icon-First RPG Grid Armory & Stat Inspector (`BlacksmithUI.js`, `index.html`, `styles.css`)**: Overhauled `[I]` Armory into a tabbed 2-column visual RPG grid (**Weapons & Manuals**, **4-Piece Armor**, **Pills & Talismans**) with rarity-framed SVG tiles, corner badges (`T1`–`T5`, `I`, `II`, `[R]`, `EQ`), and a compact visual stat-bar inspector displaying live upgrade deltas and 1-click Forge/Equip actions.
+- **Visual Meridian Constellation Skill Tree (`SkillTreeUI.js`, `styles.css`)**: Rebuilt `[K]` Cultivation & Skill Tree into an interactive Meridian Constellation diagram with circular SVG skill nodes radiating from a central **Dantian (`丹田`)** core along glowing Qi meridian lines, paired with compact icon + numeric stat pills (`VIT`, `STR`, `AGI`, `SPI`).
+- **Icon-Tile Village Shops, Stables & Faction Quartermasters (`NPCInteractionUI.js`, `FactionUI.js`, `styles.css`)**: Upgraded Alchemist Pill Shops, Merchants, Stablemasters, and Faction Quartermasters to rarity-framed SVG icon tiles with stack counters and compact numeric stat tags.
+
+---
+
 ## Upcoming Milestones (Queued)
 
-- **Milestone 24**: Icon-First "Gamey" SVG Grid UI Overhaul (Inventory, Armory, Skill Tree & Shops).
-- **Milestone 25**: Jianghu Chronicle Quests (`[J]`), Day/Night Weather, Photo Mode (`[P]`) & Portfolio Handoff.
+- **Milestone 25**: Jianghu Regressor Chronicle Quests (`[J]`), Day/Night & Weather Atmosphere, Boss Intro Cinematics, Sumi-e Photo Mode (`[P]`) & Portfolio Handoff.

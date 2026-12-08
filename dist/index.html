@@ -8,8 +8,8 @@
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
     <title>InkBlade — Wuxia Boss Rush</title>
-    <script type="module" crossorigin src="/InkBlade/assets/index-Cc0mbomq.js"></script>
-    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-C70DuQc2.css">
+    <script type="module" crossorigin src="/InkBlade/assets/index-DJoWm_mm.js"></script>
+    <link rel="stylesheet" crossorigin href="/InkBlade/assets/index-xLzK0aFQ.css">
   </head>
   <body>
     <!-- Inline SVG Sumi-e Brush-Stroke Clip-Path for Ink-Bleed HUD Bars -->
@@ -173,37 +173,28 @@
 
     <!-- Wayfarer Blacksmith & Armory Overlay (E at Blacksmith or I anytime) -->
     <div id="blacksmith-overlay" class="pause-overlay hidden">
-      <div class="armory-card">
+      <div class="armory-card armory-rpg-card">
         <div class="armory-header">
           <div>
             <div class="armory-title">INK BLACKSMITH &amp; ARMORY</div>
-            <div class="armory-sub">5-TIER REALM WEAPONS &middot; SECRET MANUALS [R] &middot; ARMOR</div>
+            <div class="armory-sub">5-TIER REALM ARSENAL &middot; SECRET MANUALS [R] &middot; 4-PIECE ARMOR</div>
           </div>
           <div class="armory-resources">
             <div class="res-pill">SPIRIT INK <span id="armory-ink">100</span></div>
-            <div class="res-pill gold">FORGING STONES <span id="armory-stones">1</span></div>
-            <div class="res-pill jade">GOURD DEW <span id="armory-dew">0</span></div>
+            <div class="res-pill gold">STONES <span id="armory-stones">1</span></div>
+            <div class="res-pill jade">DEW <span id="armory-dew">0</span></div>
           </div>
         </div>
 
-        <div id="armory-gourd-bar" class="armory-gourd-bar"></div>
+        <div id="armory-tabs" class="armory-rpg-tabs">
+          <button type="button" class="armory-btn active" data-armory-tab="weapons">WEAPONS &amp; MANUALS</button>
+          <button type="button" class="armory-btn" data-armory-tab="armor">4-PIECE ARMOR</button>
+          <button type="button" class="armory-btn" data-armory-tab="items">PILLS &amp; TALISMANS</button>
+        </div>
 
-        <div class="armory-scroll-body">
-          <div class="st-section-label">SECRET MARTIAL ARTS MANUALS ([R] ULTIMATE)</div>
-          <div id="armory-manual-list" class="talisman-grid"></div>
-
-          <div class="st-section-label">MURIM ARMOR FORGE &amp; EQUIPMENT (4 SLOTS)</div>
-          <div id="armory-armor-summary" class="armor-summary-bar"></div>
-          <div id="armory-armor-list" class="armor-set-grid"></div>
-
-          <div class="st-section-label">WEAPONS &amp; FORGING</div>
-          <div id="armory-weapon-list" class="armory-weapon-list"></div>
-
-          <div class="talisman-section-head">
-            <span class="st-section-label">BOSS TALISMAN ATTUNEMENT</span>
-            <span id="armory-talisman-count" class="talisman-count">0 / 2 ATTUNED</span>
-          </div>
-          <div id="armory-talisman-list" class="talisman-grid"></div>
+        <div class="armory-split-body">
+          <div id="armory-grid-pane" class="armory-grid-pane"></div>
+          <div id="armory-inspector" class="armory-inspector-pane"></div>
         </div>
 
         <div class="armory-footer">
@@ -588,8 +579,9 @@
     </div>
     <div id="floating-damage-layer" class="floating-damage-layer" aria-hidden="true"></div>
 
-    <!-- Gamepad / System Toast -->
+    <!-- Gamepad / System Toast & M24 Icon+Rarity Chest Loot Popup Stack -->
     <div id="toast-banner" class="toast-banner" aria-live="polite"></div>
+    <div id="loot-toast-stack" class="loot-toast-stack" aria-live="polite"></div>
 
     <!-- Ink Healing Gourd HUD Widget (Beside Player HP Bar) -->
     <div id="gourd-hud" class="gourd-hud hud-hidden" aria-label="Ink Healing Gourd">

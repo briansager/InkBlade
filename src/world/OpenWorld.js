@@ -1698,45 +1698,187 @@ export class OpenWorld {
   }
 
   _buildTreasureChests() {
-    const chestMat = new THREE.MeshStandardMaterial({ color: 0x261d19, roughness: 0.68, metalness: 0.22 });
-    const tierColors = {
-      1: 0xe6b347,
-      2: 0x52c88a,
-      3: 0x48b8ff,
-      4: 0xc262ff,
-      5: 0xff4658,
+    // M24: 5 Distinct Sculpted 3D Chest Designs matched to Tier 1..5 with animated hinged lids & shimmer motes!
+    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x6f8c4a, roughness: 0.78 });
+    const twineMat = new THREE.MeshStandardMaterial({ color: 0xb8965c, roughness: 0.92 });
+    const oakMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.82 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x262a32, roughness: 0.45, metalness: 0.78 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xdca83b, roughness: 0.32, metalness: 0.82 });
+    const jadeMat = new THREE.MeshStandardMaterial({ color: 0x1e8c6e, roughness: 0.36, metalness: 0.25 });
+    const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x181124, roughness: 0.34, metalness: 0.52 });
+    const demonRuneMat = new THREE.MeshBasicMaterial({ color: 0xd840ff });
+    const lacquerMat = new THREE.MeshStandardMaterial({ color: 0x8e1822, roughness: 0.32, metalness: 0.36 });
+    const imperialGoldMat = new THREE.MeshStandardMaterial({ color: 0xf4c44e, roughness: 0.24, metalness: 0.9 });
+
+    const tierBeacons = {
+      1: 0xf2c66d, // Warm lantern gold (Bamboo Coffer)
+      2: 0x68d49c, // Earth jade-steel (Iron Strongbox)
+      3: 0x42e0b4, // Luminous jade (Carved Jade Reliquary)
+      4: 0xc848ff, // Crimson-violet Qi (Obsidian Demon-Seal)
+      5: 0xffd248, // Radiant Sovereign Gold (Gilded Imperial Treasury)
     };
 
-    TREASURE_CHESTS.forEach((def) => {
+    TREASURE_CHESTS.forEach((def, idx) => {
       const root = new THREE.Group();
       const y = getGroundOnlyHeight(def.x, def.z);
       root.position.set(def.x, y - 0.04, def.z);
-      const tier = def.tier || 1;
-      const accentHex = tierColors[tier] || 0xe6b347;
-      const trimMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.32, metalness: 0.78 });
-
-      const scale = tier >= 4 ? 1.25 : tier >= 3 ? 1.12 : 1.0;
+      const tier = Math.max(1, Math.min(5, def.tier || 1));
+      const accentHex = tierBeacons[tier] || 0xf2c66d;
+      const scale = tier === 5 ? 1.32 : tier === 4 ? 1.22 : tier === 3 ? 1.14 : tier === 2 ? 1.06 : 1.0;
       root.scale.setScalar(scale);
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.64, 0.72), chestMat);
-      base.position.y = 0.28;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      root.add(base);
-
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, 0.76), trimMat);
-      band.position.y = 0.52;
-      root.add(band);
 
       const lidPivot = new THREE.Group();
       lidPivot.position.set(0, 0.58, -0.36);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.26, 0.74), chestMat);
-      lid.position.set(0, 0.13, 0.36);
-      lid.castShadow = true;
-      lidPivot.add(lid);
+
+      if (tier === 1) {
+        // 1. WEATHERED BAMBOO COFFER (Woven slats, twine bindings & warm lantern glow)
+        const core = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.58, 0.68), bambooMat);
+        core.position.y = 0.29;
+        core.castShadow = true;
+        core.receiveShadow = true;
+        root.add(core);
+        for (let r = 0; r < 4; r++) {
+          const slat = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.12, 6), bambooMat);
+          slat.rotation.z = Math.PI * 0.5;
+          slat.position.set(0, 0.12 + r * 0.14, 0.35);
+          root.add(slat);
+        }
+        [-0.36, 0.36].forEach((bx) => {
+          const twine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.74), twineMat);
+          twine.position.set(bx, 0.31, 0);
+          root.add(twine);
+        });
+        const lidCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.1, 8, 1, false, 0, Math.PI), bambooMat);
+        lidCyl.rotation.z = Math.PI * 0.5;
+        lidCyl.position.set(0, 0.0, 0.36);
+        lidCyl.castShadow = true;
+        lidPivot.add(lidCyl);
+        const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 7), new THREE.MeshBasicMaterial({ color: 0xffd074 }));
+        clasp.position.set(0, 0.04, 0.72);
+        clasp.userData.skipInkOutline = true;
+        lidPivot.add(clasp);
+      } else if (tier === 2) {
+        // 2. REINFORCED IRON STRONGBOX (Oak chest, dark iron straps, brass rivets & heavy lockplate)
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.62, 0.74), oakMat);
+        base.position.y = 0.31;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        root.add(base);
+        [-0.44, 0, 0.44].forEach((bx) => {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.66, 0.78), ironMat);
+          strap.position.set(bx, 0.32, 0);
+          root.add(strap);
+        });
+        const lockplate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.08), brassMat);
+        lockplate.position.set(0, 0.44, 0.39);
+        root.add(lockplate);
+        [[-0.5, 0.16], [0.5, 0.16], [-0.5, 0.48], [0.5, 0.48]].forEach(([rx, ry]) => {
+          const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 6), brassMat);
+          rivet.position.set(rx, ry, 0.39);
+          root.add(rivet);
+        });
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.26, 0.76), oakMat);
+        lid.position.set(0, 0.13, 0.36);
+        lid.castShadow = true;
+        const lidBand = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 0.8), ironMat);
+        lidBand.position.set(0, 0.24, 0.36);
+        lidPivot.add(lid, lidBand);
+      } else if (tier === 3) {
+        // 3. CARVED JADE RELIQUARY (Luminous emerald stone coffer, gold filigree & lotus finial)
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.84), brassMat);
+        plinth.position.y = 0.07;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.74), jadeMat);
+        body.position.y = 0.38;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        const filigree = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.1, 0.8), brassMat);
+        filigree.position.y = 0.54;
+        const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshBasicMaterial({ color: 0x62ffd0 }));
+        jewel.position.set(0, 0.42, 0.4);
+        jewel.userData.skipInkOutline = true;
+        root.add(plinth, body, filigree, jewel);
+
+        const lidLow = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 0.78), jadeMat);
+        lidLow.position.set(0, 0.1, 0.36);
+        const lidTop = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 0.54), brassMat);
+        lidTop.position.set(0, 0.24, 0.36);
+        const lotusFinial = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: 0x58ffd2 }));
+        lotusFinial.position.set(0, 0.38, 0.36);
+        lotusFinial.userData.skipInkOutline = true;
+        lidPivot.add(lidLow, lidTop, lotusFinial);
+      } else if (tier === 4) {
+        // 4. OBSIDIAN DEMON-SEAL CHEST (Spiked obsidian coffer bound in glowing crimson-violet Qi talismans)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.64, 0.78), obsidianMat);
+        body.position.y = 0.32;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        root.add(body);
+        [[-0.58, -0.38], [0.58, -0.38], [-0.58, 0.38], [0.58, 0.38]].forEach(([sx, sz]) => {
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 4), ironMat);
+          spike.position.set(sx, 0.66, sz);
+          root.add(spike);
+        });
+        const sealA = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.08, 0.82), demonRuneMat);
+        sealA.position.y = 0.44;
+        sealA.userData.skipInkOutline = true;
+        const sealCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xff3668 }));
+        sealCore.position.set(0, 0.44, 0.42);
+        sealCore.userData.skipInkOutline = true;
+        root.add(sealA, sealCore);
+
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.28, 0.82), obsidianMat);
+        lid.position.set(0, 0.14, 0.36);
+        lid.castShadow = true;
+        const runeCross = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.86), demonRuneMat);
+        runeCross.position.set(0, 0.15, 0.36);
+        runeCross.userData.skipInkOutline = true;
+        lidPivot.add(lid, runeCross);
+      } else {
+        // 5. GILDED SOVEREIGN TREASURY (Imperial gold & crimson lacquer chest with dragon-crest relief)
+        [[-0.52, -0.32], [0.52, -0.32], [-0.52, 0.32], [0.52, 0.32]].forEach(([fx, fz]) => {
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.16, 6), imperialGoldMat);
+          foot.position.set(fx, 0.08, fz);
+          root.add(foot);
+        });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.56, 0.8), lacquerMat);
+        body.position.y = 0.42;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        const goldFrame = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.12, 0.86), imperialGoldMat);
+        goldFrame.position.y = 0.64;
+        const dragonCrest = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 7, 14), imperialGoldMat);
+        dragonCrest.position.set(0, 0.44, 0.42);
+        const crestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: 0xffe478 }));
+        crestCore.position.set(0, 0.44, 0.44);
+        crestCore.userData.skipInkOutline = true;
+        root.add(body, goldFrame, dragonCrest, crestCore);
+
+        lidPivot.position.set(0, 0.68, -0.4);
+        const lidBase = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.22, 0.88), lacquerMat);
+        lidBase.position.set(0, 0.11, 0.4);
+        lidBase.castShadow = true;
+        const eaveRoof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.38, 4), imperialGoldMat);
+        eaveRoof.rotation.y = Math.PI * 0.25;
+        eaveRoof.scale.set(1.22, 1.0, 0.84);
+        eaveRoof.position.set(0, 0.38, 0.4);
+        lidPivot.add(lidBase, eaveRoof);
+      }
+
       root.add(lidPivot);
 
-      const beaconH = tier >= 4 ? 12.5 : tier >= 3 ? 9.5 : 7.5;
+      // Subtle orbiting tier-colored shimmer motes above unopened chests!
+      const moteMat = new THREE.MeshBasicMaterial({ color: accentHex });
+      const motes = [];
+      const moteCount = tier >= 4 ? 4 : 3;
+      for (let m = 0; m < moteCount; m++) {
+        const mote = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), moteMat);
+        mote.position.set(Math.cos((m / moteCount) * Math.PI * 2) * 0.72, 1.15 + m * 0.22, Math.sin((m / moteCount) * Math.PI * 2) * 0.72);
+        mote.userData.skipInkOutline = true;
+        root.add(mote);
+        motes.push(mote);
+      }
+
+      const beaconH = tier >= 5 ? 14.0 : tier >= 4 ? 12.0 : tier >= 3 ? 9.5 : 7.5;
       const beaconMat = new THREE.MeshBasicMaterial({
         color: accentHex,
         transparent: true,
@@ -1748,11 +1890,11 @@ export class OpenWorld {
       beacon.position.y = beaconH * 0.52;
       root.add(beacon);
 
-      this._registerBoxCollider(def.x, def.z, 0.65 * scale, 0.46 * scale, 1.0 * scale, { baseY: y, tag: 'chest' });
+      this._registerBoxCollider(def.x, def.z, 0.68 * scale, 0.48 * scale, 1.05 * scale, { baseY: y, tag: 'chest' });
 
       applyInkOutline(root, { thickness: 0.022 });
       this.group.add(root);
-      this.chests.push({ def, root, lidPivot, beacon, beaconMat, opened: false, lidAngle: 0 });
+      this.chests.push({ def, root, lidPivot, beacon, beaconMat, motes, opened: false, lidAngle: 0, phase: idx * 1.3 });
     });
   }
 
@@ -4237,6 +4379,21 @@ export class OpenWorld {
       if (!c.opened && c.beacon.visible) {
         c.beaconMat.opacity = 0.26 + 0.14 * Math.sin(elapsedTime * 3.4 + i);
         c.beacon.rotation.y += dt * 0.8;
+      }
+      if (c.motes) {
+        for (let m = 0; m < c.motes.length; m++) {
+          const mote = c.motes[m];
+          mote.visible = !c.opened;
+          if (!c.opened) {
+            const a = elapsedTime * 1.4 + (m / c.motes.length) * Math.PI * 2 + (c.phase || 0);
+            mote.position.set(
+              Math.cos(a) * 0.76,
+              1.15 + Math.sin(elapsedTime * 2.5 + m * 1.6) * 0.24 + m * 0.18,
+              Math.sin(a) * 0.76
+            );
+            mote.rotation.y += dt * 2.4;
+          }
+        }
       }
     }
 

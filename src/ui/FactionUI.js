@@ -3,6 +3,7 @@ import {
   FACTION_IDS,
   TRIBUTE_INK_COST,
 } from '../progression/FactionSystem.js';
+import { getItemSvgIcon, getRarityMeta } from './IconLibrary.js';
 
 /**
  * M20: Washi Rice-Paper Murim Factions, Sect Hierarchy, Directives & Quartermaster Modal
@@ -194,29 +195,47 @@ export class FactionUI {
       })
       .join('');
 
-    // 6. Quartermaster Rewards (Respected / Honored Champion)
+    // 6. Quartermaster Rewards (M24: Rarity-Framed SVG Icon Tiles!)
     const rewardsHtml = fac.rewards
       .map((r) => {
         const unlocked = this.factionSystem.hasRankAtLeast(fac.id, r.minRank);
         const canAfford = this.inventory.state.spiritInk >= r.cost;
-        const reqLabel = r.minRank === 'honored' ? 'HONORED CHAMPION' : 'RESPECTED';
+        const reqLabel = r.minRank === 'honored' ? 'HONORED' : 'RESPECTED';
+        const isSignet = Boolean(r.grant && r.grant.talismanId);
+        const isStones = Boolean(r.grant && r.grant.stones);
+        const tier = isSignet ? 5 : isStones ? 3 : 2;
+        const rm = getRarityMeta(tier);
+        const iconHtml = isSignet
+          ? getItemSvgIcon('talisman', r.grant.talismanId)
+          : isStones
+            ? getItemSvgIcon('material', 'forgingStone')
+            : getItemSvgIcon('pill', fac.id === 'orthodox' ? 'juqiDan' : 'xueshaDan');
+        const statTag = isSignet
+          ? 'SECT SIGNET TALISMAN'
+          : isStones
+            ? `+${r.grant.stones} STONES · +${r.grant.dew || 0} DEW`
+            : 'SECT ELIXIR BUNDLE';
         return `
-          <div class="fac-item-card ${unlocked ? '' : 'locked'}">
-            <div class="fac-item-main">
-              <div class="fac-item-top">
-                <span class="fac-rank-req ${unlocked ? 'ok' : ''}">${reqLabel}</span>
-                <span class="fac-item-name">${r.name}</span>
+          <div class="shop-tile-card ${unlocked ? '' : 'locked'}" style="--rarity-color:${rm.color};--rarity-bg:${rm.bg}">
+            <div class="shop-tile-top">
+              <div class="shop-tile-icon">
+                ${iconHtml}
+                <span class="shop-tile-stack">T${tier}</span>
               </div>
-              <div class="fac-item-desc">${r.desc}</div>
+              <div class="shop-tile-info">
+                <div class="shop-tile-name">${r.name}</div>
+                <div class="shop-tile-stat">${statTag}</div>
+                <div class="shop-tile-sub">${reqLabel} RANK</div>
+              </div>
             </div>
             <button
               type="button"
-              class="fac-action-btn ${unlocked && canAfford ? 'gold' : ''}"
+              class="fac-action-btn shop-tile-btn ${unlocked && canAfford ? 'gold' : ''}"
               data-fac-action="buy"
               data-reward-id="${r.id}"
               ${unlocked && canAfford ? '' : 'disabled'}
             >
-              ${unlocked ? `${r.cost} INK` : 'LOCKED'}
+              ${unlocked ? `CLAIM · ${r.cost} INK` : `NEED ${reqLabel}`}
             </button>
           </div>
         `;
@@ -268,7 +287,7 @@ export class FactionUI {
 
       <div class="fac-section">
         <div class="fac-section-title">QUARTERMASTER VAULT (STANDING REWARDS)</div>
-        <div class="fac-item-list">${rewardsHtml}</div>
+        <div class="shop-tile-grid">${rewardsHtml}</div>
       </div>
     `;
 

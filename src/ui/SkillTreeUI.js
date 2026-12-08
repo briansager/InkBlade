@@ -3,6 +3,35 @@ import {
   RESPEC_COST_INK,
   SKILL_BRANCHES,
 } from '../progression/ProgressionSystem.js';
+import { getItemSvgIcon } from './IconLibrary.js';
+
+const ATTR_STYLE = {
+  vitality: { short: 'VIT', perPt: '+18 HP', color: '#42d48f' },
+  might: { short: 'STR', perPt: '+4.5% DMG', color: '#ff5268' },
+  agility: { short: 'AGI', perPt: '+4.5% CRIT', color: '#48b8ff' },
+  spirit: { short: 'SPI', perPt: '+5.5% QI', color: '#f2bf48' },
+};
+
+// Normalized 0..100 constellation node coordinates radiating from Dantian Core (50, 88)
+const MERIDIAN_COORDS = {
+  // Branch 1: Way of the Blade (Left Crimson Constellation Arc)
+  blade_keen: { x: 24, y: 72 },
+  blade_switch: { x: 16, y: 52 },
+  blade_finisher: { x: 22, y: 31 },
+  blade_severance: { x: 14, y: 12 },
+  // Branch 2: Phantom Ghoststep (Center Azure Constellation Spine)
+  ghost_reflex: { x: 50, y: 66 },
+  ghost_mirage: { x: 45, y: 47 },
+  ghost_siphon: { x: 55, y: 29 },
+  ghost_execution: { x: 50, y: 11 },
+  // Branch 3: Iron Posture (Right Antique-Gold Constellation Arc)
+  iron_stance: { x: 76, y: 72 },
+  iron_rebound: { x: 84, y: 52 },
+  iron_resilience: { x: 78, y: 31 },
+  iron_earthshatter: { x: 86, y: 12 },
+};
+
+const DANTIAN_PT = { x: 50, y: 89 };
 
 export class SkillTreeUI {
   constructor({ progression, inventory, player, onChange = null, onClose = null }) {
@@ -82,28 +111,18 @@ export class SkillTreeUI {
     return this.isOpen;
   }
 
-  _getAttrPreview(attrId) {
+  _getAttrCompactPill(attrId) {
     const pm = this.progression.getComputedModifiers();
-    const a = this.progression.state.attributes;
     if (attrId === 'vitality') {
-      const baseHp = 220 + pm.bonusHp;
-      const healPct = Math.round((pm.gourdHealMult - 1) * 100);
-      return `+${pm.bonusHp} HP (${baseHp}) · +${pm.bonusPosture} SHA-CHI · +${healPct}% GOURD`;
+      return `HP ${220 + pm.bonusHp} · +${pm.bonusPosture} QI`;
     }
     if (attrId === 'might') {
-      const dmgPct = Math.round((pm.strAtkMult - 1) * 100);
-      const posPct = Math.round((pm.postureBreakMult - 1) * 100);
-      return `+${dmgPct}% HEAVY/STR DMG · +${posPct}% POSTURE BREAK`;
+      return `+${Math.round((pm.strAtkMult - 1) * 100)}% STR · +${Math.round((pm.postureBreakMult - 1) * 100)}% POS`;
     }
     if (attrId === 'agility') {
-      const dmgPct = Math.round((pm.agiAtkMult - 1) * 100);
-      const spdPct = Math.round((pm.speedMult - 1) * 100);
-      const ifrPct = Math.round((pm.iframeMult - 1) * 100);
-      return `+${dmgPct}% KICK/BLADE/CRIT · +${spdPct}% SPD · +${ifrPct}% I-FRAMES`;
+      return `+${Math.round((pm.agiAtkMult - 1) * 100)}% AGI · +${Math.round((pm.speedMult - 1) * 100)}% SPD`;
     }
-    const spiPct = Math.round((pm.spiAtkMult - 1) * 100);
-    const regPct = Math.round((pm.postureRegenMult - 1) * 100);
-    return `+${spiPct}% QI/SKILL/EXEC DMG · +${regPct}% SHA-CHI REGEN`;
+    return `+${Math.round((pm.spiAtkMult - 1) * 100)}% SPI · +${Math.round((pm.postureRegenMult - 1) * 100)}% REGEN`;
   }
 
   _findSkillMeta(skillId) {
@@ -124,76 +143,115 @@ export class SkillTreeUI {
     if (this.skillPtsEl) this.skillPtsEl.textContent = String(st.skillPoints);
     if (this.inkEl) this.inkEl.textContent = String(this.inventory.state.spiritInk);
 
-    // 1. Render 4 Core Attributes Panel
+    // 1. Compact Icon + Numeric Stat Pills for the 4 Core Attributes
     if (this.attrListEl) {
       this.attrListEl.innerHTML = '';
       Object.values(ATTRIBUTE_META).forEach((meta) => {
         const val = st.attributes[meta.id] || 0;
         const canSpend = st.attributePoints > 0;
-        const row = document.createElement('div');
-        row.className = 'st-attr-card';
-        row.innerHTML = `
-          <div class="st-attr-top">
-            <div>
-              <span class="st-attr-name">${meta.name}</span>
-              <span class="st-attr-val">${val}</span>
+        const as = ATTR_STYLE[meta.id] || ATTR_STYLE.vitality;
+        const card = document.createElement('div');
+        card.className = 'meridian-attr-pill';
+        card.style.setProperty('--attr-color', as.color);
+        card.innerHTML = `
+          <div class="m-attr-icon">${getItemSvgIcon('skill', meta.id)}</div>
+          <div class="m-attr-info">
+            <div class="m-attr-top">
+              <span class="m-attr-code">${as.short}</span>
+              <span class="m-attr-rate">${as.perPt}</span>
+              <span class="m-attr-num">${val}</span>
             </div>
-            <button type="button" class="st-attr-plus" ${canSpend ? '' : 'disabled'}>+1</button>
+            <div class="m-attr-total">${this._getAttrCompactPill(meta.id)}</div>
           </div>
-          <div class="st-attr-preview">${this._getAttrPreview(meta.id)}</div>
-          <div class="st-attr-sub">${meta.summary}</div>
+          <button type="button" class="st-attr-plus" ${canSpend ? '' : 'disabled'}>+1</button>
         `;
-        const btn = row.querySelector('.st-attr-plus');
+        const btn = card.querySelector('.st-attr-plus');
         btn.addEventListener('click', () => {
           if (this.progression.spendAttribute(meta.id)) {
             this.render();
             if (this.onChange) this.onChange('attribute');
           }
         });
-        this.attrListEl.appendChild(row);
+        this.attrListEl.appendChild(card);
       });
     }
 
-    // 2. Render 3-Branch SVG-Connected Skill Tree
+    // 2. Interactive Visual Meridian Constellation Diagram (Glowing SVG Qi Lines + Circular Skill Nodes!)
     if (this.branchesEl) {
       this.branchesEl.innerHTML = '';
+      this.branchesEl.className = 'meridian-constellation-stage';
+
+      // Build glowing SVG Qi-Meridian line overlay (viewBox 0 0 100 100 preserveAspectRatio="none")
+      const lines = [];
       SKILL_BRANCHES.forEach((branch) => {
-        const col = document.createElement('div');
-        col.className = `st-branch st-branch-${branch.id}`;
-        col.style.setProperty('--branch-color', branch.color);
-
-        const header = document.createElement('div');
-        header.className = 'st-branch-header';
-        header.textContent = branch.name;
-        col.appendChild(header);
-
-        const chain = document.createElement('div');
-        chain.className = 'st-node-chain';
-
         branch.nodes.forEach((node, idx) => {
+          const to = MERIDIAN_COORDS[node.id];
+          const from = idx === 0 ? DANTIAN_PT : MERIDIAN_COORDS[branch.nodes[idx - 1].id];
+          if (!to || !from) return;
+          const unlocked = this.progression.hasSkill(node.id);
+          const ready = !unlocked && (idx === 0 || this.progression.hasSkill(branch.nodes[idx - 1].id));
+          const strokeCol = unlocked ? branch.color : ready ? 'rgba(242, 210, 130, 0.52)' : 'rgba(220, 212, 198, 0.16)';
+          const cls = unlocked ? 'meridian-line lit' : ready ? 'meridian-line ready' : 'meridian-line';
+          const mx = (from.x + to.x) * 0.5 + (branch.id === 'blade' ? -3 : branch.id === 'iron' ? 3 : 0);
+          const my = (from.y + to.y) * 0.5;
+          lines.push(
+            `<path class="${cls}" d="M ${from.x} ${from.y} Q ${mx} ${my} ${to.x} ${to.y}" stroke="${strokeCol}" />`
+          );
+        });
+      });
+
+      const svgHtml = `
+        <svg class="meridian-svg-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <circle cx="${DANTIAN_PT.x}" cy="${DANTIAN_PT.y}" r="5.2" fill="rgba(242, 191, 72, 0.14)" stroke="rgba(242, 191, 72, 0.65)" stroke-width="0.45" />
+          ${lines.join('')}
+        </svg>
+      `;
+      this.branchesEl.insertAdjacentHTML('beforeend', svgHtml);
+
+      // Branch Constellation Header Tags
+      const branchHeaders = [
+        { b: SKILL_BRANCHES[0], x: 18 },
+        { b: SKILL_BRANCHES[1], x: 50 },
+        { b: SKILL_BRANCHES[2], x: 82 },
+      ];
+      branchHeaders.forEach(({ b, x }) => {
+        const tag = document.createElement('div');
+        tag.className = 'meridian-branch-tag';
+        tag.style.left = `${x}%`;
+        tag.style.color = b.color;
+        tag.textContent = b.name;
+        this.branchesEl.appendChild(tag);
+      });
+
+      // Central Dantian Qi Core emblem
+      const core = document.createElement('div');
+      core.className = 'meridian-dantian-core';
+      core.style.left = `${DANTIAN_PT.x}%`;
+      core.style.top = `${DANTIAN_PT.y}%`;
+      core.innerHTML = '<span>丹田</span>';
+      this.branchesEl.appendChild(core);
+
+      // 12 Interactive Circular SVG Meridian Nodes
+      SKILL_BRANCHES.forEach((branch) => {
+        branch.nodes.forEach((node, idx) => {
+          const pt = MERIDIAN_COORDS[node.id];
+          if (!pt) return;
           const unlocked = this.progression.hasSkill(node.id);
           const available = this.progression.canUnlockSkill(node.id);
           const selected = this.selectedSkillId === node.id;
 
-          if (idx > 0) {
-            const parentUnlocked = this.progression.hasSkill(branch.nodes[idx - 1].id);
-            const connWrap = document.createElement('div');
-            connWrap.className = `st-connector-wrap${unlocked ? ' lit' : parentUnlocked ? ' ready' : ''}`;
-            connWrap.innerHTML = `
-              <svg class="st-connector-svg" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 0 C10.8 8 13.2 16 12 24" fill="none" stroke-width="2.6" stroke-linecap="round"/>
-              </svg>
-            `;
-            chain.appendChild(connWrap);
-          }
-
           const nodeBtn = document.createElement('button');
           nodeBtn.type = 'button';
-          nodeBtn.className = `st-node${unlocked ? ' unlocked' : available ? ' available' : ' locked'}${selected ? ' selected' : ''}`;
+          nodeBtn.className = `meridian-node${unlocked ? ' unlocked' : available ? ' available' : ' locked'}${selected ? ' selected' : ''}`;
+          nodeBtn.style.left = `${pt.x}%`;
+          nodeBtn.style.top = `${pt.y}%`;
+          nodeBtn.style.setProperty('--branch-color', branch.color);
           nodeBtn.innerHTML = `
-            <span class="st-node-tier">TIER ${idx + 1}</span>
-            <span class="st-node-name">${node.name}</span>
-            <span class="st-node-badge">${unlocked ? 'MASTERED' : available ? 'UNLOCK' : 'SEALED'}</span>
+            <span class="m-node-ring">
+              <span class="m-node-icon">${getItemSvgIcon('skill', node.id)}</span>
+              <span class="m-node-tier">${['I', 'II', 'III', 'IV'][idx]}</span>
+            </span>
+            <span class="m-node-label">${node.name}</span>
           `;
 
           nodeBtn.addEventListener('mouseenter', () => {
@@ -213,11 +271,8 @@ export class SkillTreeUI {
             this.render();
           });
 
-          chain.appendChild(nodeBtn);
+          this.branchesEl.appendChild(nodeBtn);
         });
-
-        col.appendChild(chain);
-        this.branchesEl.appendChild(col);
       });
     }
 
@@ -225,7 +280,7 @@ export class SkillTreeUI {
     if (this.respecBtn) {
       const canRespec = this.progression.canRespec(this.inventory);
       this.respecBtn.disabled = !canRespec;
-      this.respecBtn.textContent = `RESPEC ALL · ${RESPEC_COST_INK} SPIRIT INK`;
+      this.respecBtn.textContent = `RESPEC ALL · ${RESPEC_COST_INK} INK`;
     }
 
     this._renderDetail();
@@ -245,20 +300,20 @@ export class SkillTreeUI {
 
     if (this.detailStatusEl) {
       if (unlocked) {
-        this.detailStatusEl.textContent = 'TECHNIQUE MASTERED';
+        this.detailStatusEl.textContent = 'MERIDIAN OPENED';
       } else if (available) {
-        this.detailStatusEl.textContent = 'READY TO LEARN · 1 SKILL POINT';
+        this.detailStatusEl.textContent = 'READY TO OPEN · 1 SKILL PT';
       } else if (node.requires && !this.progression.hasSkill(node.requires)) {
         const reqMeta = this._findSkillMeta(node.requires);
         this.detailStatusEl.textContent = `REQUIRES: ${reqMeta.node.name.toUpperCase()}`;
       } else {
-        this.detailStatusEl.textContent = 'NEED 1 SKILL POINT (LEVEL UP OR SLAY A NEW BOSS)';
+        this.detailStatusEl.textContent = 'NEED 1 SKILL PT (LEVEL UP OR SLAY A BOSS)';
       }
     }
 
     if (this.unlockBtn) {
       this.unlockBtn.disabled = !available;
-      this.unlockBtn.textContent = unlocked ? 'MASTERED' : 'LEARN TECHNIQUE (1 PT)';
+      this.unlockBtn.textContent = unlocked ? 'OPENED ✓' : 'OPEN MERIDIAN (1 PT)';
     }
   }
 }

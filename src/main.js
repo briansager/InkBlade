@@ -51,6 +51,7 @@ import { NPCInteractionUI } from './ui/NPCInteractionUI.js';
 import { FactionUI } from './ui/FactionUI.js';
 import { CharacterCreator } from './ui/CharacterCreator.js';
 import { Minimap } from './ui/Minimap.js';
+import { getItemSvgIcon, getRarityMeta } from './ui/IconLibrary.js';
 import { FlowMediaManager } from './media/FlowMediaManager.js';
 import { setInkOutlinesEnabled } from './vfx/InkStyle.js';
 
@@ -68,6 +69,7 @@ const statTris = document.getElementById('stat-tris');
 const controlsHint = document.getElementById('controls-hint');
 const weaponKeyEl = document.getElementById('weapon-key');
 const toastBanner = document.getElementById('toast-banner');
+const lootToastStack = document.getElementById('loot-toast-stack');
 const interactPrompt = document.getElementById('interact-prompt');
 const pointerLockPill = document.getElementById('pointer-lock-pill');
 const dojoSelector = document.getElementById('dojo-selector');
@@ -349,6 +351,42 @@ function showToast(text) {
   toastBanner.textContent = text;
   toastBanner.classList.add('visible');
   toastTimer = 2.4;
+}
+
+/**
+ * M24: Crisp Icon + Rarity Loot Popup Toast Stack whenever a 3D Chest is opened!
+ */
+function showLootToastCards(chestName, chestTier, items = []) {
+  if (!lootToastStack || !items || items.length === 0) return;
+  const chestMeta = getRarityMeta(chestTier || 1);
+  const header = document.createElement('div');
+  header.className = 'loot-toast-head';
+  header.style.borderLeftColor = chestMeta.color;
+  header.innerHTML = `<span class="loot-head-tier" style="color:${chestMeta.color}">TIER ${chestMeta.roman}</span><span>${chestName.toUpperCase()}</span>`;
+  lootToastStack.appendChild(header);
+  setTimeout(() => header.remove(), 4200);
+
+  items.forEach((item, idx) => {
+    const r = getRarityMeta(item.tier || 1);
+    const card = document.createElement('div');
+    card.className = 'loot-toast-card';
+    card.style.setProperty('--rarity-color', r.color);
+    card.style.setProperty('--rarity-bg', r.bg);
+    card.style.animationDelay = `${idx * 75}ms`;
+    card.innerHTML = `
+      <div class="loot-toast-icon">${getItemSvgIcon(item.category, item.id)}</div>
+      <div class="loot-toast-info">
+        <div class="loot-toast-title">${item.name}</div>
+        <div class="loot-toast-sub">${r.label} &middot; ${item.sub || ''}</div>
+      </div>
+      <div class="loot-toast-qty">+${item.qty}</div>
+    `;
+    lootToastStack.appendChild(card);
+    setTimeout(() => {
+      card.classList.add('fade-out');
+      setTimeout(() => card.remove(), 320);
+    }, 3900 + idx * 140);
+  });
 }
 
 function updateControlHints(mode) {
@@ -1665,6 +1703,12 @@ function handleInteract() {
       }
       if (loot.elixir) {
         hud.updatePill(inventory, player.pillBuffs);
+      }
+      if (loot.lootItems && loot.lootItems.length > 0) {
+        showLootToastCards(chest.def.name, chest.def.tier || 1, [
+          ...loot.lootItems,
+          { category: 'material', id: 'xp', name: 'CULTIVATION XP', sub: 'DISCOVERY', qty: 85, tier: 2 },
+        ]);
       }
       hud.showBanner(
         loot.manualName

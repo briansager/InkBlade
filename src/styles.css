@@ -4013,3 +4013,774 @@ body.victory-vignette::after {
   background: rgba(28, 24, 18, 0.06);
   border-left: 2.5px solid #9e2226;
 }
+
+
+/* =========================================================================
+   MILESTONE 24: ICON-FIRST "GAMEY" SVG GRID UI, MERIDIAN CONSTELLATION & LOOT CARDS
+   ========================================================================= */
+
+.game-svg-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 1. Animated Icon + Rarity Chest Loot Popup Toast Stack */
+.loot-toast-stack {
+  position: fixed;
+  right: 22px;
+  top: 196px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 280px;
+  pointer-events: none;
+}
+
+.loot-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(14, 17, 24, 0.92);
+  border-left: 3px solid #f2bf48;
+  color: #f6efe2;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.loot-head-tier {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 900;
+}
+
+@keyframes lootSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(26px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.loot-toast-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: linear-gradient(120deg, rgba(16, 19, 28, 0.96), var(--rarity-bg, rgba(30, 34, 48, 0.92)));
+  border: 1.5px solid var(--rarity-color, #9ba6b6);
+  border-left-width: 4px;
+  color: #f6efe2;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  animation: lootSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.loot-toast-card.fade-out {
+  opacity: 0;
+  transform: translateX(18px);
+}
+
+.loot-toast-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 4px;
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid var(--rarity-color, #9ba6b6);
+  color: var(--rarity-color, #f2bf48);
+}
+
+.loot-toast-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.loot-toast-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #faf4e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loot-toast-sub {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--rarity-color, #e0c88a);
+  margin-top: 2px;
+}
+
+.loot-toast-qty {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe28a;
+  padding: 2px 6px;
+  background: rgba(10, 12, 18, 0.65);
+  border: 1px solid rgba(255, 220, 130, 0.35);
+}
+
+/* 2. Icon-First RPG Grid Armory & Stat Inspector */
+.armory-rpg-card {
+  width: min(980px, 94vw) !important;
+  max-width: 980px !important;
+}
+
+.armory-rpg-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.armory-rpg-tabs .armory-btn {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+
+.armory-split-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(275px, 0.92fr);
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.armory-grid-pane {
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f0d494;
+  padding: 4px 2px 2px;
+  border-bottom: 1px solid rgba(235, 222, 198, 0.16);
+}
+
+.grid-sec-head.compact {
+  font-size: 9.5px;
+  margin-top: 2px;
+}
+
+.grid-sec-head small {
+  font-size: 8.5px;
+  color: rgba(232, 222, 204, 0.62);
+}
+
+.game-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.game-icon-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.game-icon-grid.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.game-icon-grid.cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.game-item-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1 / 1.04;
+  padding: 14px 5px 6px;
+  background: linear-gradient(160deg, rgba(18, 22, 32, 0.96), var(--rarity-bg, rgba(32, 38, 52, 0.45)));
+  border: 1.5px solid var(--rarity-color, #9ba6b6);
+  color: #f4ead6;
+  cursor: pointer;
+  transition: transform 130ms ease, box-shadow 130ms ease, border-color 130ms ease;
+}
+
+.game-item-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px var(--rarity-glow, rgba(242, 191, 72, 0.32));
+}
+
+.game-item-tile.selected {
+  outline: 2px solid #fff5d6;
+  outline-offset: -3px;
+  box-shadow: 0 0 18px var(--rarity-glow, rgba(242, 191, 72, 0.55));
+}
+
+.game-item-tile.equipped {
+  box-shadow: inset 0 0 14px var(--rarity-glow, rgba(242, 191, 72, 0.35));
+}
+
+.game-item-tile.locked {
+  opacity: 0.52;
+  filter: saturate(0.45);
+}
+
+.game-item-tile.locked:hover,
+.game-item-tile.locked.selected {
+  opacity: 0.85;
+}
+
+.tile-svg-wrap {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
+.tile-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.1;
+  color: #f4ead6;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-badge-tl,
+.tile-badge-tr {
+  position: absolute;
+  top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  line-height: 1.2;
+  background: rgba(10, 12, 18, 0.86);
+}
+
+.tile-badge-tl {
+  left: 3px;
+  color: var(--rarity-color, #ffd25a);
+}
+
+.tile-badge-tr {
+  right: 3px;
+  color: #e6dac4;
+}
+
+.tile-badge-tr.eq {
+  background: #c9262e;
+  color: #fff8eb;
+}
+
+.armor-doll-bar {
+  padding: 8px 10px;
+  background: rgba(14, 18, 26, 0.9);
+  border: 1px solid rgba(230, 218, 195, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.armor-doll-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.doll-slot-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  background: rgba(24, 28, 40, 0.9);
+  border: 1px solid #9ba6b6;
+  font-size: 8.5px;
+  color: #f4ead6;
+  overflow: hidden;
+}
+
+.doll-slot-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.armor-doll-bonuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stat-pill-mini {
+  padding: 2px 7px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: rgba(66, 212, 143, 0.16);
+  border: 1px solid rgba(66, 212, 143, 0.55);
+  color: #88ffd0;
+}
+
+.stat-pill-mini.muted {
+  background: rgba(155, 166, 182, 0.12);
+  border-color: rgba(155, 166, 182, 0.35);
+  color: #bfc6d0;
+}
+
+/* Right Compact Visual Stat Inspector */
+.armory-inspector-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(14, 17, 24, 0.94);
+  border: 1.5px solid rgba(235, 222, 196, 0.24);
+  overflow-y: auto;
+}
+
+.insp-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: linear-gradient(135deg, rgba(16, 20, 30, 0.95), var(--rarity-bg, rgba(35, 42, 58, 0.4)));
+  border: 1.5px solid var(--rarity-color, #9ba6b6);
+}
+
+.insp-icon-frame {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  padding: 7px;
+  background: rgba(10, 12, 18, 0.78);
+  border: 1.5px solid var(--rarity-color, #f2bf48);
+  color: var(--rarity-color, #f2bf48);
+}
+
+.insp-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.insp-rarity-tag {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: var(--rarity-color, #ffd25a);
+}
+
+.insp-name {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #faf4e8;
+  margin-top: 2px;
+}
+
+.insp-sub {
+  font-size: 9.5px;
+  color: rgba(232, 222, 204, 0.72);
+  margin-top: 2px;
+}
+
+.insp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.insp-stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.insp-stat-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: rgba(242, 234, 218, 0.85);
+}
+
+.insp-delta {
+  color: #54e8a4;
+  margin-left: 4px;
+}
+
+.insp-bar-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.insp-bar-fill {
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.insp-desc {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: rgba(240, 232, 216, 0.86);
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid rgba(242, 191, 72, 0.55);
+}
+
+.insp-lore {
+  font-size: 10px;
+  font-style: italic;
+  color: rgba(226, 216, 198, 0.68);
+}
+
+.insp-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+
+.insp-actions .full-w {
+  grid-column: 1 / -1;
+}
+
+.insp-lock-note {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #e8c474;
+  background: rgba(232, 196, 116, 0.1);
+  border: 1px dashed rgba(232, 196, 116, 0.42);
+}
+
+/* 3. Interactive Visual Meridian Constellation Skill Tree */
+.meridian-attr-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  background: rgba(16, 20, 30, 0.94);
+  border: 1px solid rgba(230, 218, 195, 0.22);
+  border-left: 3.5px solid var(--attr-color, #42d48f);
+}
+
+.m-attr-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--attr-color, #42d48f);
+}
+
+.m-attr-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-attr-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.m-attr-code {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #faf4e8;
+}
+
+.m-attr-rate {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--attr-color, #42d48f);
+}
+
+.m-attr-num {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe28a;
+}
+
+.m-attr-total {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: rgba(232, 224, 206, 0.74);
+  margin-top: 2px;
+}
+
+.meridian-constellation-stage {
+  position: relative;
+  width: 100%;
+  height: 365px;
+  background:
+    radial-gradient(circle at 50% 88%, rgba(242, 191, 72, 0.16), transparent 46%),
+    radial-gradient(circle at 20% 25%, rgba(230, 50, 58, 0.1), transparent 44%),
+    radial-gradient(circle at 50% 22%, rgba(46, 162, 255, 0.1), transparent 44%),
+    radial-gradient(circle at 82% 25%, rgba(230, 179, 71, 0.1), transparent 44%),
+    rgba(12, 15, 22, 0.96);
+  border: 1.5px solid rgba(234, 218, 186, 0.24);
+  overflow: hidden;
+}
+
+.meridian-svg-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.meridian-line {
+  fill: none;
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  transition: stroke 220ms ease;
+}
+
+.meridian-line.lit {
+  stroke-width: 1.35;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.meridian-line.ready {
+  stroke-width: 0.95;
+  stroke-dasharray: 2.2 1.8;
+}
+
+.meridian-branch-tag {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.meridian-dantian-core {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 220, 120, 0.35), rgba(18, 16, 14, 0.92));
+  border: 2px solid #f2bf48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Georgia', serif;
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe69c;
+  box-shadow: 0 0 18px rgba(242, 191, 72, 0.45);
+  pointer-events: none;
+}
+
+.meridian-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.m-node-ring {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(14, 18, 28, 0.96);
+  border: 2px solid rgba(210, 204, 190, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(210, 204, 190, 0.65);
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.m-node-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.m-node-tier {
+  position: absolute;
+  bottom: -4px;
+  right: -2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 0 4px;
+  background: #10131c;
+  border: 1px solid rgba(240, 226, 196, 0.45);
+  color: #f6efe2;
+  border-radius: 8px;
+}
+
+.meridian-node.available .m-node-ring {
+  border-color: #f2bf48;
+  color: #ffe28a;
+  box-shadow: 0 0 14px rgba(242, 191, 72, 0.55);
+}
+
+.meridian-node.unlocked .m-node-ring {
+  border-color: var(--branch-color, #f2bf48);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.14), rgba(14, 18, 28, 0.96));
+  color: var(--branch-color, #ffd25a);
+  box-shadow: 0 0 16px var(--branch-color, #f2bf48);
+}
+
+.meridian-node:hover .m-node-ring,
+.meridian-node.selected .m-node-ring {
+  transform: scale(1.12);
+  outline: 2px solid #fff6db;
+  outline-offset: 2px;
+}
+
+.m-node-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f4ead6;
+  background: rgba(10, 12, 18, 0.82);
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+/* 4. Icon-Tile Village Shops, Stables & Faction Quartermasters */
+.shop-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shop-tile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: linear-gradient(135deg, rgba(16, 20, 29, 0.96), var(--rarity-bg, rgba(30, 36, 52, 0.35)));
+  border: 1.5px solid var(--rarity-color, #9ba6b6);
+  color: #f4ead6;
+}
+
+.shop-tile-card.active-card {
+  box-shadow: 0 0 16px rgba(242, 191, 72, 0.36);
+}
+
+.shop-tile-card.locked {
+  opacity: 0.58;
+}
+
+.shop-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-tile-icon {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  padding: 6px;
+  background: rgba(10, 12, 18, 0.8);
+  border: 1.5px solid var(--rarity-color, #9ba6b6);
+  color: var(--rarity-color, #ffd25a);
+}
+
+.shop-tile-stack {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  padding: 1px 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: #10131c;
+  border: 1px solid var(--rarity-color, #ffd25a);
+  color: #fff6e0;
+}
+
+.shop-tile-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-tile-name {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #faf4e8;
+}
+
+.shop-tile-stat {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--rarity-color, #66ebb0);
+  margin-top: 2px;
+}
+
+.shop-tile-sub {
+  font-size: 9px;
+  color: rgba(226, 218, 202, 0.68);
+  margin-top: 2px;
+}
+
+.shop-tile-btn {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+@media (max-width: 780px) {
+  .armory-split-body,
+  .shop-tile-grid {
+    grid-template-columns: 1fr;
+  }
+  .game-icon-grid,
+  .game-icon-grid.cols-5,
+  .game-icon-grid.cols-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
