@@ -441,17 +441,17 @@ const ATTACKS = {
     flashType: null,
   },
 
-  // === M14: BAREHANDED MARTIAL ARTS (Shadow Fight 2 Punches, Kicks, Qi Palm Blast & Dragon Jump-Kick) ===
+  // === M14: BAREHANDED MARTIAL ARTS (Crisp Readable Punches, Palms, Shoulder Ram, Tornado Kick & Qi Palm Blast) ===
   bare1: {
     name: 'bare1',
     style: 'bareJab',
-    windup: 0.08,
-    activeEnd: 0.17,
-    duration: 0.3,
+    windup: 0.11,
+    activeEnd: 0.26,
+    duration: 0.42,
     hpDamage: 12,
     postureDamage: 17,
-    range: 2.45,
-    lungeSpeed: 6.4,
+    range: 2.55,
+    lungeSpeed: 3.4,
     hitstop: 0.03,
     trauma: 0.16,
     isHeavy: false,
@@ -461,13 +461,13 @@ const ATTACKS = {
   bare2: {
     name: 'bare2',
     style: 'barePalm',
-    windup: 0.08,
-    activeEnd: 0.18,
-    duration: 0.32,
+    windup: 0.11,
+    activeEnd: 0.27,
+    duration: 0.44,
     hpDamage: 15,
     postureDamage: 22,
-    range: 2.55,
-    lungeSpeed: 6.8,
+    range: 2.65,
+    lungeSpeed: 3.8,
     hitstop: 0.035,
     trauma: 0.2,
     isHeavy: false,
@@ -477,13 +477,13 @@ const ATTACKS = {
   bare3: {
     name: 'bare3',
     style: 'bareShoulderCheck',
-    windup: 0.11,
-    activeEnd: 0.23,
-    duration: 0.4,
+    windup: 0.14,
+    activeEnd: 0.3,
+    duration: 0.48,
     hpDamage: 21,
     postureDamage: 36,
     range: 2.85,
-    lungeSpeed: 9.2,
+    lungeSpeed: 5.2,
     hitstop: 0.055,
     trauma: 0.32,
     isHeavy: false,
@@ -493,13 +493,13 @@ const ATTACKS = {
   bare4: {
     name: 'bare4',
     style: 'bareTornado',
-    windup: 0.14,
-    activeEnd: 0.3,
-    duration: 0.5,
+    windup: 0.15,
+    activeEnd: 0.34,
+    duration: 0.56,
     hpDamage: 26,
     postureDamage: 38,
     range: 3.05,
-    lungeSpeed: 8.6,
+    lungeSpeed: 4.8,
     hitstop: 0.065,
     trauma: 0.38,
     isHeavy: false,
@@ -510,13 +510,13 @@ const ATTACKS = {
   bareHeavy: {
     name: 'bareHeavy',
     style: 'bareQiPalm',
-    windup: 0.25,
-    activeEnd: 0.4,
-    duration: 0.64,
+    windup: 0.26,
+    activeEnd: 0.46,
+    duration: 0.72,
     hpDamage: 30,
     postureDamage: 54,
     range: 4.3,
-    lungeSpeed: 7.2,
+    lungeSpeed: 4.4,
     hitstop: 0.075,
     trauma: 0.48,
     isHeavy: true,
@@ -2725,7 +2725,7 @@ export class CombatSystem {
     this.impactVfx.spawnInkHit(defender.getCenterWorld(new THREE.Vector3()), diff.normalize(), true);
 
     if (defender.isBoss && attacker.role === 'player' && this.bossAI) {
-      this.bossAI.notifyBossStruck(atk);
+      this.bossAI.notifyBossStruck(attacker.attack);
     }
 
     if (defender.hp <= 0) {
@@ -3343,7 +3343,7 @@ export class CombatSystem {
     }
 
     if (defender.isBoss && attacker.role === 'player' && this.bossAI) {
-      this.bossAI.notifyBossStruck(atk);
+      this.bossAI.notifyBossStruck(attacker.attack);
     }
 
     if (defender.hp <= 0) {

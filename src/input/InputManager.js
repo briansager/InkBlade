@@ -41,11 +41,10 @@ export class InputManager {
     this.barehandedBuffer = 0;
     this._wheelCooldown = 0;
 
-    // Left-Click Tap (<200ms) -> Light, Hold (>=200ms) -> Heavy
+    // Left-Click Tap (<240ms) -> Light, Hold (>=240ms) -> Heavy
     this.lmbHeld = false;
     this.lmbHoldTime = 0;
     this.lmbHeavyFired = false;
-    this.lmbImmediateFired = false;
 
     // Right-Click / Keyboard L / LB Guard & Deflect tracking
     this.rmbGuardHeld = false;
@@ -163,13 +162,12 @@ export class InputManager {
     const locked = this.isPointerLocked();
     if (!locked) {
       // If pointer lock drops mid-click before mouseup, preserve a quick tap as a light attack
-      if (this.lmbHeld && !this.lmbHeavyFired && !this.lmbImmediateFired && this.lmbHoldTime < HEAVY_HOLD_THRESHOLD) {
-        this.lightBuffer = 0.26;
+      if (this.lmbHeld && !this.lmbHeavyFired && this.lmbHoldTime < HEAVY_HOLD_THRESHOLD) {
+        this.lightBuffer = 0.28;
       }
       this.lmbHeld = false;
       this.lmbHoldTime = 0;
       this.lmbHeavyFired = false;
-      this.lmbImmediateFired = false;
       this.rmbGuardHeld = false;
     }
     if (this.onPointerLockChange) {
@@ -328,8 +326,7 @@ export class InputManager {
   _onMouseDown(event) {
     this._setInputMode('keyboard');
 
-    const wasLocked = this.isPointerLocked();
-    // Allow main.js to request pointer lock or skip boss intro; ONLY swallow the click if it consumed an overlay!
+    // Allow main.js to request pointer lock or skip boss intro; ONLY swallow the click if it consumed a modal/overlay!
     if (this.onCanvasClick && this.onCanvasClick(event)) {
       return;
     }
@@ -337,19 +334,13 @@ export class InputManager {
     if (event.button === 0) {
       // Shift + Left-Click: Instant Heavy Attack (Elden Ring PC binding)
       if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) {
-        this.heavyBuffer = 0.26;
+        this.heavyBuffer = 0.28;
         return;
       }
-      // Left-Click: Immediately queue Light Attack on re-locking click (prevents browser pointerlockchange
-      // from swallowing mouseup!), otherwise crisp Tap (<240ms) -> Light, Hold (>=240ms) -> Heavy.
+      // Left-Click: Track hold cleanly from mousedown (released <240ms -> Light, held >=240ms -> Heavy)
       this.lmbHeld = true;
       this.lmbHoldTime = 0;
       this.lmbHeavyFired = false;
-      this.lmbImmediateFired = false;
-      if (!wasLocked) {
-        this.lightBuffer = 0.28;
-        this.lmbImmediateFired = true;
-      }
     } else if (event.button === 1) {
       // Middle-Click: Toggle Combat Lock-On vs Free Exploration Camera
       event.preventDefault();
@@ -383,14 +374,13 @@ export class InputManager {
 
   _onMouseUp(event) {
     if (event.button === 0) {
-      if (this.lmbHeld && !this.lmbHeavyFired && !this.lmbImmediateFired) {
+      if (this.lmbHeld && !this.lmbHeavyFired) {
         // Released under 240ms -> crisp Light Attack combo!
-        this.lightBuffer = 0.26;
+        this.lightBuffer = 0.28;
       }
       this.lmbHeld = false;
       this.lmbHoldTime = 0;
       this.lmbHeavyFired = false;
-      this.lmbImmediateFired = false;
     } else if (event.button === 2) {
       this.rmbGuardHeld = false;
       if (!this.isGuarding()) {
@@ -655,6 +645,18 @@ export class InputManager {
     return false;
   }
 
+  get lightAttack() {
+    return this.lightBuffer > 0;
+  }
+
+  get heavyAttack() {
+    return this.heavyBuffer > 0;
+  }
+
+  get heavyCharging() {
+    return (this.lmbHeld && !this.lmbHeavyFired) || (this._gpRbHeld && !this._gpRbHeavyFired);
+  }
+
   consumeLightAttack() {
     if (this.lightBuffer > 0) {
       this.lightBuffer = 0;
@@ -709,12 +711,12 @@ export class InputManager {
   update(dt) {
     this._pollGamepad(dt);
 
-    // Track Left-Click hold -> automatic Heavy Attack right at 200ms!
+    // Track Left-Click hold -> automatic Heavy Attack right at 240ms!
     if (this.lmbHeld) {
       this.lmbHoldTime += dt;
       if (!this.lmbHeavyFired && this.lmbHoldTime >= HEAVY_HOLD_THRESHOLD) {
         this.lmbHeavyFired = true;
-        this.heavyBuffer = 0.24;
+        this.heavyBuffer = 0.28;
       }
     }
 

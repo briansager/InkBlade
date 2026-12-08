@@ -2718,6 +2718,45 @@ export class Fighter {
     return this.root.position;
   }
 
+  get isAttacking() {
+    return Boolean(this.attack);
+  }
+
+  get attackProgress() {
+    if (!this.attack) return 0;
+    return clamp01((this.attack.timer || 0) / Math.max(0.01, this.attack.duration || 0.4));
+  }
+
+  /**
+   * Starts a martial attack directly on the Fighter (used by CombatSystem & standalone rig verification).
+   */
+  startAttack(defOrStyle) {
+    if (this.isDead || this.isStaggered) return false;
+    const def =
+      typeof defOrStyle === 'string'
+        ? {
+            name: defOrStyle,
+            style: defOrStyle,
+            windup: 0.12,
+            activeEnd: 0.28,
+            duration: 0.45,
+            lungeSpeed: 3.6,
+            isHeavy: defOrStyle.toLowerCase().includes('heavy') || defOrStyle === 'bareQiPalm',
+          }
+        : defOrStyle;
+    if (!def) return false;
+    this.isGuarding = false;
+    this.attack = {
+      ...def,
+      timer: 0,
+      phase: 'windup',
+      hasHit: false,
+      whooshPlayed: false,
+      tellTriggered: false,
+    };
+    return true;
+  }
+
   get isInvulnerable() {
     return (
       this.isTransitioning ||
@@ -3029,9 +3068,10 @@ export class Fighter {
       }
     } else if (this.attack) {
       const atk = this.attack;
-      let lunge = 0;
+      let targetStepSpeed = 0;
 
-      // Smart Soft-Lock Magnetism Step-In (rotates toward target & stops cleanly at ideal strike distance)
+      // Grounded Martial Step-In: smooth damped forward step that halts cleanly at melee distance
+      // in front of a soft-locked target, or a controlled short martial step in open air (zero erratic sliding!)
       const st = this.role === 'player' ? this.softLockTarget : null;
       if (st && !st.isDead && (atk.phase === 'windup' || atk.phase === 'active')) {
         const dx = st.position.x - this.root.position.x;
@@ -3040,33 +3080,40 @@ export class Fighter {
         if (dist > 0.05) {
           const desiredYaw = Math.atan2(dx, dz);
           const diff = shortestAngleDiff(this.facingYaw, desiredYaw);
-          this.facingYaw += diff * (1 - Math.exp(-18 * dt));
+          this.facingYaw += diff * (1 - Math.exp(-16 * dt));
         }
 
         const targetRadius = st.radius || 0.6;
-        const idealDist = this.radius + targetRadius + (atk.isHeavy ? 0.95 : 0.78);
+        const idealDist = this.radius + targetRadius + (atk.isHeavy ? 0.92 : 0.72);
         if (dist > idealDist) {
-          const baseLunge =
-            atk.phase === 'windup' && atk.timer > atk.windup * 0.35
-              ? Math.max(atk.lungeSpeed * 0.85, 8.2)
+          const strikeSpan = Math.max(0.05, (atk.activeEnd || 0.25) - (atk.windup || 0.1));
+          const activeT =
+            atk.phase === 'active'
+              ? clamp01(((atk.timer || 0) - (atk.windup || 0.1)) / strikeSpan)
+              : 0;
+          const desiredSpeed =
+            atk.phase === 'windup' && atk.timer > atk.windup * 0.55
+              ? Math.min(atk.lungeSpeed * 0.45, 3.2)
               : atk.phase === 'active'
-                ? Math.max(atk.lungeSpeed * 1.15, 9.4)
+                ? Math.min(atk.lungeSpeed * 0.85, 5.8) * (0.35 + 0.65 * Math.sin(activeT * Math.PI))
                 : 0;
-          // Clamp step so player never overshoots or clips through the target
-          const maxStepSpeed = Math.max(0, (dist - idealDist) / Math.max(dt, 0.016));
-          lunge = Math.min(baseLunge, maxStepSpeed);
+          // Stop cleanly right at ideal melee distance so player never slides past or clips into the enemy
+          const maxStepSpeed = Math.max(0, (dist - idealDist) / Math.max(dt, 0.02));
+          targetStepSpeed = Math.min(desiredSpeed, maxStepSpeed);
         }
-      } else {
-        if (atk.phase === 'windup' && atk.timer > atk.windup * 0.55) {
-          lunge = atk.lungeSpeed * 0.55;
-        } else if (atk.phase === 'active') {
-          lunge = atk.lungeSpeed;
-        }
+      } else if (atk.phase === 'active') {
+        const strikeSpan = Math.max(0.05, (atk.activeEnd || 0.25) - (atk.windup || 0.1));
+        const activeT = clamp01(((atk.timer || 0) - (atk.windup || 0.1)) / strikeSpan);
+        // Subtle grounded forward footwork step in open air (never lunges wildly across the terrain!)
+        targetStepSpeed = Math.min((atk.lungeSpeed || 3.5) * 0.34, 2.4) * Math.sin(activeT * Math.PI);
       }
 
       const fwdX = Math.sin(this.facingYaw);
       const fwdZ = Math.cos(this.facingYaw);
-      this.velocity.set(fwdX * lunge, 0, fwdZ * lunge);
+      const stepBlend = 1 - Math.exp(-18 * dt);
+      this.velocity.x = lerp(this.velocity.x, fwdX * targetStepSpeed, stepBlend);
+      this.velocity.y = 0;
+      this.velocity.z = lerp(this.velocity.z, fwdZ * targetStepSpeed, stepBlend);
       this.root.position.addScaledVector(this.velocity, dt);
     } else {
       const targetVel = new THREE.Vector3();
@@ -3224,7 +3271,7 @@ export class Fighter {
     if (key === this._poseStateKey) return;
     const prev = this._poseStateKey || '';
     let rate = 16;
-    if (key.startsWith('atk')) rate = prev.startsWith('atk') ? 26 : 32;
+    if (key.startsWith('atk')) rate = prev.startsWith('atk') ? 54 : 62;
     else if (key.startsWith('dodge')) rate = 30;
     else if (key === 'hit') rate = 40;
     else if (key === 'deflect') rate = 42;
@@ -3233,15 +3280,15 @@ export class Fighter {
     else if (key === 'dead') rate = 9;
     else if (key === 'trans') rate = 10;
     else if (key === 'loco') {
-      if (prev.startsWith('atk')) rate = 11;
-      else if (prev.startsWith('dodge')) rate = 13;
+      if (prev.startsWith('atk')) rate = 18;
+      else if (prev.startsWith('dodge')) rate = 15;
       else if (prev === 'air') rate = 18;
       else if (prev === 'stagger') rate = 8;
       else rate = 15;
     }
     this._poseStateKey = key;
     this._poseBlendRate = rate;
-    this._poseBlendTimer = 4.2 / rate;
+    this._poseBlendTimer = key.startsWith('atk') ? 0.045 : 3.2 / rate;
   }
 
   _applyPoseBlend(dt) {
@@ -4232,12 +4279,25 @@ export class Fighter {
     const armSwing = strideS * swingAmp;
     const breathA = breath * 0.03 * (1 - mb);
     const nz = layeredNoise(t * 1.7, this._idleSeed + 3) * 0.02 * (0.4 + gb) * (1 - mb * 0.7);
-    const tremor = charge > 0.6 ? Math.sin(t * 63) * 0.014 * charge : 0;
-    this.rightArm.shoulder.rotation.set(P.rs[0] - armSwing + breathA + nz - charge * 0.45 + tremor, P.rs[1], P.rs[2]);
-    this.rightArm.forearm.rotation.set(P.rf[0] + breathA - charge * 0.25, P.rf[1], P.rf[2]);
+    const tremor = charge > 0.45 ? Math.sin(t * 63) * 0.022 * charge : 0;
+    if (charge > 0.05) {
+      this.lowerSpine.rotation.y -= charge * 0.24;
+      this.upperChest.rotation.y -= charge * 0.44;
+      this.upperChest.rotation.x -= charge * 0.16;
+    }
+    this.rightArm.shoulder.rotation.set(
+      P.rs[0] - armSwing + breathA + nz - charge * 0.92 + tremor,
+      P.rs[1] - charge * 0.42,
+      P.rs[2] - charge * 0.42
+    );
+    this.rightArm.forearm.rotation.set(P.rf[0] + breathA - charge * 0.48, P.rf[1], P.rf[2]);
     this.weapon.rotation.set(P.w[0], P.w[1], P.w[2]);
-    this.leftArm.shoulder.rotation.set(P.ls[0] + armSwing - breathA - nz * 0.8 + tremor, P.ls[1], P.ls[2]);
-    this.leftArm.forearm.rotation.set(P.lf[0] - breathA * 0.5, P.lf[1], P.lf[2]);
+    this.leftArm.shoulder.rotation.set(
+      P.ls[0] + armSwing - breathA - nz * 0.8 - charge * 0.35 + tremor,
+      P.ls[1] + charge * 0.32,
+      P.ls[2] + charge * 0.36
+    );
+    this.leftArm.forearm.rotation.set(P.lf[0] - breathA * 0.5 - charge * 0.32, P.lf[1], P.lf[2]);
     this.offhandWeapon.rotation.set(P.ow[0], P.ow[1], P.ow[2]);
 
     // Non-blocking Cultivation Qi-Gathering Hand-Draw Overlay (left palm draws energy into dantian!)
@@ -4352,42 +4412,42 @@ export class Fighter {
         sink = L(0.15, 0.02, rise);
       }
     } else if (style === 'bareJab') {
-      // Gyaku-zuki reverse punch: fist chambered at the ribs → corkscrews out as the hips snap; hikite pull-back
-      this.pelvis.rotation.set(0.08, L(-0.26, 0.26, h), 0);
-      this.lowerSpine.rotation.set(0.12, L(-0.36, 0.44, c), 0);
-      this.upperChest.rotation.set(0.14, L(-0.44, 0.58, c), 0);
+      // Wide-silhouette Martial Cross Punch: dramatic torso coil-and-whip + sweeping right fist extension + left hikite!
+      this.pelvis.rotation.set(0.14, L(-0.46, 0.48, h), 0);
+      this.lowerSpine.rotation.set(0.18, L(-0.54, 0.62, c), 0);
+      this.upperChest.rotation.set(0.24, L(-0.72, 0.86, c), L(0.08, -0.1, c));
       this._focusNeck(0.75, 0.5);
-      this.rightArm.shoulder.rotation.set(L(-0.9, -1.56, a), L(-0.25, 0.12, a), -0.08);
-      this.rightArm.forearm.rotation.set(L(-1.7, -0.04, a), 0, 0);
-      this.rightArm.hand.rotation.y = L(-0.9, 0, clamp01(a));
-      this.leftArm.shoulder.rotation.set(L(-1.15, -0.6, a), -0.28, 0.25);
-      this.leftArm.forearm.rotation.set(L(-1.25, -1.75, a), 0, 0);
+      this.rightArm.shoulder.rotation.set(L(-0.55, -1.78, a), L(-0.45, 0.38, a), L(-0.78, -0.14, a));
+      this.rightArm.forearm.rotation.set(L(-1.85, -0.04, a), 0, 0);
+      this.rightArm.hand.rotation.y = L(-0.9, 0.2, clamp01(a));
+      this.leftArm.shoulder.rotation.set(L(-1.28, 0.32, a), -0.32, L(0.32, 0.68, a));
+      this.leftArm.forearm.rotation.set(L(-1.1, -1.75, a), 0, 0);
       this._strikeSide = 1;
     } else if (style === 'barePalm') {
-      // Snapping lead-hand open palm with right-hand hikite
-      this.pelvis.rotation.set(0.1, L(0.26, -0.26, h), 0);
-      this.lowerSpine.rotation.set(0.14, L(0.34, -0.46, c), 0);
-      this.upperChest.rotation.set(0.16, L(0.42, -0.6, c), 0);
+      // Wide-silhouette Left Ridge-Hand / Cross Palm Strike: opposite-side full whip readable clearly from behind!
+      this.pelvis.rotation.set(0.15, L(0.48, -0.52, h), 0);
+      this.lowerSpine.rotation.set(0.18, L(0.56, -0.66, c), 0);
+      this.upperChest.rotation.set(0.24, L(0.76, -0.88, c), L(-0.08, 0.1, c));
       this._focusNeck(0.75, 0.5);
-      this.leftArm.shoulder.rotation.set(L(-0.95, -1.58, a), L(0.28, -0.14, a), 0.12);
-      this.leftArm.forearm.rotation.set(L(-1.65, -0.06, a), 0, 0);
-      this.leftArm.hand.rotation.x = L(0, -0.5, clamp01(a));
-      this.rightArm.shoulder.rotation.set(L(-1.1, -0.62, a), 0.32, -0.32);
-      this.rightArm.forearm.rotation.set(L(-1.2, -1.7, a), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-0.58, -1.82, a), L(0.48, -0.42, a), L(0.84, 0.12, a));
+      this.leftArm.forearm.rotation.set(L(-1.82, -0.05, a), 0, 0);
+      this.leftArm.hand.rotation.x = L(0, -0.65, clamp01(a));
+      this.rightArm.shoulder.rotation.set(L(-1.25, 0.35, a), 0.36, L(-0.34, -0.72, a));
+      this.rightArm.forearm.rotation.set(L(-1.1, -1.75, a), 0, 0);
       this._strikeSide = -1;
     } else if (style === 'bareShoulderCheck') {
-      // M16: Bajiquan Tie-Shan-Kao explosive shoulder-check ram!
+      // Bajiquan Tie-Shan-Kao Rising Elbow & Shoulder Ram: explosive body lunge + high driving right elbow!
       const ram = clamp01(a);
-      this.pelvis.rotation.set(0.18, L(0.35, -0.78, h), 0);
-      this.lowerSpine.rotation.set(0.2, L(0.32, -0.62, c), -0.14 * ram);
-      this.upperChest.rotation.set(0.24, L(0.42, -0.78, c), -0.18 * ram);
+      this.pelvis.rotation.set(0.22, L(0.52, -0.86, h), 0);
+      this.lowerSpine.rotation.set(0.26, L(0.54, -0.78, c), -0.18 * ram);
+      this.upperChest.rotation.set(0.34, L(0.68, -0.96, c), -0.24 * ram);
       this._focusNeck(0.85, 0.6);
-      this.rightArm.shoulder.rotation.set(-0.78, 0.55, -0.22);
-      this.rightArm.forearm.rotation.set(-1.62, 0, 0);
-      this.leftArm.shoulder.rotation.set(-0.92, -0.38, 0.44);
-      this.leftArm.forearm.rotation.set(-1.32, 0, 0);
+      this.rightArm.shoulder.rotation.set(L(0.25, -2.18, a), L(-0.35, 0.68, a), L(-0.62, -0.28, a));
+      this.rightArm.forearm.rotation.set(L(-1.65, -0.88, a), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(-1.15, 0.58, a), -0.38, L(0.32, 0.88, a));
+      this.leftArm.forearm.rotation.set(L(-1.32, -0.45, a), 0, 0);
       stance = 'kiba';
-      sink = 0.1 + 0.05 * tl.impact;
+      sink = 0.11 + 0.05 * tl.impact;
       this._strikeSide = 1;
     } else if (style === 'kickLowSweep') {
       // M16 Stage 1 Kick: Low Shin Sweep (deep crouched 360° sweep skimming ankle height!)
@@ -4550,20 +4610,20 @@ export class Fighter {
       this.leftArm.forearm.rotation.set(-0.9, 0, 0);
       legsDone = true;
     } else if (style === 'bareQiPalm') {
-      // Eight-Trigram Qi palm: sink into deep horse stance, gather at the hips, twin palms burst forward
+      // Eight-Trigram Heavy Qi Palm: wide arms draw back behind shoulders -> twin explosive palms thrust straight out!
       const push = clamp01(a);
-      this.pelvis.rotation.set(0.16, 0, 0);
-      this.lowerSpine.rotation.set(L(-0.2, 0.24, c), 0, 0);
-      this.upperChest.rotation.set(L(-0.26, 0.3, c), 0, 0);
+      this.pelvis.rotation.set(L(-0.08, 0.24, h), 0, 0);
+      this.lowerSpine.rotation.set(L(-0.28, 0.32, c), 0, 0);
+      this.upperChest.rotation.set(L(-0.36, 0.42, c), 0, 0);
       this._focusNeck(0.8, 0.55);
-      this.rightArm.shoulder.rotation.set(L(-0.4, -1.56, a), L(0.38, -0.14, push), -0.18);
-      this.rightArm.forearm.rotation.set(L(-1.68, -0.06, a), 0, 0);
-      this.leftArm.shoulder.rotation.set(L(-0.4, -1.56, a), L(-0.38, 0.14, push), 0.18);
-      this.leftArm.forearm.rotation.set(L(-1.68, -0.06, a), 0, 0);
-      this.rightArm.hand.rotation.x = -0.6 * push;
-      this.leftArm.hand.rotation.x = -0.6 * push;
+      this.rightArm.shoulder.rotation.set(L(0.42, -1.84, a), L(0.52, -0.18, push), L(-0.92, -0.16, push));
+      this.rightArm.forearm.rotation.set(L(-1.82, -0.04, a), 0, 0);
+      this.leftArm.shoulder.rotation.set(L(0.42, -1.84, a), L(-0.52, 0.18, push), L(0.92, 0.16, push));
+      this.leftArm.forearm.rotation.set(L(-1.82, -0.04, a), 0, 0);
+      this.rightArm.hand.rotation.x = -0.68 * push;
+      this.leftArm.hand.rotation.x = -0.68 * push;
       stance = 'kiba';
-      sink = 0.06 + 0.04 * tl.impact;
+      sink = 0.09 + 0.05 * tl.impact;
     } else if (style === 'bareFlyingKick') {
       // Flying dragon jump-kick
       const air = bell(clamp01((tl.global - 0.12) / 0.72));
